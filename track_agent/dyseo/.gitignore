@@ -1,0 +1,10 @@
+# Ignore heavy local tool environments, model caches, binaries, and intermediate per-pair run directories
+struct_stack/envs/
+struct_stack/cache/
+struct_stack/bin/
+struct_stack/jre17/
+struct_stack/src/
+struct_stack/runs/*/
+__pycache__/
+*.pyc
+.env*

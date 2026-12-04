@@ -1,0 +1,10 @@
+{"family_id": "kd_100", "variant_id": "B_D", "truth": true, "true_pAffinity": 9.0}
+{"family_id": "kd_1", "variant_id": "B_D", "truth": false, "true_pAffinity": 4.367}
+{"family_id": "ki_1", "variant_id": "B_D", "truth": true, "true_pAffinity": 9.62}
+{"family_id": "ki_10006", "variant_id": "B_D", "truth": false, "true_pAffinity": 5.06}
+{"family_id": "kd_1079", "variant_id": "B_D", "truth": true, "true_pAffinity": 8.678}
+{"family_id": "kd_10136", "variant_id": "B_D", "truth": false, "true_pAffinity": 5.174}
+{"family_id": "ki_101507", "variant_id": "B_D", "truth": true, "true_pAffinity": 9.361}
+{"family_id": "ki_103394", "variant_id": "B_D", "truth": false, "true_pAffinity": 5.301}
+{"family_id": "kd_11814", "variant_id": "B_D", "truth": true, "true_pAffinity": 7.658}
+{"family_id": "kd_12581", "variant_id": "B_D", "truth": false, "true_pAffinity": 5.342}
