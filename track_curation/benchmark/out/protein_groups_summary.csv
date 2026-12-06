@@ -1,0 +1,23 @@
+item,value
+mmseqs_version,20.ae60e
+mmseqs_settings,"easy-cluster --min-seq-id {0.3,0.5} -c 0.8 --cov-mode 0"
+seq_len_min,7
+seq_len_median,444
+seq_len_max,34350
+clusters_30,3502
+clusters_50,4190
+construct_sibling,761
+extra_sequences_from_construct_siblings,562
+largest_cluster_30,87
+largest_cluster_50,65
+measurements,722720
+multi_uniprot,6
+no_uniprot,490
+nonstandard_residue,10
+sequences,6628
+short,21
+singleton_clusters_30,2544
+singleton_clusters_50,3209
+uniprot_with_multiple_sequences,199
+unique_uniprot,5583
+very_long,22

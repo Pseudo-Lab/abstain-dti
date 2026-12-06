@@ -1,0 +1,32 @@
+item,value
+lig_random_entities,277696
+lig_random_mixed,70094
+lig_cluster_entities,277696
+lig_cluster_mixed,8
+lig_cold_entities,277696
+lig_cold_mixed,0
+prot_random_entities,6625
+prot_random_mixed,4102
+prot_cluster_entities,6625
+prot_cluster_mixed,0
+prot_cold_entities,6625
+prot_cold_mixed,0
+ligand_lig_random_sampled_train:5875_cal:956_test:977_mixed:2192,
+ligand_lig_cluster_sampled_train:6845_cal:1654_test:1501_mixed:0,
+ligand_n,10000
+ligand_pc1_var,0.0463
+ligand_pc2_var,0.0393
+ligand_pc1_50_var,0.4662
+ligand_tsne_perplexity,50.0
+ligand_tsne_metric,precomputed Tanimoto ECFP4
+ligand_umap_metric,jaccard
+ligand_umap_n_neighbors,30
+ligand_umap_min_dist,0.3
+protein_n,6628
+protein_pc1_var,0.0069
+protein_pc2_var,0.0049
+protein_pc1_50_var,0.0955
+protein_tsne_perplexity,50.0
+protein_feature,"3-mer composition, L1 per seq, z-scored"
+protein_umap_n_neighbors,15
+protein_umap_min_dist,0.1

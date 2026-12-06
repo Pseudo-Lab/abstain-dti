@@ -16,5 +16,18 @@ logs/
 out/*
 !out/license_split.csv
 !out/queries_summary.csv
+# 큐레이션 경로의 집계표도 README 와 리포트가 인용하는 숫자의 출처입니다. 전부 1 KB 미만이고
+# 측정값이나 구조를 담지 않습니다.
+!out/ligand_curation_summary.csv
+!out/protein_groups_summary.csv
+!out/spread_digest_summary.csv
+!out/leakage_check.csv
+!out/embedding_summary.csv
+
+# 그림과 리포트는 생성물입니다. PNG 두 장이 2.3 MB 씩이고 리포트는 그림을 base64 로 품어
+# 3 MB 입니다. 다시 돌리면 같은 것이 나오므로 올리지 않습니다. 리포트는 아래 주소에 있습니다.
+# https://claude.ai/artifact/U5Jsgg4DkqRbsUvqoNivfL
+figures/
+curation_report.html
 __pycache__/
 .ipynb_checkpoints/

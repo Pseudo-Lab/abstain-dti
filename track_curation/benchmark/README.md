@@ -103,10 +103,17 @@ rsync -a <호스트>:<경로>/track_curation/benchmark/data/all/ data/all/
 | 7 | `07_make_queries.py` | 쌍으로 묶고 라벨을 정해 평가 쿼리로 | `data/all/bindingdb_all_queries{,_meta}.*` |
 | 7b | `07_make_queries.py --src ...nochembl.tsv --out-prefix bindingdb_nochembl_queries` | 데모 전용 ChEMBL 제외 쿼리 | `data/all/bindingdb_nochembl_queries{,_meta}.*` |
 | 8 | `08_make_splits.py` | train/cal/test 분할 5 종 배정 | `data/all/splits_assignment.tsv`, `data/all/splits_summary.tsv` |
+| 3 | `03_standardize_ligands.py` | 고유 SMILES 표준화, 큐레이션 InChIKey, 리간드 클러스터 | `data/all/ligands_curated.tsv`, `data/all/ligand_clusters.tsv` |
+| 4 | `04_group_proteins.py` | 고유 서열 묶기, 플래그, MMseqs2 클러스터 30·50 % | `data/all/proteins_grouped.tsv`, `data/all/proteins.fasta` |
+| 5 | `05_build_split_tables.py` | 쌍 병합 (정확값 중앙값), 퍼짐, 분할 8 종, 공유용 표 | `data/all/splits/` |
+| 5b | `05b_spread_digest.py` | 퍼짐 큰 쌍을 한 줄로 접고 의심 유형을 붙임 | `data/all/splits/pairs_flagged_spread_top.tsv` |
+| 5c | `05c_leakage_check.py` | 분할이 실제로 신규성을 만드는지 측정 | `out/leakage_check.csv`, `figures/split_novelty.png` |
+| 5d | `05d_embed_clusters.py` | 클러스터와 분할을 PCA·t-SNE·UMAP 2 차원 지도로 그림 | `figures/{ligand,protein}_embedding.png`, `data/all/splits/embedding_*.tsv` |
+| 11 | `11_curation_report.py` | 탭 세 개짜리 큐레이션 리포트 | `curation_report.html` |
 | 9 | `09_make_demo.py` | 데모용 10 쌍 | `data/bindingdb_kdki_10.jsonl`, `..._meta.tsv` |
 | 10 | `10_file_guide.py` | 이 폴더 안내서를 만듦. 숫자는 전부 디스크에서 셉니다 | `file_guide.html`, `out/license_split.csv`, `out/queries_summary.csv` |
 
-번호 3, 4, 5 는 없습니다. `03_make_inputs.py` (Kd·Ki 별 input·map 4 파일) 와
+번호 3, 4, 5 는 2026-12-03 에 다시 채웠습니다. 옛 `03_make_inputs.py` (Kd·Ki 별 input·map 4 파일) 와
 `04_make_demo_subset.py` 는 2026-11-27 에 지웠습니다. 라이선스 분리를 넣으면서 경로가
 `kdki.tsv → 06 → 07` 로 짧아져 중간 4 파일 (578 MB) 이 필요 없어졌습니다. 옛 `05_make_queries.py`
 는 입력을 바꿔 `07_make_queries.py` 가 되었습니다.
@@ -124,6 +131,24 @@ srun -A rsc -p cpu-core -c 1 --mem=15000M -t 00:30:00 python3 07_make_queries.py
 # 8 과 9 는 가볍습니다
 python3 08_make_splits.py
 python3 09_make_demo.py
+
+# 3, 4, 5 는 큐레이션 경로입니다. env `abstain-dti` (RDKit 2026.03.6) 를 씁니다
+sbatch -A rsc -p cpu-core -c 32 --mem=120G -t 06:00:00 --wrap \
+  "conda run -n abstain-dti python 03_standardize_ligands.py --procs 32"   # 약 8 분
+sbatch -A rsc -p cpu-core -c 16 --mem=64G -t 02:00:00 --wrap \
+  "conda run -n abstain-dti python 04_group_proteins.py --threads 16"      # 약 3 분
+sbatch -A rsc -p cpu-core -c 8 --mem=96G -t 03:00:00 --wrap \
+  "conda run -n abstain-dti python 05_build_split_tables.py --figures"     # 약 8 분
+sbatch -A rsc -p cpu-core -c 16 --mem=120G -t 03:00:00 --wrap \
+  "conda run -n abstain-dti python 05d_embed_clusters.py"                  # 약 3 분
+```
+
+MMseqs2 는 공용 트리에 없어 따로 깔았습니다 (`mmseqs2` env, 20.ae60e, 2026-12-03).
+UMAP 도 없어 `abstain-dti` env 에 더했습니다 (umap-learn 0.6.0, numba 0.68.1, pynndescent 0.8.0, 2026-12-05).
+numpy 와 scikit-learn 은 그대로입니다.
+
+```bash
+mamba create -y -n mmseqs2 -c conda-forge -c bioconda mmseqs2
 ```
 
 원본 내려받기는 `../../notebooks/yeji/TDC/README.md` 의 블록을 씁니다. zip SHA256 이 거기 적혀 있습니다.
@@ -334,11 +359,115 @@ test  = df[df.cold_target == "test"]
 현재 10 행은 Kd 6, Ki 4 이고 타겟은 kinase, chitinase, 핵수용체, phosphatase, HIV protease,
 cathepsin, guanylate cyclase, 응고인자로 갈립니다. ChEMBL 행은 0 입니다.
 
+## 큐레이션 경로 (단계 3-5, 2026-12-03 추가)
+
+예진님의 구조 큐레이션 워크플로 9 단계와 Esaki & Ikeda (2026) 의 체크리스트를 우리 데이터에
+적용한 경로입니다. 기존 단계 (2 -> 6 -> 7 -> 8) 는 그대로 두고 옆에 붙습니다.
+
+### 리간드 (단계 3)
+
+고유 SMILES 280,017 개를 파싱하고 (실패 862), `Cleanup` -> `FragmentParent` -> `Uncharger` 를
+거쳐 큐레이션 InChIKey 를 다시 계산합니다. **tautomer 표준형과 입체 제거는 하지 않습니다.**
+논문이 그것을 over-aggressive normalization 의 예로 들었기 때문입니다.
+
+| 항목 | 값 |
+| --- | --- |
+| 고유 SMILES | 280,017 |
+| 파싱 성공 | 279,155 |
+| 조각이 둘 이상 (염·용매) | 242 |
+| 전하 중화로 바뀜 | 2,853 |
+| 큐레이션 키 | 277,696 |
+| 큐레이션으로 합쳐진 원본 키 | 296 |
+| 입체를 가진 구조 | 130,331 |
+| scaffold 그룹 | 104,661 (최대 5,320) |
+| sphere exclusion 클러스터 (Tanimoto 0.60) | 61,062 (최대 317, 단독 20,338) |
+
+**BindingDB 의 `ligand_inchikey` 는 입체 층이 비어 있습니다.** 고유 SMILES 의 42.75 % 에서
+둘째 블록이 `UHFFFAOYSA` (입체·동위원소 없음) 이고, 같은 행의 SMILES 는 입체를 들고 있습니다.
+0.18 % (498 건) 는 첫 블록까지 달라 SMILES 와 키가 아예 다른 구조를 가리킵니다.
+그래서 단계 5 의 동일성 키는 BindingDB 키가 아니라 **큐레이션 키**입니다. 자세한 것은
+`.scratch/benchmark-curation/research/03-bindingdb-key-stereo-finding.md` 에 있습니다.
+
+### 단백질 (단계 4)
+
+서열을 고치지 않고 묶고 플래그만 답니다.
+
+| 항목 | 값 |
+| --- | --- |
+| 고유 서열 | 6,628 |
+| 고유 UniProt | 5,583 |
+| 서열이 둘 이상인 계정 | 199 (여분 서열 562) |
+| UniProt 이 없는 서열 | 490 |
+| 길이 최소 / 중앙 / 최대 | 7 / 444 / 34,350 |
+| MMseqs2 30 % 클러스터 | 3,502 (단독 2,544, 최대 87) |
+| MMseqs2 50 % 클러스터 | 4,190 (단독 3,209, 최대 65) |
+
+30 % 로 묶으면 6,628 서열이 3,502 그룹이 됩니다. 즉 **서열 정체 기준 `cold_target` 은 같은
+패밀리를 train 과 test 양쪽에 두고 있었습니다.**
+
+### 쌍과 분할 (단계 5)
+
+쌍은 (큐레이션 InChIKey, 서열, 측정종) 입니다. **Kd 와 Ki 를 섞지 않습니다.**
+대표값은 **정확값만의 중앙값**이고, 부등호 행은 버리지 않고 개수를 세어 열로 남깁니다.
+`data/all/splits/README.md` 에 열 설명이 있습니다.
+
+| 항목 | 값 |
+| --- | --- |
+| 쌍 | 557,177 |
+| 표에 들어간 측정 | 719,872 (큐레이션 키가 없는 2,784 건과 열이 빈 64 건 제외) |
+| 정확값이 둘 이상인 쌍 | 71,194 |
+| 퍼짐이 2 p 단위를 넘는 쌍 | 5,159 (중앙값 2.85, 최대 11.0) |
+| 그 중 단위 착오 의심 (퍼짐 5.5-6.5) | 438 |
+| 0.1 M 이상 값 | 측정 616 건 (부등호 없는 것 360 건) |
+
+분할은 여덟 열이고 크기를 70 / 15 / 15 로 맞췄습니다. Kd 비율과 친화도 중앙값은 그룹 단위
+분할에서 완전히 맞출 수 없어 `splits_summary.tsv` 에 그대로 보고합니다.
+
+### 분할이 실제로 신규성을 만드는지 (단계 5c)
+
+| 축 | 분할 | 최대 유사도 중앙값 | 0.9 초과 |
+| --- | --- | --- | --- |
+| 리간드 | random | 0.702 | 14.1 % |
+| 리간드 | cold_drug (정체) | 0.667 | 4.1 % |
+| 리간드 | cold_drug_cluster (Tanimoto 0.60) | 0.527 | 0.1 % |
+| 단백질 | cold_target (정체) | 0.833 | 26.0 % |
+| 단백질 | cold_target_cluster (30 % + 계정) | 0.777 | 10.1 % |
+
+**정체 기준 cold 분할은 거의 같은 개체를 test 에 넣습니다.** 단백질 쪽은 MMseqs2 를 `-c 0.8` 로
+돌리면 construct 가 커버리지 조건을 못 넘겨 다른 클러스터로 갈립니다. 그래서 30 % 클러스터를
+UniProt 계정으로 한 번 더 묶어 (`protein_group`) 씁니다.
+
+### 클러스터와 분할의 2 차원 지도 (단계 5d)
+
+`figures/ligand_embedding.png` 과 `figures/protein_embedding.png` 입니다. 가로는 방법
+(PCA, t-SNE, UMAP), 세로는 색칠 기준 (클러스터, `random`, 유사도 기준 cold) 입니다.
+좌표는 `data/all/splits/embedding_{ligand,protein}.tsv` 에 있어 다시 그릴 수 있습니다.
+
+| 축 | 개체 | `random` 에서 두 바구니에 걸친 개체 | 유사도 cold 에서 |
+| --- | --- | --- | --- |
+| 리간드 | 277,696 | 70,094 (25.2 %) | 8 |
+| 단백질 | 6,625 | 4,102 (61.9 %) | 0 |
+
+**`random` 분할은 단백질의 62 % 를 train 과 test 양쪽에 넣습니다.** 그림에서 보라색
+(`mixed`) 점입니다. 쌍 단위로 나누니 당연한 결과이고, 그래서 `random` 수치를 일반화
+성능으로 읽으면 안 됩니다. `cold_drug_cluster` 의 리간드 8 개는 SMILES 가 파싱되지 않아
+클러스터가 없는 쌍 41 건에서 나옵니다. 이들은 클러스터 대신 쌍 단위로 배정됩니다.
+
+PCA 가 설명하는 분산은 리간드 PC1 4.6 % · PC2 3.9 % (50 축을 합쳐도 46.6 %),
+단백질 PC1 0.7 % · PC2 0.5 % (50 축 합쳐 9.6 %) 입니다. **지문과 조성 공간은 2 차원으로
+눌리지 않습니다.** PCA 로 분할선을 긋지 않는 이유입니다. 리간드 쪽은 sphere 클러스터가
+t-SNE 와 UMAP 에서 각각 뭉친 섬으로 보이고, 그 섬이 통째로 한 바구니에 들어갑니다.
+
+2 차원 투영은 국소 이웃만 지킵니다. 덩어리 사이의 거리, 모양, 밀도는 해석하지 마십시오
+(Chari & Pachter, PLOS Comput Biol 19:e1011288, 2023). 분할의 신규성에 대한 정량 근거는
+위 5c 의 최근접 유사도 분포입니다. 리간드 표본 10,000 개에는 큰 sphere 클러스터 10 개를
+통째로 넣었으므로 (2,120 개) 밀도를 모집단 밀도로 읽으면 안 됩니다.
+
 ## 다음 단계에서 정할 것
 
-- **같은 쌍의 값이 여러 개일 때 어떻게 합칠지.** 대표값, 퍼짐이 클 때의 처리.
-- **Kd 와 Ki 를 한 척도로 묶을지.**
-- **검열값을 회귀에 어떻게 넣을지.** 플래그만 둘지, censored regression 을 쓸지.
+- **퍼짐이 큰 5,159 쌍을 어떻게 할지.** 버릴지, 플래그만 둘지, 출처 우선순위를 줄지.
+- **ChEMBL 유래 행의 공개 배포 가능 여부** (`condition-pipeline` 티켓 02).
+- **검열값을 회귀 손실에 넣을지.** 지금은 대표값에서만 빼고 열로 남겨 두었습니다.
 - **종을 사람으로 제한할지.** `organism` 에 `Homo sapiens` 541,861 건과 `Human` 26,156 건이 **다른 문자열로**
   들어 있습니다. 거르려면 먼저 표기를 통일해야 합니다.
 - **라이선스로 거를지.** 아래 경고를 보십시오.
