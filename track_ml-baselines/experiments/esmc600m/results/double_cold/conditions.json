@@ -1,0 +1,27 @@
+{
+  "seed": 42,
+  "size_seeds": [
+    42,
+    43,
+    44
+  ],
+  "part_fractions_per_axis": [
+    0.7,
+    0.1,
+    0.1,
+    0.1
+  ],
+  "equivalence_margins": {
+    "classification": 0.01,
+    "regression": 0.02
+  },
+  "rounds_grid": [
+    250,
+    500,
+    750
+  ],
+  "selection_metric": {
+    "classification": "logloss",
+    "regression": "rmse"
+  }
+}

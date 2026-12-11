@@ -1,0 +1,26 @@
+{
+  "label_policy": "Kd/Ki only; Kd priority; agent truth for classification; common 1uM criterion for Genesis",
+  "regression_policy": "exact-labelled, finite pX only; no regression gray-zone removal",
+  "union_duplicate_policy": "agent_priority",
+  "internal_class_conflicts": "drop within source after Kd priority",
+  "input_counts": {
+    "agent_valid_molecule_rows": 136379,
+    "genesis_kdki_rows": 624548,
+    "agent_class_rows": 136379,
+    "agent_reg_rows": 112539,
+    "genesis_class_eligible_rows": 385046,
+    "genesis_reg_eligible_rows": 368358
+  },
+  "classification_agent_internal_conflict_pairs": 1,
+  "classification_genesis_internal_conflict_pairs": 1272,
+  "classification_cross_source_shared_pairs": 50416,
+  "classification_cross_source_different_values": 70,
+  "regression_agent_internal_conflict_pairs": 0,
+  "regression_genesis_internal_conflict_pairs": 0,
+  "regression_cross_source_shared_pairs": 46616,
+  "regression_cross_source_different_values": 6009,
+  "global_unique_pairs": 431338,
+  "unique_molecules": 209051,
+  "unique_proteins": 3049,
+  "split_note": "Global cold-drug split: unique canonical drugs assigned to train first; remaining drugs split cal/test 1:1. Drug sets are disjoint across all datasets/tasks."
+}

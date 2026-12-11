@@ -1,0 +1,24 @@
+{
+  "passed": true,
+  "split": "cold_drug",
+  "global_train_pairs": 301789,
+  "global_holdout_pairs": 129549,
+  "global_drug_counts": {
+    "train": 146335,
+    "cal": 31358,
+    "test": 31358
+  },
+  "drug_intersections": {
+    "train_cal": 0,
+    "train_test": 0,
+    "cal_test": 0
+  },
+  "cohorts": {
+    "classification/agent": 136303,
+    "classification/genesis": 290516,
+    "classification/combined": 376403,
+    "regression/agent": 112507,
+    "regression/genesis": 274996,
+    "regression/combined": 340887
+  }
+}

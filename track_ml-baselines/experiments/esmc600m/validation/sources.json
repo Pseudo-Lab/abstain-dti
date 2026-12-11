@@ -1,0 +1,35 @@
+{
+  "files": [
+    {
+      "name": "bindingdb_nochembl_queries.jsonl",
+      "drive_id": "14bO6HeWlKjxJZ--3s4XLK3OiUhIwSX0v",
+      "bytes": 102923689,
+      "sha256": "da494f7b09af78acc4f425595da12c7a270700bbab9d28f179193aa537600b15"
+    },
+    {
+      "name": "bindingdb_nochembl_queries_meta.tsv",
+      "drive_id": "1w5QA2uUxZcMUfmmyjtHZhfW8NH-xakPk",
+      "bytes": 19087759,
+      "sha256": "f0a32079ddb99ac367a7dbcb6ad77ad7b1be98746dbecbcf9f34a6ec83f2cd5f"
+    },
+    {
+      "name": "genesispotency_v2026.parquet",
+      "url": "https://huggingface.co/datasets/genesisml/GenesisPotency/resolve/v2026/data/GenesisPotency-2026/data.parquet?download=true",
+      "bytes": 214000327,
+      "sha256": "b494807d2051af1b3d820d596c92b37a46962087539c4c9c933eddf7fa1c6df1"
+    }
+  ],
+  "versions": {
+    "python": "3.12.2",
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "numpy": "1.26.4",
+    "pandas": "2.2.1",
+    "pyarrow": "19.0.1",
+    "duckdb": "2.0.1",
+    "rdkit": "2026.9.2",
+    "scikit-learn": "1.6.1",
+    "xgboost": "3.0.5",
+    "dask": "2025.7.0",
+    "distributed": "2025.7.0"
+  }
+}

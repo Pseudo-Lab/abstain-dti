@@ -3,9 +3,9 @@
 조건 A는 **보정된 지도학습 베이스라인**입니다. LLM 조건(B·C·D)과 같은 평가 평면 위에서,
 "신뢰도가 정보를 담고 있을 때 risk-coverage 곡선이 어떻게 생겼는가"의 기준선을 제공합니다.
 
-지표 정의는 [`EVALUATION.md`](../results/benchmark/EVALUATION.md)를 따릅니다. 이 문서는
-조건 A 의 설계 근거와 단계별 절차를 다룹니다. 네 조건을 한 번에 보려면
-[`docs/PIPELINE.md`](../docs/PIPELINE.md) 를 보십시오.
+
+> 재현 가능한 개별 실험은 아래 `experiments/`에서 확인합니다. 기존 평가 규약은 유지합니다.
+지표 정의는 [`EVALUATION.md`](../results/benchmark/EVALUATION.md)를 따릅니다. 이 문서는 조건 A 의 설계 근거와 단계별 절차를 다룹니다. 네 조건을 한 번에 보려면[`docs/PIPELINE.md`](../docs/PIPELINE.md) 를 보십시오.
 
 > 아래 숫자는 2026-11-26 에 쿼리 40,000 개, 조성 피처, seed 42 로 실제 돌려 얻은 것입니다.
 > seed 가 하나이고 단백질 표현이 약하므로 방향만 읽고 수치는 결과로 쓰지 마십시오.
@@ -152,6 +152,28 @@ python src/features.py --config config/default.yaml
 
 | 피처 | 데모 기본값 | 올릴 때 |
 | --- | --- | --- |
+| 특징 캐시 | ESM-2 단백질 임베딩, Morgan fingerprint | W05 |
+| 구조 feature | AlphaFold DB 구조 수집, pocket 검출(P2Rank / fpocket), pocket pLDDT·PAE·부피·잔기 조성 | W05 |
+| 기준선 | Logistic regression / XGBoost, **4개 split 전부** | W06 |
+| 구조 ablation | pocket feature, SaProt / ESM-IF, 2D와 3D 비교 | W07 |
+| 보정 | conformal prediction(MAPIE), risk-coverage 곡선, seed 고정 분산 | W08 |
+| 조건 F (GPU 조건부) | Boltz-2 오픈 가중치 200쌍 층화 실행 | W01 자원 게이트에서 결정 |
+
+## 참고
+
+- 평가 규약과 기권 정의: [`benchmark/EVALUATION.md`](../benchmark/EVALUATION.md)
+- AlphaFold 3단계와 Boltz-2 배분 계획: 루트 [README](../README.md)의 "AlphaFold 활용 3단계"
+- 환경: 루트 `environment.yml` (`mamba env create -f environment.yml`). pytorch와 ESM은 W05에 추가합니다.
+- 의존성 라이선스 감사(`LICENSE-AUDIT.md`)는 W05에 이 트랙이 맡습니다.
+
+## 실행 가능한 실험
+
+| 폴더 | 내용 | 결과 상태 |
+|---|---|---|
+| [experiments/esmc600m](experiments/esmc600m) | ECFP + frozen ESM-C → XGBoost, Agent/Genesis/합본의 cold-drug·double-cold 비교 | 원본 노트북 출력·작은 집계 CSV 포함 |
+| [experiments/chemberta_ecfp4](experiments/chemberta_ecfp4) | ChemBERTa와 ECFP4의 동일 분할/3-seed/세 head 비교 | full·3-seed 실행 완료; 노트북 출력 포함 |
+
+대용량 데이터·모델·캐시는 각 폴더에서 재생성하며 커밋하지 않습니다. 노트북 출력은 요청에 따라 보존했습니다.
 | 리간드 | Morgan r=2, 2048 bit (RDKit) | 그대로 |
 | 타겟 | 조성 피처 420 차원 (아미노산 20 + 디펩타이드 400) | `features.protein.kind: esmc` 로 바꾸고 해당 분기를 채움 |
 | 포켓 | 없음 | P2Rank 잔기 인덱스가 나온 뒤 (W10~11) |
