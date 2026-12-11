@@ -1,0 +1,3 @@
+task,delta_full_minus_matched,ci_low,ci_high,equivalence_margin,status
+classification,-0.0410232580902469,-0.0528291255661618,-0.0290746419685395,0.01,material_effect
+regression,0.0063458681106567,-0.0021946730408948,0.0149780897507742,0.02,equivalent

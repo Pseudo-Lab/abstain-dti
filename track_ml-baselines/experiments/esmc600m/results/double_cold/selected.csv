@@ -1,0 +1,9 @@
+task,model,depth,eta,rounds,val_loss,train_rows,final_train_rows
+classification,Ours,6,0.05,250,0.608949429569654,69754,69754
+classification,Genesis matched,6,0.1,750,0.4514826719952258,69754,69754
+regression,Ours,4,0.1,500,1.2137534618377686,57690,57690
+regression,Genesis full,4,0.05,750,1.252597451210022,148257,148257
+regression,Combined,6,0.1,500,1.155377745628357,180276,180276
+classification,Genesis full,6,0.05,750,0.457033827869228,153247,153247
+classification,Combined,6,0.1,750,0.3615558732064806,195457,195457
+regression,Genesis matched,6,0.05,750,1.2461870908737185,57690,57690

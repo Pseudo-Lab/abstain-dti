@@ -1,0 +1,10 @@
+.venv/
+runs/
+data/
+cache/
+__pycache__/
+.ipynb_checkpoints/
+*.py[cod]
+*.log
+*.tmp
+*.partial.npy
