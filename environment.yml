@@ -16,6 +16,7 @@ dependencies:
   - gh
   - git
   - jupyterlab
+  - quarto  # weekly decks: docs/weekly/wXX/wXX.qmd -> pptx (bundles pandoc)
   # data and ML
   - numpy
   - pandas
@@ -23,6 +24,7 @@ dependencies:
   - scikit-learn
   - xgboost
   - mapie
+  - pytest
   - matplotlib
   # chemistry and structure
   - rdkit
