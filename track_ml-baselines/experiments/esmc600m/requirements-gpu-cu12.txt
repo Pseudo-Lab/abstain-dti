@@ -1,0 +1,12 @@
+-r requirements-base.txt
+# Linux x86_64, CUDA 12.x toolkit and compatible NVIDIA driver.
+# rapids-dask-dependency 25.8.0 pins dask/distributed to 2025.7.0.
+dask-cuda==25.8.0
+cupy-cuda12x==13.6.0
+numba==0.61.2
+nvidia-nccl-cu12==2.26.2
+
+torch==2.7.1
+transformers==5.16.1
+huggingface-hub==1.5.0
+safetensors==0.8.0

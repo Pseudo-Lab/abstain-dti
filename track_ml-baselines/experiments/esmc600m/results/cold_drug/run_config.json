@@ -1,0 +1,31 @@
+{
+  "root": "/home/minjuha/pseudo/dti_xgboost_esmc600m_cold_drug 2/dti_xgb_esmc600m_cold_drug_runs",
+  "data_dir": null,
+  "seed": 42,
+  "train_fraction": 0.7,
+  "cal_fraction": 0.15,
+  "test_fraction": 0.15,
+  "endpoints": [
+    "Kd",
+    "Ki"
+  ],
+  "gray_low_px": 5.5,
+  "gray_high_px": 6.5,
+  "cutoff_px": 6.0,
+  "weak_bound_px": 5.0,
+  "protein_model": "esmc600m",
+  "esmc_repo": "biohub/ESMC-600M",
+  "esmc_revision": "5e366569e675ad5ae3512f66bf0b53ffe80ee83e",
+  "protein_window": 2046,
+  "radius": 2,
+  "n_bits": 2048,
+  "cpu_jobs": 4,
+  "n_gpus": 4,
+  "threads_per_worker": 2,
+  "chunk_rows": 8192,
+  "num_boost_round": 500,
+  "max_depth": 6,
+  "learning_rate": 0.1,
+  "max_bin": 256,
+  "reuse_completed": true
+}
