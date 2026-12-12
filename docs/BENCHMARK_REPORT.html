@@ -1,0 +1,1958 @@
+<!DOCTYPE html>
+<html lang="ko" class="theme-dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>벤치마크 생성, 분할, conformal - 결정 보고서</title>
+<meta name="claude:search" content="BindingDB 202610 에서 Kd·Ki 벤치마크를 만들고 가르고 conformal 보정을 붙이는 과정을 결정 단위로 적은 보고서입니다. 간단히 깊이는 결정만, 일반은 결정과 한 줄 근거, 자세히는 근거 전체를 보여 줍니다. 데이터 수집 (3,243,660 행에서 측정 722,720 건), 리간드 9 단계 표준화 (고유 SMILES 280,017 에서 큐레이션 키 277,696), 단백질 묶기 (서열 6,628, MMseqs2 30 퍼센트), 리간드 묶는 방법 여덟 가지 비교 (Taylor-Butina 0.60 채택), 분할 여덟 종, 숙청 비용 곡선, 조건부 conformal 적용 가능성 (CCP-FC 와 CCP-NN 만 전 분할에서 가능) 을 다루고 머신러닝 트랙과 에이전트 트랙이 읽을 파일 경로를 적습니다.">
+<meta name="description" content="abstain-dti 벤치마크의 데이터 수집, 리간드와 단백질 품질 관리, 클러스터링과 분할, conformal 보정 설계를 결정 단위로 적은 보고서입니다. 깊이 세 단계로 읽습니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root { interpolate-size: allow-keywords; }
+
+/* 회색만 씁니다. 색을 넣을 때 이 두 블록의 값만 바꾸면 됩니다. */
+html.theme-dark {
+  --bg: #0A0A0A; --surface: #151515; --surface-hover: #1E1E1E;
+  --border: rgba(255,255,255,0.10);
+  --text: #ECECEC; --text-secondary: #8C8C8C;
+  --accent: #D8D8D8; --accent-secondary: #9A9A9A;
+  --positive: #CFCFCF; --negative: #5E5E5E; --warning: #A6A6A6;
+  --code-bg: #101010; --on-accent: #0A0A0A;
+  --grid: rgba(255,255,255,0.055);
+}
+html.theme-light {
+  --bg: #FAFAF9; --surface: #FFFFFF; --surface-hover: #F3F3F2;
+  --border: rgba(0,0,0,0.11);
+  --text: #141414; --text-secondary: #6B6B6B;
+  --accent: #262626; --accent-secondary: #5A5A5A;
+  --positive: #333333; --negative: #A3A3A3; --warning: #6B6B6B;
+  --code-bg: #F2F2F1; --on-accent: #FFFFFF;
+  --grid: rgba(0,0,0,0.065);
+}
+
+body {
+  font-family: 'Inter','Noto Sans KR',-apple-system,BlinkMacSystemFont,sans-serif;
+  background: var(--bg); color: var(--text);
+  line-height: 1.68; -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.01em;
+  transition: background .3s, color .3s;
+  scrollbar-gutter: stable;
+}
+h1,h2,h3,h4 { color: var(--text); letter-spacing: -0.03em; line-height: 1.14; text-wrap: balance; }
+h1 { font-weight: 700; font-size: 3rem; }
+h2 { font-weight: 600; font-size: 2rem; margin-bottom: 8px; }
+h3 { font-weight: 500; font-size: 1.5rem; }
+h4 { font-weight: 600; font-size: 1rem; }
+body,p,li,td,th,span,label { font-weight: 400; font-size: 1rem; }
+p { margin: 10px 0; }
+.ts { color: var(--text-secondary); }
+code, .mono { font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: .86em; }
+code { background: var(--code-bg); padding: .15em .4em; border-radius: 4px; word-break: break-all; }
+
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+section { padding: 56px 0; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 24px; transition: box-shadow .2s ease; }
+.card:hover { box-shadow: 0 0 0 1px var(--border), 0 8px 18px rgba(0,0,0,.10); }
+.eyebrow { font-size:.74rem; text-transform:uppercase; letter-spacing:.16em; color:var(--text-secondary); font-weight:600 }
+.lede { font-size: 1.15rem; color: var(--text); max-width: 74ch; }
+.srcline { font-size:.78rem; color:var(--text-secondary); font-family:'JetBrains Mono',monospace; word-break:break-all }
+
+@keyframes fadeInUp { from { opacity:0; transform: translateY(22px);} to {opacity:1; transform:none;} }
+.animate { animation: fadeInUp .6s ease-out both; }
+.animate.delay-1{animation-delay:.08s}.animate.delay-2{animation-delay:.16s}
+.animate.delay-3{animation-delay:.24s}.animate.delay-4{animation-delay:.32s}
+.reveal { opacity:0; transform: translateY(22px); transition: opacity .55s ease, transform .55s ease; }
+.reveal.visible { opacity:1; transform:none; }
+@media (prefers-reduced-motion: reduce){ *,*::before,*::after{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none} }
+
+@media print {
+  body{background:#fff!important;color:#000!important}
+  .viz-menu,.depthbar,.toc{display:none!important}
+  .reveal{opacity:1!important;transform:none!important}
+  .card{break-inside:avoid;border:1px solid #ddd;box-shadow:none}
+  .lvl-2,.lvl-3{display:block!important}
+  tr.lvl-2,tr.lvl-3{display:table-row!important}
+  .dgm,.decision{break-inside:avoid}
+  *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
+@page { margin: 0.8in; }
+
+.skip-to-content{position:absolute;top:-40px;left:6px;background:var(--accent);color:var(--on-accent);padding:8px 12px;text-decoration:none;border-radius:4px;opacity:0;pointer-events:none;transition:all .2s;z-index:10000}
+.skip-to-content:focus{top:6px;opacity:1;pointer-events:auto}
+
+.viz-menu{position:fixed;top:16px;right:16px;z-index:9999}
+.viz-menu-toggle{width:44px;height:44px;border-radius:12px;background:var(--surface);border:1px solid var(--border);color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(12px);transition:all .2s}
+.viz-menu-toggle:hover{background:var(--surface-hover)}
+.viz-menu-dropdown{position:absolute;top:52px;right:0;min-width:210px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px;opacity:0;visibility:hidden;transform:translateY(-8px);transition:all .2s;box-shadow:0 12px 28px rgba(0,0,0,.18)}
+.viz-menu-dropdown.open{opacity:1;visibility:visible;transform:none}
+.viz-menu-dropdown button{width:100%;padding:10px 14px;border:none;border-radius:8px;background:transparent;color:var(--text);font-size:14px;font-family:inherit;cursor:pointer;text-align:left;display:flex;align-items:center;gap:10px}
+.viz-menu-dropdown button:hover{background:var(--surface-hover)}
+.menunote{font-size:.76rem;color:var(--text-secondary);padding:8px 14px;margin:0;line-height:1.5}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* 깊이 */
+.depthbar{position:sticky;top:0;z-index:900;background:color-mix(in srgb, var(--bg) 90%, transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--border);padding:12px 0}
+.depthbar .wrap{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.depth-label{font-size:.74rem;text-transform:uppercase;letter-spacing:.12em;color:var(--text-secondary);font-weight:600}
+.seg{display:flex;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:4px}
+.seg button{font-family:inherit;font-size:.9rem;font-weight:500;padding:8px 18px;border:none;border-radius:7px;background:transparent;color:var(--text-secondary);cursor:pointer;transition:all .18s}
+.seg button:hover{color:var(--text)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.depth-hint{font-size:.85rem;color:var(--text-secondary)}
+.lvl-2,.lvl-3{display:none}
+body[data-depth="2"] .lvl-2{display:block}
+body[data-depth="3"] .lvl-2,body[data-depth="3"] .lvl-3{display:block}
+tr.lvl-2,tr.lvl-3{display:none}
+body[data-depth="2"] tr.lvl-2{display:table-row}
+body[data-depth="3"] tr.lvl-2,body[data-depth="3"] tr.lvl-3{display:table-row}
+.lvl-2.inl,.lvl-3.inl{display:none}
+body[data-depth="2"] .lvl-2.inl{display:inline}
+body[data-depth="3"] .lvl-2.inl,body[data-depth="3"] .lvl-3.inl{display:inline}
+
+/* 목차 */
+.toc{border-bottom:1px solid var(--border);padding:14px 0}
+.toc .wrap{display:flex;gap:8px;flex-wrap:wrap}
+.toc a{font-size:.82rem;color:var(--text-secondary);text-decoration:none;padding:6px 12px;border:1px solid var(--border);border-radius:999px;transition:all .18s}
+.toc a:hover{color:var(--text);background:var(--surface-hover)}
+
+/* 결정 카드 */
+.decision{border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:0 8px 8px 0;background:var(--surface);padding:20px 22px;margin:18px 0}
+.decision.open{border-left-style:dashed;border-left-color:var(--text-secondary)}
+.decision > .dhead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.dno{font-family:'JetBrains Mono',monospace;font-size:.72rem;color:var(--text-secondary);border:1px solid var(--border);border-radius:4px;padding:1px 6px;flex:none}
+.dq{font-size:.82rem;color:var(--text-secondary);font-weight:500}
+.dlabel{font-size:.72rem;font-weight:600;letter-spacing:.02em;color:var(--text);background:var(--surface-hover);border:1px solid var(--border);border-radius:4px;padding:1px 7px;flex:none}
+.decision{scroll-margin-top:84px}
+.dpick{font-size:1.12rem;font-weight:600;margin:8px 0 0;letter-spacing:-.02em}
+.dnum{font-family:'JetBrains Mono',monospace;font-size:.84rem;color:var(--text-secondary);margin-top:6px}
+.dwhy{margin-top:12px;padding-top:12px;border-top:1px dashed var(--border)}
+.dwhy p:first-child{margin-top:0}
+.tag{display:inline-block;font-size:.68rem;text-transform:uppercase;letter-spacing:.1em;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid var(--border);color:var(--text-secondary)}
+.tag.fix{border-color:var(--text);color:var(--text)}
+.tag.todo{border-style:dashed}
+
+/* 표 */
+table{width:100%;border-collapse:collapse;font-size:.9rem;margin:14px 0}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:top}
+th{font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;color:var(--text-secondary);font-weight:600;white-space:nowrap}
+td.num,th.num{text-align:right;font-family:'JetBrains Mono',monospace}
+tbody tr:hover{background:var(--surface-hover)}
+tr.pick td{background:var(--surface-hover);font-weight:500}
+tr.pick td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tscroll table{min-width:660px}
+caption{caption-side:top;text-align:left;font-size:.78rem;color:var(--text-secondary);padding-bottom:6px}
+
+.note{border-left:3px solid var(--text-secondary);padding:14px 18px;background:var(--surface);border-radius:0 8px 8px 0;margin:18px 0}
+.note h4{margin-bottom:6px}
+.note.warn{border-left-style:double;border-left-width:5px}
+
+/* 그림 */
+.dgm{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:22px;margin:18px 0}
+.dgm figcaption{font-size:.82rem;color:var(--text-secondary);margin-top:12px}
+.dgm svg{display:block;width:100%;height:auto;max-width:100%}
+.dg-box{fill:var(--surface);stroke:var(--border);stroke-width:1}
+.dg-box2{fill:var(--surface-hover);stroke:var(--border);stroke-width:1}
+.dg-ln{stroke:var(--border);stroke-width:1;fill:none}
+.dg-ax{stroke:var(--text-secondary);stroke-width:1;fill:none}
+.dg-grid{stroke:var(--grid);stroke-width:1;fill:none}
+.dg-t{fill:var(--text);font-size:12px;font-family:'Inter','Noto Sans KR',sans-serif}
+.dg-t.b{font-weight:600}
+.dg-s{fill:var(--text-secondary);font-size:11px;font-family:'Inter',sans-serif}
+.dg-lb{fill:var(--text-secondary);font-size:9.5px;letter-spacing:.08em;font-family:'Inter',sans-serif;text-transform:uppercase}
+.dg-m{fill:var(--text);font-size:11px;font-family:'JetBrains Mono',monospace}
+.dg-ms{fill:var(--text-secondary);font-size:10px;font-family:'JetBrains Mono',monospace}
+.dg-b1{fill:var(--text)}
+.dg-b2{fill:var(--accent-secondary)}
+.dg-b3{fill:var(--text-secondary);opacity:.38}
+.dg-l1{stroke:var(--text);stroke-width:2;fill:none}
+.dg-l2{stroke:var(--text-secondary);stroke-width:2;fill:none;stroke-dasharray:5 3}
+.dg-dot1{fill:var(--text)}
+.dg-dot2{fill:var(--text-secondary);opacity:.55}
+.dg-arrow{stroke:var(--text-secondary);stroke-width:1.5;fill:none}
+
+/* 파일 설명 칸 */
+.fx{display:grid;gap:18px;grid-template-columns:1fr;margin:18px 0}
+@media (min-width:900px){.fx{grid-template-columns:330px minmax(0,1fr)}}
+.fxlist{border:1px solid var(--border);border-radius:10px;background:var(--surface);padding:8px;max-height:620px;overflow-y:auto}
+.fxgrp{font-size:.66rem;text-transform:uppercase;letter-spacing:.1em;color:var(--text-secondary);font-weight:700;padding:14px 10px 6px}
+.fxb{display:block;width:100%;text-align:left;border:none;background:transparent;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:.75rem;padding:7px 10px;border-radius:6px;cursor:pointer;line-height:1.45;word-break:break-all}
+.fxb:hover{background:var(--surface-hover)}
+.fxb[aria-current="true"]{background:var(--surface-hover);box-shadow:inset 2px 0 0 var(--accent);font-weight:700}
+.fxb .fxsz{color:var(--text-secondary);font-size:.68rem;float:right;padding-left:10px}
+.fxout{border:1px solid var(--border);border-radius:10px;background:var(--surface);padding:24px;align-self:start}
+.fxh{font-family:'JetBrains Mono',monospace;font-size:1rem;font-weight:700;word-break:break-all}
+.fxpath{font-family:'JetBrains Mono',monospace;font-size:.75rem;color:var(--text-secondary);margin:6px 0 4px;word-break:break-all}
+.fxmeta{display:grid;grid-template-columns:auto 1fr;gap:7px 16px;font-size:.84rem;margin:16px 0}
+.fxmeta dt{color:var(--text-secondary);font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;font-weight:600;white-space:nowrap;padding-top:3px}
+.fxmeta dd{font-family:'JetBrains Mono',monospace;font-size:.79rem;word-break:break-word}
+.fxout p{font-size:.92rem}
+.fxzip{display:inline-block;font-size:.68rem;font-weight:700;letter-spacing:.04em;border:1px solid var(--border);border-radius:4px;padding:1px 7px;color:var(--text-secondary)}
+
+/* 작은 조각 */
+.kpis{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin:18px 0}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:20px}
+.kpi .v{font-size:2rem;font-weight:700;font-family:'JetBrains Mono',monospace;letter-spacing:-.04em;line-height:1.1}
+.kpi .k{font-size:.72rem;text-transform:uppercase;letter-spacing:.09em;color:var(--text-secondary);font-weight:600;margin-top:8px}
+.kpi .sub{font-size:.8rem;color:var(--text-secondary);margin-top:4px}
+.bar{height:7px;background:var(--text-secondary);border-radius:3px;min-width:2px;display:block}
+.bar.hi{background:var(--text)}
+.bar.lo{background:var(--text-secondary);opacity:.4}
+.pathbox{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px 18px;font-family:'JetBrains Mono',monospace;font-size:.82rem;white-space:pre-wrap;word-break:break-all;overflow-x:auto;margin:12px 0;line-height:1.75}
+.rf{font-size:.68em;vertical-align:super;color:var(--text-secondary);text-decoration:none;font-family:'JetBrains Mono',monospace;padding:0 1px}
+.rf:hover{color:var(--text);text-decoration:underline}
+.refs{font-size:.88rem}
+.refs li{margin:9px 0;padding-left:4px}
+.refs ol{padding-left:30px}
+.refs .no{color:var(--text-secondary)}
+a{color:var(--text);text-decoration:underline;text-decoration-color:var(--text-secondary);text-underline-offset:2px}
+a:hover{text-decoration-color:var(--text)}
+dl.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;font-size:.9rem;margin:12px 0}
+dl.kv dt{color:var(--text-secondary);font-family:'JetBrains Mono',monospace;font-size:.82rem;white-space:nowrap}
+
+@media (max-width: 860px){
+  h1{font-size:2.3rem} h2{font-size:1.7rem} h3{font-size:1.35rem}
+  .tscroll table{min-width:600px}
+}
+@media (max-width: 375px){
+  body{overflow-x:hidden} .wrap{padding:0 16px}
+  h1{font-size:1.85rem} h2{font-size:1.45rem}
+  .kpi .v{font-size:1.6rem} .card,.decision,.dgm{padding:16px}
+}
+</style>
+</head>
+<body data-depth="1">
+<a href="#main-content" class="skip-to-content">본문으로</a>
+
+<div class="viz-menu">
+  <button class="viz-menu-toggle" onclick="toggleMenu()" aria-label="메뉴" aria-expanded="false">
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="5" x2="17" y2="5"/><line x1="3" y1="10" x2="17" y2="10"/><line x1="3" y1="15" x2="17" y2="15"/></svg>
+  </button>
+  <div class="viz-menu-dropdown" id="vizMenuDropdown">
+    <button onclick="cycleTheme()"><span id="themeIcon" aria-hidden="true">D</span><span id="themeLabel">Dark</span></button>
+    <button onclick="downloadImage()" id="btnPng"><span aria-hidden="true">P</span><span>Download PNG</span></button>
+    <button onclick="printPage()" id="btnPrint"><span aria-hidden="true">R</span><span>Print or PDF</span></button>
+    <p id="menuNote" class="menunote" hidden>PNG 와 인쇄는 이 페이지를 파일로 직접 열 때 됩니다.</p>
+  </div>
+</div>
+
+<main id="main-content" role="main">
+
+<header class="wrap" style="padding:72px 24px 36px" role="banner">
+  <div class="eyebrow animate">docs / abstain-dti / benchmark</div>
+  <h1 class="animate delay-1">벤치마크 생성, 분할, conformal</h1>
+  <p class="lede animate delay-2" style="margin-top:18px">
+    BindingDB 원본 <strong>3,243,660 행</strong>에서 리간드-단백질 쌍 <strong>557,177 개</strong>를 만들고,
+    여덟 가지로 가르고, conformal 보정 칸을 붙였습니다. 이 페이지는 그 과정의 <strong>결정만</strong> 모았습니다.
+  </p>
+  <p class="animate delay-3 ts" style="max-width:74ch">
+    깊이를 올리면 결정마다 근거가 붙습니다. 숫자는 모두 실제로 돌려 얻은 것이고, 낸 스크립트와 결과 파일을 함께 적었습니다.
+  </p>
+  <p class="srcline animate delay-4" style="margin-top:20px">
+    작성 2026-12-11 &middot; 원장 docs/BENCHMARK_PIPELINE.md &middot; 브랜치 w09/curation-splits
+  </p>
+</header>
+
+<div class="depthbar">
+  <div class="wrap">
+    <span class="depth-label">깊이</span>
+    <div class="seg" role="group" aria-label="설명 깊이 선택">
+      <button onclick="setDepth(1)" aria-pressed="true" id="d1">간단히</button>
+      <button onclick="setDepth(2)" aria-pressed="false" id="d2">일반</button>
+      <button onclick="setDepth(3)" aria-pressed="false" id="d3">자세히</button>
+    </div>
+    <span class="depth-hint" id="depthHint">결정과 그림만 봅니다</span>
+  </div>
+</div>
+
+<nav class="toc" aria-label="목차">
+  <div class="wrap">
+    <a href="#gen">1. 생성</a>
+    <a href="#split">2. 분할</a>
+    <a href="#cp">3. Conformal</a>
+    <a href="#paths">입력 경로</a>
+    <a href="#files">파일 설명</a>
+    <a href="#open">아직 안 정한 것</a>
+    <a href="#refs">참고</a>
+  </div>
+</nav>
+
+<!-- ============================ 1. 생성 ============================ -->
+<section class="wrap" id="gen">
+  <div class="eyebrow">section 1</div>
+  <h2>생성</h2>
+  <p class="lede" style="margin-top:6px">무엇을 어디서 가져왔고, 무엇을 버렸습니까?</p>
+
+  <div class="kpis" data-reveal>
+    <div class="kpi"><div class="v" data-count="722720">722,720</div><div class="k">measurements</div><div class="sub">검열 125,938 건 (17.4 %)</div></div>
+    <div class="kpi"><div class="v" data-count="277696">277,696</div><div class="k">ligand keys</div><div class="sub">큐레이션 InChIKey</div></div>
+    <div class="kpi"><div class="v" data-count="6628">6,628</div><div class="k">protein sequences</div><div class="sub">길이 중앙 444</div></div>
+    <div class="kpi"><div class="v" data-count="557177">557,177</div><div class="k">pairs</div><div class="sub">리간드 x 단백질 x 측정종</div></div>
+  </div>
+
+  <h3 style="margin-top:40px">1.1 데이터 수집</h3>
+
+  <div class="decision" id="d1">
+    <div class="dhead"><span class="dno">D1</span><span class="dlabel">원본 출처</span><span class="dq">원본을 어디서 받습니까</span></div>
+    <p class="dpick">BindingDB 원본 <code>BindingDB_All.tsv</code> 202610 을 직접 읽습니다. TDC 를 거치지 않습니다.</p>
+    <p class="dnum">3,243,660 행 &middot; 열 640 개<a class="rf" href="#r1">1</a></p>
+    <div class="dwhy lvl-2">
+      <p>TDC 의 BindingDB 3 종은 <strong>부등호 값을 떼어 버립니다.</strong> 원본에는 그 정보가 남아 있습니다.<a class="rf" href="#r2">2</a></p>
+      <div class="lvl-3">
+        <p>Kd 의 37 %, Ki 의 13 % 가 부등호 값입니다. 기권 과제에서 검열값은 버릴 데이터가 아니라
+        <strong>약하게 결합한다는 증거</strong>이므로, 원본을 읽어 <code>qualifier</code> 와 <code>value_nm</code> 두 칸으로 나눠 적습니다.</p>
+        <p>권예진님 워크플로의 1 단계만 우리 소스로 바뀌었고 나머지 여덟 단계는 그대로입니다.<a class="rf" href="#r19">19</a></p>
+        <p class="srcline">02_build_kdki.py:1-18 &middot; 01_bindingdb_columns.py &middot; out/bindingdb_summary.csv</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="decision" id="d2">
+    <div class="dhead"><span class="dno">D2</span><span class="dlabel">측정 선택</span><span class="dq">어떤 측정을 남깁니까</span></div>
+    <p class="dpick">Kd 와 Ki 만 남기고, 한 행을 한 측정으로 풉니다. 다중 사슬 행은 버립니다.</p>
+    <p class="dnum">Kd 또는 Ki 755,162 행 &rarr; 사슬 하나 722,650 행 &rarr; 측정 722,720 건<a class="rf" href="#r2">2</a></p>
+    <div class="dwhy lvl-2">
+      <p>사슬이 둘 이상인 타겟은 복합체인데 <strong>리간드가 어느 사슬에 붙는지 파일에 없습니다.</strong></p>
+      <div class="lvl-3">
+        <p>한 측정에 서열 하나를 짝지을 수 없으므로 32,512 행 (Kd·Ki 행의 4.3 %) 을 제외했습니다.
+        한 행에 Kd 와 Ki 가 같이 있는 70 행은 측정 두 개로 나눠 적었고, 그래서 측정 수가 행 수보다 70 건 많습니다.</p>
+        <p>IC50 과 EC50 은 처음부터 넣지 않았습니다. 네 종점을 섞지 않는 것은 Curate-DTI 의 규칙과 같습니다.<a class="rf" href="#r21">21</a>
+        쌍을 만들 때도 <code>measurement_type</code> 을 키에 넣어 <strong>Kd 와 Ki 를 섞지 않습니다.</strong><a class="rf" href="#r5">5</a></p>
+        <p class="srcline">02_build_kdki.py:20-32 &middot; out/kdki_build_summary.csv</p>
+      </div>
+    </div>
+  </div>
+
+  <figure class="dgm" data-reveal>
+    <svg viewBox="0 0 980 330" role="img" aria-label="Funnel from 3,243,660 raw BindingDB rows down to 722,720 measurements. Each bar shows the share kept against the raw row count: 755,162 rows carry a Kd or Ki, 722,650 of those have a single chain, and splitting the 70 rows that carry both endpoints gives 722,720 measurements. Below the funnel, a separate bar shows what those measurements are made of, 596,782 exact and 125,938 censored. That is a composition, not a filter: censored values are kept and the qualifier goes in its own column.">
+      <text class="dg-lb" x="0" y="14">STEP</text>
+      <text class="dg-lb" x="200" y="14">SHARE OF RAW ROWS</text>
+      <text class="dg-lb" x="790" y="14">COUNT</text>
+      <line class="dg-ln" x1="0" y1="22" x2="980" y2="22"/>
+
+      <text class="dg-t b" x="0" y="52">Raw rows</text>
+      <text class="dg-s" x="0" y="68">BindingDB_All.tsv 202610</text>
+      <rect class="dg-b1" x="200" y="38" width="560" height="26" rx="2"/>
+      <text class="dg-m" x="790" y="56">3,243,660</text>
+
+      <text class="dg-t b" x="0" y="108">Kd or Ki</text>
+      <text class="dg-s" x="0" y="124">affinity endpoint present</text>
+      <rect class="dg-b3" x="200" y="94" width="560" height="26" rx="2"/>
+      <rect class="dg-b1" x="200" y="94" width="130" height="26" rx="2"/>
+      <text class="dg-m" x="790" y="112">755,162</text>
+      <text class="dg-ms" x="790" y="128">23.3 %</text>
+      <text class="dg-s" x="340" y="112">drop 2,488,498 rows</text>
+
+      <text class="dg-t b" x="0" y="164">Single chain</text>
+      <text class="dg-s" x="0" y="180">one sequence per measurement</text>
+      <rect class="dg-b3" x="200" y="150" width="560" height="26" rx="2"/>
+      <rect class="dg-b1" x="200" y="150" width="125" height="26" rx="2"/>
+      <text class="dg-m" x="790" y="168">722,650</text>
+      <text class="dg-ms" x="790" y="184">22.3 %</text>
+      <text class="dg-s" x="335" y="168">drop 32,512 multi-chain rows</text>
+
+      <text class="dg-t b" x="0" y="220">Measurements</text>
+      <text class="dg-s" x="0" y="236">one row split into Kd and Ki</text>
+      <rect class="dg-b3" x="200" y="206" width="560" height="26" rx="2"/>
+      <rect class="dg-b1" x="200" y="206" width="125" height="26" rx="2"/>
+      <text class="dg-m" x="790" y="224">722,720</text>
+      <text class="dg-s" x="335" y="224">70 rows carried both endpoints</text>
+
+      <line class="dg-ln" x1="0" y1="252" x2="980" y2="252"/>
+      <text class="dg-lb" x="0" y="272">WHAT THE 722,720 MEASUREMENTS ARE MADE OF &#183; NOT A FILTER, NOTHING IS REMOVED HERE</text>
+      <rect class="dg-b1" x="200" y="282" width="462" height="20" rx="2"/>
+      <rect class="dg-b2" x="662" y="282" width="98" height="20" rx="2"/>
+      <text class="dg-ms" x="200" y="318">exact 596,782 (82.6 %)</text>
+      <text class="dg-ms" x="530" y="318">censored 125,938 (17.4 %)</text>
+      <text class="dg-s" x="770" y="297">both kept, qualifier in its own column</text>
+    </svg>
+    <figcaption><a href="#d1">D1 원본 출처</a>와 <a href="#d2">D2 측정 선택</a>을 그린 것입니다. 위 네 줄이 깔때기이고, 회색 칸이 남긴 것, 흐린 칸이 버린 것입니다. <strong>선 아래는 깔때기가 아닙니다.</strong> 남은 측정 722,720 건이 무엇으로 되어 있는지를 보이는 것이고, 검열값은 한 건도 버리지 않습니다.<a class="rf" href="#r1">1</a><a class="rf" href="#r2">2</a></figcaption>
+  </figure>
+
+  <h3 style="margin-top:40px">1.2 품질 관리: 리간드</h3>
+
+  <div class="decision" id="d3">
+    <div class="dhead"><span class="dno">D3</span><span class="dlabel">구조 표준화</span><span class="dq">구조를 어떻게 표준화합니까</span></div>
+    <p class="dpick">9 단계 워크플로를 그대로 돌립니다. <strong>tautomer 표준형과 입체 제거는 하지 않습니다.</strong></p>
+    <p class="dnum">고유 SMILES 280,017 &rarr; 큐레이션 키 277,696 &middot; RDKit 2026.03.6<a class="rf" href="#r3">3</a></p>
+    <div class="dwhy lvl-2">
+      <p>tautomer 를 하나로 접는 것은 Esaki &amp; Ikeda 2026 이 <strong>over-aggressive normalization</strong> 의 예로 든 일이고, 입체는 친화도에 직접 영향을 줍니다.<a class="rf" href="#r20">20</a></p>
+      <div class="lvl-3">
+        <p>대신 큐레이션 InChIKey 의 <strong>첫 14 자 (연결성 블록)</strong> 를 따로 적었습니다. 입체만 다른 구조가 몇 개나 합쳐질지를 비용 없이 볼 수 있습니다.
+        연결성 블록이 같고 입체가 다른 묶음이 15,890 개입니다.</p>
+        <p>표준화 결과는 RDKit 판본에 따라 달라지므로 판본을 출력과 summary 에 함께 적습니다.</p>
+        <p class="srcline">03_standardize_ligands.py:17-37 &middot; out/ligand_curation_summary.csv</p>
+      </div>
+    </div>
+  </div>
+
+  <figure class="dgm" data-reveal>
+    <svg viewBox="0 0 980 230" role="img" aria-label="Nine-step ligand standardization strip: unique SMILES 280,017, parse 279,155 with 862 failures, original InChIKey, cleanup 868 changed, fragment parent 322 changed, uncharge 2,853 changed, curated InChIKey, duplicate collapse 296 keys into 281, flag 1,112 structures, ending in 277,696 curated keys.">
+      <text class="dg-lb" x="0" y="14">LIGAND STANDARDIZATION, 9 STEPS</text>
+      <line class="dg-ln" x1="0" y1="22" x2="980" y2="22"/>
+      <rect class="dg-box" x="0" y="40" width="98" height="78" rx="4"/>
+      <text class="dg-ms" x="10" y="58">1</text><text class="dg-t b" x="10" y="78">Unique</text><text class="dg-t b" x="10" y="92">SMILES</text><text class="dg-m" x="10" y="110">280,017</text>
+      <rect class="dg-box" x="108" y="40" width="98" height="78" rx="4"/>
+      <text class="dg-ms" x="118" y="58">2</text><text class="dg-t b" x="118" y="78">Parse</text><text class="dg-m" x="118" y="96">279,155</text><text class="dg-ms" x="118" y="112">fail 862</text>
+      <rect class="dg-box" x="216" y="40" width="98" height="78" rx="4"/>
+      <text class="dg-ms" x="226" y="58">3</text><text class="dg-t b" x="226" y="78">Original</text><text class="dg-t b" x="226" y="92">InChIKey</text><text class="dg-ms" x="226" y="110">recomputed</text>
+      <rect class="dg-box2" x="324" y="40" width="98" height="78" rx="4"/>
+      <text class="dg-ms" x="334" y="58">4</text><text class="dg-t b" x="334" y="78">Cleanup</text><text class="dg-m" x="334" y="96">868</text><text class="dg-ms" x="334" y="112">changed</text>
+      <rect class="dg-box2" x="432" y="40" width="98" height="78" rx="4"/>
+      <text class="dg-ms" x="442" y="58">5</text><text class="dg-t b" x="442" y="78">Fragment</text><text class="dg-t b" x="442" y="92">parent</text><text class="dg-m" x="442" y="110">322</text>
+      <rect class="dg-box2" x="540" y="40" width="98" height="78" rx="4"/>
+      <text class="dg-ms" x="550" y="58">6</text><text class="dg-t b" x="550" y="78">Uncharge</text><text class="dg-m" x="550" y="96">2,853</text><text class="dg-ms" x="550" y="112">changed</text>
+      <rect class="dg-box" x="648" y="40" width="98" height="78" rx="4"/>
+      <text class="dg-ms" x="658" y="58">7</text><text class="dg-t b" x="658" y="78">Curated</text><text class="dg-t b" x="658" y="92">InChIKey</text><text class="dg-m" x="658" y="110">277,987</text>
+      <rect class="dg-box" x="756" y="40" width="98" height="78" rx="4"/>
+      <text class="dg-ms" x="766" y="58">8</text><text class="dg-t b" x="766" y="78">Collapse</text><text class="dg-m" x="766" y="96">296</text><text class="dg-ms" x="766" y="112">into 281</text>
+      <rect class="dg-box" x="864" y="40" width="98" height="78" rx="4"/>
+      <text class="dg-ms" x="874" y="58">9</text><text class="dg-t b" x="874" y="78">Flag</text><text class="dg-m" x="874" y="96">1,112</text><text class="dg-ms" x="874" y="112">flagged</text>
+      <path class="dg-arrow" d="M0 150 H962"/>
+      <path class="dg-arrow" d="M952 144 l10 6 l-10 6"/>
+      <text class="dg-s" x="0" y="172">Not done: tautomer canonicalization, stereo stripping</text>
+      <text class="dg-t b" x="640" y="172">Curated keys</text>
+      <text class="dg-m" x="760" y="172">277,696</text>
+      <text class="dg-s" x="0" y="196">Kept as a separate column: connectivity block, first 14 characters of the key</text>
+      <text class="dg-s" x="640" y="196">Stereo-only sibling sets</text>
+      <text class="dg-m" x="868" y="196">15,890</text>
+      <text class="dg-s" x="0" y="220">Key differs from the BindingDB value for 120,223 structures, so the key is recomputed and not trusted as given</text>
+    </svg>
+    <figcaption>진한 칸이 구조를 바꾸는 세 단계입니다. 변경은 합쳐 4,043 건이고, 그 결과 키가 바뀐 분자는 2,910 개입니다.<a class="rf" href="#r3">3</a></figcaption>
+  </figure>
+
+  <div class="decision" id="d4">
+    <div class="dhead"><span class="dno">D4</span><span class="dlabel">입체 이성질체</span><span class="dq">입체 이성질체를 합칩니까</span><span class="tag fix">정함 2026-12-08</span></div>
+    <p class="dpick">유지합니다. 식별은 입체를 포함한 전체 <code>inchikey_curated</code> 입니다.</p>
+    <p class="dnum">입체 표기가 있는 리간드 130,331 개<a class="rf" href="#r3">3</a></p>
+    <div class="dwhy lvl-2">
+      <p>거울상 이성질체는 친화도가 수십 배 다를 수 있어 <strong>같은 분자로 볼 수 없습니다.</strong></p>
+      <div class="lvl-3">
+        <p>합치면 측정이 한 쌍으로 모여 쌍 수가 줄고 퍼짐이 커집니다. 연결성 블록 열이 이미 있으므로,
+        나중에 합친 쪽을 보고 싶으면 다시 돌리지 않고 그 열로 묶으면 됩니다.</p>
+        <p class="srcline">docs/weekly/W08.md &middot; out/ligand_curation_summary.csv:has_stereo</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="decision" id="d5">
+    <div class="dhead"><span class="dno">D5</span><span class="dlabel">금속 착물</span><span class="dq">금속 착물을 어떻게 합니까</span><span class="tag fix">정함 2026-12-09</span></div>
+    <p class="dpick">버립니다. <code>metal_complex</code> 깃발을 달고 지웁니다.</p>
+    <p class="dnum">구조 75 개, 측정 364 건 (전체의 0.050 %)<a class="rf" href="#r18">18</a></p>
+    <div class="dwhy lvl-2">
+      <p>ECFP4 지문이 금속 배위를 공유 결합처럼 읽어 <strong>클러스터링이 어긋나고</strong>, 양이 0.05 % 라 버리는 비용이 거의 없습니다.</p>
+      <div class="lvl-3">
+        <p>깃발을 먼저 달고 나서 지우므로, 몇 건을 왜 뺐는지 표에서 되짚을 수 있습니다.
+        설명은 <code>track_curation/benchmark/metal_complex_explainer.html</code> 에 따로 적었습니다.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="decision open" id="d6">
+    <div class="dhead"><span class="dno">D6</span><span class="dlabel">CXSMILES 862</span><span class="dq">파싱이 실패한 862 개를 어떻게 합니까</span><span class="tag todo">아직 안 정함</span></div>
+    <p class="dpick">보류입니다. 꼬리를 벗기면 측정 2,771 건을 회수하지만 <strong>리간드 키가 바뀌어 재실행이 필요합니다.</strong></p>
+    <p class="dnum">실패 862 개 전부 CXSMILES 꼬리 &middot; 벗기면 리간드 855 개 늠<a class="rf" href="#r18">18</a></p>
+    <div class="dwhy lvl-2">
+      <p>추천은 <strong>벗기는 쪽</strong>입니다. 벗긴 392 행 중 391 행의 키가 BindingDB 자기 <code>ligand_inchikey</code> 와 같아 위험이 작습니다.</p>
+      <div class="lvl-3">
+        <p>비용은 가교 입체 표기 16 행의 손실입니다. 고칠 곳은 <code>03_standardize_ligands.py</code> 의 166-176 줄, 196-212 줄과 파싱 앞단입니다.</p>
+        <p>이 결정이 <a href="#d3">D3 구조 표준화</a>의 키를 바꾸므로 <strong>분할까지 다시 돌려야 합니다.</strong> 그래서 짝이온 3 종 추가, 검토 큐 14 종과 묶어 한 번에 처리하기로 미뤘습니다.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="tscroll lvl-2">
+  <table>
+    <caption>리간드 깃발과 붕괴이고, 깃발은 지우지 않고 표시만 합니다<a class="rf" href="#r3">3</a></caption>
+    <thead><tr><th>Item</th><th class="num">Count</th><th>What it means</th></tr></thead>
+    <tbody>
+      <tr><td><code>unparseable</code></td><td class="num">862</td><td>RDKit 가 읽지 못한 SMILES 입니다. 전부 CXSMILES 꼬리입니다 (<a href="#d6">D6</a>)</td></tr>
+      <tr><td><code>flagged</code></td><td class="num">1,112</td><td>구조 문제 깃발이 하나 이상 붙은 구조입니다</td></tr>
+      <tr><td><code>multi_fragment</code></td><td class="num">242</td><td>모체 추출 뒤에도 조각이 둘 이상 남은 구조입니다</td></tr>
+      <tr><td><code>no_carbon</code></td><td class="num">84</td><td>탄소가 없습니다. 무기물 또는 이온입니다</td></tr>
+      <tr><td><code>scaffold_empty</code></td><td class="num">2,932</td><td>Murcko 뼈대가 비었습니다. 고리가 없는 분자입니다</td></tr>
+      <tr class="lvl-3"><td><code>collapsed_original_keys</code></td><td class="num">296</td><td>표준화 뒤 키가 겹쳐 281 개로 합쳐진 원본 키입니다</td></tr>
+      <tr class="lvl-3"><td><code>key_differs_from_bindingdb</code></td><td class="num">120,223</td><td>BindingDB 가 적어 둔 키와 다릅니다. 그래서 키를 다시 계산합니다</td></tr>
+      <tr class="lvl-3"><td><code>sphere_clusters</code></td><td class="num">61,062</td><td>Tanimoto 0.60 sphere exclusion 묶음입니다 (홑 20,338, 최대 317)</td></tr>
+      <tr class="lvl-3"><td><code>scaffold_groups</code></td><td class="num">104,661</td><td>Bemis-Murcko 뼈대 묶음입니다 (최대 5,320)</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="note warn lvl-3">
+    <h4>고쳐야 하는 것 둘</h4>
+    <p><strong>리더 중복.</strong> <code>03_standardize_ligands.py:477</code> 의 <code>is_leader = int(s &gt;= 1.0)</code> 때문에
+    리더와 지문이 같은 입체이성질체도 리더로 적힙니다. 클러스터 61,063 개에 <code>is_leader = 1</code> 이 65,925 행입니다 (중복 4,862).</p>
+    <p><strong>뼈대가 빈 분자입니다.</strong> 2,932 개가 전부 <code>SCAF0000037</code> 한 그룹이고, 그중 2,692 개에 아무 깃발이 없습니다. 깃발을 달아야 합니다.</p>
+    <p><strong>리더 입력 순서도 있습니다.</strong> 순서가 바뀌면 리더 수가 1.4 % 흔들립니다 (5,000 개 표본에서 2,318 에서 2,350). InChIKey 로 정렬해 고정해야 합니다.</p>
+    <p class="srcline">docs/BENCHMARK_PIPELINE.md 7 절</p>
+  </div>
+
+  <h3 style="margin-top:40px">1.3 품질 관리: 단백질</h3>
+
+  <div class="decision" id="d7">
+    <div class="dhead"><span class="dno">D7</span><span class="dlabel">서열 보존</span><span class="dq">서열을 고칩니까</span><span class="tag fix">정함 2026-12-01</span></div>
+    <p class="dpick">고치지 않습니다. 태그를 자르지도, 변이체를 합치지도 않습니다. 깃발만 답니다.</p>
+    <p class="dnum">고유 서열 6,628 개 &middot; 길이 7 에서 34,350, 중앙 444<a class="rf" href="#r4">4</a></p>
+    <div class="dwhy lvl-2">
+      <p>서열을 고치면 <strong>원 측정과의 연결이 끊어집니다.</strong> Curate-DTI 도 태그를 자르지 않습니다.<a class="rf" href="#r21">21</a></p>
+      <div class="lvl-3">
+        <p>동일성 키는 정규화한 고유 서열입니다 (공백 제거, 대문자화, SHA-256 앞 16 자). UniProt 등록번호는 <strong>보조 열</strong>입니다 (2026-12-03 결정).
+        같은 키 정의를 Curate-DTI 가 쓰고, GenesisPotency-2026 은 같은 일을 <code>target_sequence_md5</code> 로 합니다.</p>
+        <p>어느 서열이 정규 서열이고 어느 것이 조각인지의 판정은 이 단계가 하지 않습니다. <code>construct_sibling</code> 깃발만 답니다.
+        Curate-DTI 는 등록번호만으로 합치면 상호작용 63,341 건을 잃는다고 적습니다.</p>
+        <p class="srcline">04_group_proteins.py:13-34 &middot; out/protein_groups_summary.csv</p>
+      </div>
+    </div>
+  </div>
+
+  <figure class="dgm" data-reveal>
+    <svg viewBox="0 0 980 250" role="img" aria-label="Protein flag counts out of 6,628 unique sequences: construct sibling 761, no UniProt accession 490, very long over 5000 residues 22, short under 50 residues 21, nonstandard residue 10, multiple UniProt accessions 6. None are removed.">
+      <text class="dg-lb" x="0" y="14">PROTEIN FLAGS, OUT OF 6,628 UNIQUE SEQUENCES</text>
+      <line class="dg-ln" x1="0" y1="22" x2="980" y2="22"/>
+      <text class="dg-t" x="0" y="52">construct_sibling</text>
+      <rect class="dg-b1" x="230" y="38" width="560" height="20" rx="2"/>
+      <text class="dg-m" x="800" y="53">761</text><text class="dg-ms" x="866" y="53">11.48 %</text>
+      <text class="dg-t" x="0" y="86">no_uniprot</text>
+      <rect class="dg-b1" x="230" y="72" width="361" height="20" rx="2"/>
+      <text class="dg-m" x="800" y="87">490</text><text class="dg-ms" x="866" y="87">7.39 %</text>
+      <text class="dg-t" x="0" y="120">very_long</text>
+      <rect class="dg-b2" x="230" y="106" width="16" height="20" rx="2"/>
+      <text class="dg-m" x="800" y="121">22</text><text class="dg-ms" x="866" y="121">over 5,000 aa</text>
+      <text class="dg-t" x="0" y="154">short</text>
+      <rect class="dg-b2" x="230" y="140" width="15" height="20" rx="2"/>
+      <text class="dg-m" x="800" y="155">21</text><text class="dg-ms" x="866" y="155">under 50 aa</text>
+      <text class="dg-t" x="0" y="188">nonstandard_residue</text>
+      <rect class="dg-b2" x="230" y="174" width="7" height="20" rx="2"/>
+      <text class="dg-m" x="800" y="189">10</text><text class="dg-ms" x="866" y="189">X, U, B, Z</text>
+      <text class="dg-t" x="0" y="222">multi_uniprot</text>
+      <rect class="dg-b2" x="230" y="208" width="4" height="20" rx="2"/>
+      <text class="dg-m" x="800" y="223">6</text><text class="dg-ms" x="866" y="223">many accessions</text>
+      <line class="dg-ln" x1="0" y1="236" x2="980" y2="236"/>
+      <text class="dg-s" x="0" y="250">Flags mark; they do not remove. 5,583 unique accessions, 199 accessions carry more than one sequence.</text>
+    </svg>
+    <figcaption><a href="#d7">D7 서열 보존</a>을 그린 것입니다. <code>construct_sibling</code> 이 가장 많습니다. 같은 등록번호에 서열이 둘 이상인 경우이고, 등록번호만으로 합치면 안 되는 이유입니다.<a class="rf" href="#r4">4</a></figcaption>
+  </figure>
+
+  <div class="decision" id="d8">
+    <div class="dhead"><span class="dno">D8</span><span class="dlabel">단백질 묶는 방법</span><span class="dq">단백질을 어떻게 묶습니까</span><span class="tag fix">유지</span></div>
+    <p class="dpick">MMseqs2 를 30 % 와 50 % 두 임계값으로 돌리고, 분할에는 <strong>30 % + 등록번호 union</strong> 을 씁니다.</p>
+    <p class="dnum">클러스터 3,502 개 (홑 2,544) &rarr; 그룹 3,405 개 &middot; MMseqs2 20.ae60e<a class="rf" href="#r4">4</a></p>
+    <div class="dwhy lvl-2">
+      <p>30 % 는 상동성의 twilight zone 위쪽 경계이고,<a class="rf" href="#r31">31</a> 등록번호 union 은 같은 유전자의 construct 가 커버리지 조건 때문에 <strong>다른 칸으로 갈리는 것</strong>을 막습니다.</p>
+      <div class="lvl-3">
+        <p><code>-c 0.8</code> 의 근거는 MMseqs2 위키의 "multi domain structure &hellip; preserved" 입니다.<a class="rf" href="#r35">35</a>
+        같은 설정 (50 %, 80 % 겹침, 가장 긴 서열 기준) 이 UniRef50 의 정의이고, 우리 <code>cluster_50</code> 과 네 칸이 같습니다.<a class="rf" href="#r34">34</a></p>
+        <p>50 % 쪽은 클러스터 4,190 개 (홑 3,209, 최대 65) 입니다. 임계값을 올리면 큰 패밀리가 쪼개져 평가 대상 층이 작아지므로 두 값을 모두 적고 분할 쪽에서 골랐습니다. 자세한 비교는 2.5 절에 있습니다.</p>
+        <p>Rost 1999 는 twilight zone 을 20-35 % 로 두고, 30 % 위에서 90 % 가 상동, 25 % 아래에서 10 % 미만이라고 적습니다.<a class="rf" href="#r31">31</a></p>
+        <p class="srcline">04_group_proteins.py:36-48 &middot; 05_build_split_tables.py:238-274</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="note lvl-3">
+    <h4>출처를 못 찾은 주장 하나</h4>
+    <p><code>04_group_proteins.py:45</code> 의 "CD-HIT 는 0.4 가 하한" 주장에 출처가 없습니다. MMseqs2 위키에 그런 문장이 없습니다.
+    위키의 global 대 local 문장으로 바꿔야 합니다.</p>
+  </div>
+</section>
+
+<!-- ============================ 2. 분할 ============================ -->
+<section class="wrap" id="split">
+  <div class="eyebrow">section 2</div>
+  <h2>분할</h2>
+  <p class="lede" style="margin-top:6px">무엇으로 묶고, 어떻게 가르고, 그 분할이 실제로 새로운지를 어떻게 잽니까?</p>
+
+  <div class="note" id="leakdef">
+    <h4>이 절에서 쓰는 말 하나: 누출 (leakage)</h4>
+    <p><strong>test 에 있는 개체가 train 에 닮은 짝을 갖는 비율입니다.</strong> 작을수록 test 가 train 보다 새롭습니다.
+    분할 이름이 cold 라고 해서 test 가 train 과 다르다는 보장이 없으므로, 이름이 아니라 이 수로 잽니다.<a class="rf" href="#r7">7</a></p>
+    <dl class="kv">
+      <dt>리간드 축</dt><dd>test 리간드가 train 에 <strong>Tanimoto 0.60</strong> 넘는 짝을 갖는 비율입니다. ECFP4 (Morgan r=2, 2048 bit) 지문입니다</dd>
+      <dt>단백질 축</dt><dd>test 서열이 train 에 <strong>서열 동일성 0.90</strong> 넘는 짝을 갖는 비율입니다</dd>
+      <dt>0.90 (리간드)</dt><dd>같은 것을 0.60 대신 0.90 에서 잰 것입니다. 거의 같은 분자가 양쪽에 있는 경우입니다</dd>
+    </dl>
+    <p class="lvl-2">축마다 임계값이 다르므로 <strong>리간드 축 분할과 단백질 축 분할의 누출을 직접 비교하지 마십시오.</strong>
+    0.60 을 고른 까닭은 문헌이 쓰는 값이고 우리가 묶는 임계값과 같기 때문입니다. 같은 임계값으로 묶었는데도 누출이 남는지가 묶는 방법의 시험입니다.</p>
+  </div>
+
+  <h3 style="margin-top:36px">2.1 가르는 순서</h3>
+
+  <div class="decision" id="d9">
+    <div class="dhead"><span class="dno">D9</span><span class="dlabel">가르는 순서</span><span class="dq">묶기와 가르기 중 무엇을 먼저 합니까</span><span class="tag fix">유지</span></div>
+    <p class="dpick">묶고 나서 가릅니다. 그룹은 통째로 한 칸에만 들어갑니다.</p>
+    <p class="dnum">클러스터가 칸을 걸치는 일 0 건 &middot; 쌍 557,177 개를 70 / 15 / 15 로<a class="rf" href="#r5">5</a></p>
+    <div class="dwhy lvl-2">
+      <p>그룹을 쪼개면 <strong>같은 덩어리의 한쪽은 train, 한쪽은 test</strong> 가 되어 분할이 만들려던 신규성이 사라집니다.</p>
+      <div class="lvl-3">
+        <p>대신 측정종 비율과 친화도 분포를 완전히 맞출 수 없습니다. 맞추는 대신
+        <code>splits_summary.tsv</code> 에 칸마다 Kd 비율, p 평균, 검열 비율을 그대로 보고합니다.</p>
+        <p>배정은 그룹을 큰 것부터 훑어 가장 모자란 칸에 넣는 greedy 입니다. 크기가 주 축이고 Kd 비율과 p 합이 동률을 깹니다.
+        씨앗 20261203, 동률은 SHA-256 순이라 <strong>누가 돌려도 같은 표가 나옵니다.</strong></p>
+        <p class="srcline">05_build_split_tables.py:111-147, 485-498</p>
+      </div>
+    </div>
+  </div>
+
+  <figure class="dgm" data-reveal>
+    <svg viewBox="0 0 980 300" role="img" aria-label="Diagram of cluster-then-split. Ligands are grouped two ways, 61,062 similarity clusters that compare the whole molecule at Tanimoto 0.60 and 104,661 Bemis-Murcko scaffolds that keep only the rings and need an exact match; proteins are grouped by sequence identity; each whole group is assigned to exactly one of train, cal or test. A pair whose ligand group and protein group land in different buckets is dropped, which is what makes cold_both small.">
+      <text class="dg-lb" x="0" y="14">CLUSTER FIRST, THEN SPLIT</text>
+      <line class="dg-ln" x1="0" y1="22" x2="980" y2="22"/>
+
+      <rect class="dg-box" x="0" y="40" width="228" height="104" rx="6"/>
+      <text class="dg-lb" x="14" y="60">LIGAND AXIS</text>
+      <text class="dg-m" x="14" y="80">277,696 keys</text>
+      <text class="dg-ms" x="14" y="100">61,062 clusters</text>
+      <text class="dg-s" x="14" y="113">whole molecule, Tanimoto 0.60</text>
+      <text class="dg-ms" x="14" y="130">104,661 scaffolds</text>
+      <text class="dg-s" x="14" y="143">rings only, exact match</text>
+
+      <rect class="dg-box" x="0" y="164" width="228" height="104" rx="6"/>
+      <text class="dg-lb" x="14" y="184">PROTEIN AXIS</text>
+      <text class="dg-m" x="14" y="204">6,628 sequences</text>
+      <text class="dg-ms" x="14" y="224">3,502 clusters</text>
+      <text class="dg-s" x="14" y="237">MMseqs2 identity 30 %</text>
+      <text class="dg-ms" x="14" y="254">3,405 groups</text>
+      <text class="dg-s" x="14" y="267">clusters joined by accession</text>
+
+      <path class="dg-arrow" d="M228 92 H272"/><path class="dg-arrow" d="M264 86 l8 6 l-8 6"/>
+      <path class="dg-arrow" d="M228 216 H272"/><path class="dg-arrow" d="M264 210 l8 6 l-8 6"/>
+
+      <rect class="dg-box2" x="272" y="110" width="170" height="88" rx="6"/>
+      <text class="dg-lb" x="286" y="130">PAIR TABLE</text>
+      <text class="dg-m" x="286" y="152">557,177 pairs</text>
+      <text class="dg-ms" x="286" y="170">key = ligand x</text>
+      <text class="dg-ms" x="286" y="184">protein x endpoint</text>
+
+      <path class="dg-arrow" d="M442 154 H514"/><path class="dg-arrow" d="M506 148 l8 6 l-8 6"/>
+
+      <rect class="dg-b1" x="514" y="52" width="250" height="52" rx="4"/>
+      <text class="dg-t b" x="528" y="74" style="fill:var(--on-accent)">train</text>
+      <text class="dg-m" x="640" y="74" style="fill:var(--on-accent)">70 %</text>
+      <rect class="dg-box2" x="514" y="118" width="250" height="52" rx="4"/>
+      <text class="dg-t b" x="528" y="140">cal</text>
+      <text class="dg-m" x="640" y="140">15 %</text>
+      <text class="dg-ms" x="528" y="158">conformal calibration only</text>
+      <rect class="dg-box" x="514" y="184" width="250" height="52" rx="4"/>
+      <text class="dg-t b" x="528" y="206">test</text>
+      <text class="dg-m" x="640" y="206">15 %</text>
+      <rect class="dg-box" x="514" y="250" width="250" height="40" rx="4" stroke-dasharray="4 3"/>
+      <text class="dg-t" x="528" y="275">drop</text>
+      <text class="dg-ms" x="596" y="275">only in cold_both*, up to 45 %</text>
+
+      <text class="dg-s" x="790" y="72">A whole group goes</text>
+      <text class="dg-s" x="790" y="88">to exactly one bucket.</text>
+      <text class="dg-s" x="790" y="206">A pair whose two axes</text>
+      <text class="dg-s" x="790" y="222">disagree cannot be placed,</text>
+      <text class="dg-s" x="790" y="238">so it is dropped.</text>
+    </svg>
+    <figcaption><a href="#d9">D9 가르는 순서</a>를 그린 것입니다. 리간드를 묶는 길이 둘입니다. <strong>클러스터</strong>는 치환기까지 포함한 분자 전체의 지문이 닮으면 한 묶음이고, <strong>scaffold</strong> 는 치환기를 다 떼고 남은 고리 뼈대가 같으면 한 묶음입니다. scaffold 쪽이 묶음이 더 많은데도 (104,661 대 61,062) 누출이 높습니다 (52.57 % 대 31.03 %). 뼈대가 달라도 지문은 가까울 수 있기 때문입니다. <code>cold_both_cluster</code> 에서 쌍 251,676 개 (45.2 %) 가 버려지고 test 가 13,679 쌍만 남습니다. DataSAIL 이 같은 현상을 적습니다.<a class="rf" href="#r5">5</a><a class="rf" href="#r29">29</a></figcaption>
+  </figure>
+
+  <h3 style="margin-top:40px">2.2 리간드 묶는 방법: 상위 셋</h3>
+
+  <div class="decision" id="d10">
+    <div class="dhead"><span class="dno">D10</span><span class="dlabel">리간드 묶는 방법</span><span class="dq">리간드를 무엇으로 묶습니까</span><span class="tag fix">바꿈 2026-12-09</span></div>
+    <p class="dpick">Taylor-Butina, Tanimoto 0.60 으로 바꿉니다. sphere exclusion 에서 옮깁니다.</p>
+    <p class="dnum">누출 32.0 % &rarr; 20.2 % (표본 4 만, 씨앗 3 개)<a class="rf" href="#r13">13</a></p>
+    <div class="dwhy lvl-2">
+      <p>표본 크기를 8 배 범위로 늘리고 씨앗을 세 개 써도 <strong>Butina 가 한 번도 지지 않습니다.</strong> 격차가 씨앗 폭보다 큽니다.</p>
+      <div class="lvl-3">
+        <p>누출은 test 리간드가 train 에 Tanimoto 0.60 넘는 짝을 갖는 비율입니다. 같은 임계값으로 묶었는데도 sphere exclusion 쪽이 두 배 높습니다.
+        <strong>sphere exclusion 이 보장하는 것은 리더끼리 0.60 밑이라는 것뿐</strong>이고, 누출은 리더가 아니라 구성원에서 옵니다.</p>
+        <p><code>05g</code> 의 Butina 는 numpy 로 직접 쓴 것이라 RDKit <code>Butina.ClusterData</code> 와 맞춰 보았습니다.<a class="rf" href="#r39">39</a>
+        표본 1,500 에서 클러스터 1,406 개가 양쪽 같고 같은-클러스터 관계가 100.0000 % 일치했습니다.
+        표본 2,000 에서 1,808 대 1,807 이고 일치가 99.9980 % 입니다. 한 클러스터 차이는 이웃 수가 같은 분자의 순서를 가르는 방식 차이입니다.</p>
+        <p class="srcline">05k_scaling_check.py &middot; data/all/scaling_check.tsv &middot; 05g_method_comparison.py</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="mxwrap"><div class="mxgrid">
+  <figure class="dgm" data-reveal>
+    <svg viewBox="0 0 980 376" role="img" aria-label="Leakage comparison of eight ligand clustering methods on 20,000 ligands, seed 0. The SHARE column and the bar both give similarity leakage, the share of test ligands that have a train neighbour over Tanimoto 0.60. Connected components at 0.40 leaks 0 percent but leaves only 210 test ligands. The three usable lowest-leakage methods are sphere exclusion 0.40 at 9.01 percent, Butina 0.40 at 9.97 percent and Butina 0.60 at 11.81 percent. Then UMAP plus HDBSCAN 15.54, sphere exclusion 0.60 at 18.94, scaffold 31.73 and connected components 0.95 at 50.97 percent.">
+      <text class="dg-lb" x="0" y="14">METHOD</text>
+      <text class="dg-lb" x="186" y="14">SIMILARITY LEAKAGE</text>
+      <text class="dg-lb" x="525" y="14">SHARE</text>
+      <text class="dg-lb" x="585" y="14">TEST N</text>
+      <text class="dg-lb" x="665" y="14">USED BY</text>
+      <line class="dg-ln" x1="0" y1="22" x2="980" y2="22"/>
+
+      <g class="mxrow" role="button" tabindex="0" aria-label="conncomp 0.40, show how this method works"
+         onclick="showMx('conncomp_040')" onkeydown="keyMx(event,'conncomp_040')"><rect class="mxhit" x="0" y="34" width="980" height="24" rx="3"/><rect class="dg-b2" x="186" y="36" width="3" height="18" rx="1"/>
+      <text class="dg-t" x="0" y="50">conncomp 0.40</text>
+      <text class="dg-m" x="525" y="50">0.00 %</text>
+      <text class="dg-m" x="585" y="50">210</text>
+      <text class="dg-s" x="665" y="50">Lo-Hi premise</text>
+      <text class="dg-ms" x="200" y="50">largest cluster 10,934 of 20,000, so test collapses</text></g>
+      <line class="dg-ln" x1="0" y1="62" x2="980" y2="62" stroke-dasharray="3 3"/>
+
+      <g class="mxrow" role="button" tabindex="0" aria-label="sphere exclusion 0.40, show how this method works"
+         onclick="showMx('sphere_040')" onkeydown="keyMx(event,'sphere_040')"><rect class="mxhit" x="0" y="74" width="980" height="24" rx="3"/><rect class="dg-b1" x="186" y="76" width="58" height="18" rx="1"/>
+      <text class="dg-t b" x="0" y="90">sphere 0.40</text>
+      <text class="dg-m" x="525" y="90">9.01 %</text>
+      <text class="dg-m" x="585" y="90">2,997</text>
+      <text class="dg-s" x="665" y="90">-</text></g>
+      <g class="mxrow" role="button" tabindex="0" aria-label="Taylor-Butina 0.40, show how this method works"
+         onclick="showMx('butina_040')" onkeydown="keyMx(event,'butina_040')"><rect class="mxhit" x="0" y="108" width="980" height="24" rx="3"/><rect class="dg-b1" x="186" y="110" width="64" height="18" rx="1"/>
+      <text class="dg-t b" x="0" y="124">Butina 0.40</text>
+      <text class="dg-m" x="525" y="124">9.97 %</text>
+      <text class="dg-m" x="585" y="124">3,000</text>
+      <text class="dg-s" x="665" y="124">BioXArena 2026</text></g>
+      <g class="mxrow" role="button" tabindex="0" aria-label="Taylor-Butina 0.60, show how this method works"
+         onclick="showMx('butina_060')" onkeydown="keyMx(event,'butina_060')"><rect class="mxhit" x="0" y="142" width="980" height="24" rx="3"/><rect class="dg-b1" x="186" y="144" width="76" height="18" rx="1"/>
+      <text class="dg-t b" x="0" y="158">Butina 0.60</text>
+      <text class="dg-m" x="525" y="158">11.81 %</text>
+      <text class="dg-m" x="585" y="158">2,998</text>
+      <text class="dg-s" x="665" y="158">RUBY 2026</text>
+      <text class="dg-lb" x="276" y="158">&#8592; PICKED</text></g>
+      <line class="dg-ln" x1="0" y1="170" x2="980" y2="170" stroke-dasharray="3 3"/>
+
+      <g class="mxrow" role="button" tabindex="0" aria-label="UMAP plus HDBSCAN, show how this method works"
+         onclick="showMx('umap_hdbscan')" onkeydown="keyMx(event,'umap_hdbscan')"><rect class="mxhit" x="0" y="182" width="980" height="24" rx="3"/><rect class="dg-b3" x="186" y="184" width="101" height="18" rx="1"/>
+      <text class="dg-t" x="0" y="198">UMAP + HDBSCAN</text>
+      <text class="dg-m" x="525" y="198">15.54 %</text>
+      <text class="dg-m" x="585" y="198">2,979</text>
+      <text class="dg-s" x="665" y="198">Guo et al. 2025</text></g>
+      <g class="mxrow" role="button" tabindex="0" aria-label="sphere exclusion 0.60, show how this method works"
+         onclick="showMx('sphere_060')" onkeydown="keyMx(event,'sphere_060')"><rect class="mxhit" x="0" y="216" width="980" height="24" rx="3"/><rect class="dg-b3" x="186" y="218" width="123" height="18" rx="1"/>
+      <text class="dg-t" x="0" y="232">sphere 0.60</text>
+      <text class="dg-m" x="525" y="232">18.94 %</text>
+      <text class="dg-m" x="585" y="232">2,999</text>
+      <text class="dg-s" x="665" y="232">ours before, Chung et al. 2026</text></g>
+      <g class="mxrow" role="button" tabindex="0" aria-label="Bemis-Murcko scaffold, show how this method works"
+         onclick="showMx('scaffold')" onkeydown="keyMx(event,'scaffold')"><rect class="mxhit" x="0" y="250" width="980" height="24" rx="3"/><rect class="dg-b3" x="186" y="252" width="205" height="18" rx="1"/>
+      <text class="dg-t" x="0" y="266">Murcko scaffold</text>
+      <text class="dg-m" x="525" y="266">31.73 %</text>
+      <text class="dg-m" x="585" y="266">3,000</text>
+      <text class="dg-s" x="665" y="266">CurvFlow-DTA 2026</text></g>
+      <g class="mxrow" role="button" tabindex="0" aria-label="conncomp 0.95, show how this method works"
+         onclick="showMx('conncomp_095')" onkeydown="keyMx(event,'conncomp_095')"><rect class="mxhit" x="0" y="284" width="980" height="24" rx="3"/><rect class="dg-b3" x="186" y="286" width="330" height="18" rx="1"/>
+      <text class="dg-t" x="0" y="300">conncomp 0.95</text>
+      <text class="dg-m" x="525" y="300">50.97 %</text>
+      <text class="dg-m" x="585" y="300">3,000</text>
+      <text class="dg-s" x="665" y="300">PepBenchmark 2026</text></g>
+
+      <line class="dg-ln" x1="0" y1="318" x2="980" y2="318"/>
+      <rect class="dg-b1" x="0" y="330" width="14" height="10" rx="1"/>
+      <text class="dg-s" x="22" y="340">Top three: lowest leakage with a usable test set</text>
+      <rect class="dg-b2" x="330" y="330" width="14" height="10" rx="1"/>
+      <text class="dg-s" x="352" y="340">Zero leakage, unusable test set</text>
+      <rect class="dg-b3" x="610" y="330" width="14" height="10" rx="1"/>
+      <text class="dg-s" x="632" y="340">Measured, not picked</text>
+      <text class="dg-ms" x="820" y="340">20,000 ligands, seed 0</text>
+      <line class="dg-ln" x1="0" y1="348" x2="980" y2="348"/>
+      <text class="dg-s" x="0" y="364">SIMILARITY LEAKAGE = the share of test ligands that have a train neighbour over Tanimoto 0.60. The bar and the SHARE column are the same number.</text>
+    </svg>
+    <figcaption>여덟 방법을 같은 데이터에 돌린 것입니다. 열은 넷입니다. <strong>SIMILARITY LEAKAGE</strong> 는 test 리간드가 train 에 Tanimoto 0.60 넘는 짝을 갖는 비율이고 (막대와 SHARE 칸이 같은 수입니다), <strong>TEST N</strong> 은 그 방법으로 묶었을 때 test 에 남는 리간드 수이고, <strong>USED BY</strong> 는 그 방법을 쓰는 논문입니다. test 크기를 맞췄으므로 누출만 비교하면 됩니다.<span class="lvl-3 inl"> <strong>줄을 누르면 그 방법이 무엇인지 옆에 뜹니다.</strong></span><a class="rf" href="#r10">10</a></figcaption>
+  </figure>
+  <aside class="mxout lvl-3" id="mxout" aria-live="polite">
+    <h4>방법 설명</h4>
+    <p class="ts">왼쪽 표의 줄을 누르십시오. 그 방법이 분자를 어떻게 묶는지 적습니다.</p>
+    <p class="ts" style="font-size:.84rem">낸 곳은 <code>05g_method_comparison.py</code> 의 구현입니다.</p>
+  </aside>
+</div></div>
+
+  <div class="lvl-2">
+    <div class="note">
+      <h4>상위 셋을 이렇게 읽으십시오</h4>
+      <p><strong>sphere 0.40 과 Butina 0.40 이 누출은 더 낮지만 임계값이 0.40 입니다.</strong> 0.40 에서는 한 클러스터가
+      228 개까지 커져 (Butina 0.40) 덩어리가 거칠어집니다. 0.60 은 문헌이 쓰는 값이라 <strong>비교가 됩니다.</strong></p>
+      <p>그래서 고른 것은 셋 중 누출이 가장 높은 <strong>Butina 0.60</strong> 입니다. 같은 임계값에서 sphere 보다 누출이 절반이고,
+      문헌과 같은 축에 놓입니다.</p>
+    </div>
+    <div class="tscroll">
+    <table>
+      <caption>상위 셋과 2 차 방법 전체입니다 (리간드 20,000 개, 씨앗 0). <strong>Leak &gt; 0.60</strong> 은 test 리간드가 train 에 Tanimoto 0.60 넘는 짝을 갖는 비율이고, <strong>Leak &gt; 0.90</strong> 은 같은 것을 0.90 에서 잰 것입니다. 둘 다 작을수록 좋습니다 (<a href="#leakdef">정의</a>)<a class="rf" href="#r10">10</a></caption>
+      <thead><tr><th>Method</th><th class="num">Clusters</th><th class="num">Largest</th><th class="num">Singletons</th><th class="num">Test n</th><th class="num">Leak &gt; 0.60</th><th class="num">Leak &gt; 0.90</th></tr></thead>
+      <tbody>
+        <tr><td>sphere 0.40</td><td class="num">6,679</td><td class="num">73</td><td class="num">2,831</td><td class="num">2,997</td><td class="num">9.01 %</td><td class="num">0.07 %</td></tr>
+        <tr><td>Butina 0.40<a class="rf" href="#r24">24</a></td><td class="num">5,952</td><td class="num">228</td><td class="num">3,147</td><td class="num">3,000</td><td class="num">9.97 %</td><td class="num">0.13 %</td></tr>
+        <tr class="pick"><td>Butina 0.60<a class="rf" href="#r23">23</a></td><td class="num">12,058</td><td class="num">67</td><td class="num">8,822</td><td class="num">2,998</td><td class="num">11.81 %</td><td class="num">0.07 %</td></tr>
+        <tr><td>UMAP + HDBSCAN</td><td class="num">5,158</td><td class="num">223</td><td class="num">4,212</td><td class="num">2,979</td><td class="num">15.54 %</td><td class="num">0.50 %</td></tr>
+        <tr><td>sphere 0.60</td><td class="num">12,788</td><td class="num">27</td><td class="num">8,904</td><td class="num">2,999</td><td class="num">18.94 %</td><td class="num">0.10 %</td></tr>
+        <tr><td>Murcko scaffold</td><td class="num">14,304</td><td class="num">396</td><td class="num">11,863</td><td class="num">3,000</td><td class="num">31.73 %</td><td class="num">1.23 %</td></tr>
+        <tr><td>conncomp 0.95</td><td class="num">19,778</td><td class="num">5</td><td class="num">19,574</td><td class="num">3,000</td><td class="num">50.97 %</td><td class="num">0.70 %</td></tr>
+        <tr><td>conncomp 0.40</td><td class="num">3,369</td><td class="num">10,934</td><td class="num">2,151</td><td class="num">210</td><td class="num">0.00 %</td><td class="num">0.00 %</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+
+  <h3 style="margin-top:40px">2.3 2 차 방법 넷</h3>
+  <p class="lvl-2">문헌에 있는 방법인데 우리 데이터에서 쓰지 않기로 한 것들입니다. 버린 이유가 각자 다릅니다.</p>
+
+  <div class="tscroll">
+  <table>
+    <caption>2 차 방법과 버린 이유입니다. 누출은 Tanimoto 0.60 기준입니다 (<a href="#leakdef">정의</a>)<a class="rf" href="#r10">10</a></caption>
+    <thead><tr><th>Method</th><th>Used by</th><th>Why not</th></tr></thead>
+    <tbody>
+      <tr><td><strong>conncomp 0.40</strong></td><td>Lo-Hi premise<a class="rf" href="#r27">27</a></td><td>누출 0 % 인데 <strong>test 가 210 개</strong>입니다. 가장 큰 클러스터가 표본의 절반을 넘어 통째로 train 에 들어갑니다</td></tr>
+      <tr><td><strong>conncomp 0.95</strong></td><td>PepBenchmark 2026<a class="rf" href="#r26">26</a></td><td>거의 전부 홑 클러스터입니다 (19,778 중 19,574). 누출 50.97 % 로 무작위와 다르지 않습니다</td></tr>
+      <tr><td><strong>Murcko scaffold</strong></td><td>CurvFlow-DTA 2026<a class="rf" href="#r25">25</a>, Bai et al. 2021<a class="rf" href="#r30">30</a></td><td>뼈대가 같아도 치환기가 달라 지문이 멀 수 있고, 반대도 생깁니다. 누출 31.73 % 입니다. 분할 열로는 남깁니다</td></tr>
+      <tr><td><strong>UMAP + HDBSCAN</strong></td><td>Guo et al. 2025<a class="rf" href="#r28">28</a></td><td>2 차원으로 줄인 좌표에서 묶으므로 <strong>지문 거리를 보장하지 않습니다.</strong> 2.4 절의 순환 문제가 여기서 나옵니다</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="note lvl-3">
+    <h4>Lo-Hi 가 분자를 버리는 이유가 우리 데이터에서 실제로 일어납니다</h4>
+    <p>conncomp 0.40 은 "0.40 넘게 닮은 분자를 모두 같은 그룹" 이라는 규칙입니다. 화학 공간에서는 이 규칙이
+    <strong>사슬처럼 이어져</strong> 표본 20,000 개 중 10,934 개가 한 덩어리가 됩니다. 표본을 4 만으로 키우면 29,509 개입니다.<a class="rf" href="#r13">13</a></p>
+    <p>그래서 Lo-Hi 의 Hi-Splitter 는 유사도 그래프를 ILP 로 자르고 <strong>분자를 버립니다</strong> (DRD2 1.5 %, HIV 3.8 %).<a class="rf" href="#r27">27</a>
+    버리지 않으면 test 가 남지 않습니다.</p>
+  </div>
+
+  <div class="decision" id="d11">
+    <div class="dhead"><span class="dno">D11</span><span class="dlabel">sphere 0.60 보존</span><span class="dq">sphere 0.60 을 지웁니까</span><span class="tag fix">정함 2026-12-09</span></div>
+    <p class="dpick">별도 분할로 남깁니다. Chung et al. 2026 과 직접 비교하기 위한 것입니다.</p>
+    <p class="dnum">리간드 축이 우리 이전 설정과 같은 유일한 논문입니다<a class="rf" href="#r22">22</a></p>
+    <div class="dwhy lvl-2">
+      <p>Chung et al. 2026 은 2048 bit ECFP4, sphere exclusion, Tanimoto 0.60, 클러스터를 통째로 배정까지 우리 이전 설정과 같습니다. NeurIPS 2026 AI4DD 채택입니다.</p>
+      <div class="lvl-3">
+        <p>단백질 축만 다릅니다. 서열 정렬이 아니라 amino-acid 3-mer 집합의 Jaccard 0.40 입니다.
+        같은 서열 6,625 개에 둘을 다 돌리면 클러스터가 <strong>4,837 대 3,500</strong> 이고,
+        3-mer 가 우리 클러스터 695 개를 쪼개고 3-mer 클러스터 76 개가 우리 것 여러 개를 합칩니다. 양쪽 다 있습니다.<a class="rf" href="#r10">10</a></p>
+        <p class="srcline">data/all/method_protein.tsv</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap">
+  <h3>2.4 그림 셋</h3>
+  <p class="lvl-2">분할을 고르는 근거가 된 측정 셋입니다. 첫째는 표본 크기, 둘째는 클러스터 사이 거리, 셋째는 2 차원 지도를 믿을 수 있는지입니다.</p>
+
+  <figure class="dgm" data-reveal>
+    <svg viewBox="0 0 980 330" role="img" aria-label="Leakage against sample size for sphere exclusion 0.60 and Taylor-Butina 0.60, three seeds each. Sphere exclusion rises from 4.35 percent at 5,000 ligands to 32.00 percent at 40,000. Butina rises from 2.09 to 20.15 percent. The full-census value measured on the real cold drug cluster split is 31.03 percent, which the 40,000 sample already approximates.">
+      <text class="dg-lb" x="0" y="14">LEAKAGE RISES WITH SAMPLE SIZE, AND BUTINA NEVER LOSES</text>
+      <line class="dg-ln" x1="0" y1="22" x2="980" y2="22"/>
+      <line class="dg-grid" x1="70" y1="270" x2="700" y2="270"/>
+      <line class="dg-grid" x1="70" y1="204" x2="700" y2="204"/>
+      <line class="dg-grid" x1="70" y1="139" x2="700" y2="139"/>
+      <line class="dg-grid" x1="70" y1="73" x2="700" y2="73"/>
+      <text class="dg-ms" x="30" y="274">0 %</text>
+      <text class="dg-ms" x="24" y="208">10 %</text>
+      <text class="dg-ms" x="24" y="143">20 %</text>
+      <text class="dg-ms" x="24" y="77">30 %</text>
+      <line class="dg-ax" x1="70" y1="40" x2="70" y2="270"/>
+      <line class="dg-ax" x1="70" y1="270" x2="700" y2="270"/>
+      <text class="dg-ms" x="56" y="290">5,000</text>
+      <text class="dg-ms" x="262" y="290">10,000</text>
+      <text class="dg-ms" x="472" y="290">20,000</text>
+      <text class="dg-ms" x="682" y="290">40,000</text>
+      <text class="dg-lb" x="300" y="310">LIGANDS IN SAMPLE, THREE SEEDS EACH</text>
+
+      <line class="dg-l2" x1="70" y1="66" x2="700" y2="66"/>
+      <text class="dg-ms" x="500" y="60">full census, cold_drug_cluster: 31.03 %</text>
+
+      <polyline class="dg-l1" points="70,241 280,205 490,151 700,60"/>
+      <circle class="dg-dot1" cx="70" cy="241" r="4"/><circle class="dg-dot1" cx="280" cy="205" r="4"/>
+      <circle class="dg-dot1" cx="490" cy="151" r="4"/><circle class="dg-dot1" cx="700" cy="60" r="4"/>
+      <text class="dg-t b" x="712" y="56">sphere 0.60</text>
+      <text class="dg-m" x="712" y="74">32.00 %</text>
+      <text class="dg-ms" x="712" y="90">seed spread 0.13</text>
+
+      <polyline class="dg-l2" points="70,256 280,238 490,193 700,138"/>
+      <circle class="dg-dot2" cx="70" cy="256" r="4"/><circle class="dg-dot2" cx="280" cy="238" r="4"/>
+      <circle class="dg-dot2" cx="490" cy="193" r="4"/><circle class="dg-dot2" cx="700" cy="138" r="4"/>
+      <text class="dg-t b" x="712" y="134">Butina 0.60</text>
+      <text class="dg-m" x="712" y="152">20.15 %</text>
+      <text class="dg-ms" x="712" y="168">seed spread 2.09</text>
+
+      <text class="dg-s" x="712" y="206">Gap 1.59 x at 40,000,</text>
+      <text class="dg-s" x="712" y="222">2.09 x at 5,000.</text>
+      <text class="dg-s" x="712" y="246">The gap is wider than</text>
+      <text class="dg-s" x="712" y="262">the seed spread at</text>
+      <text class="dg-s" x="712" y="278">every sample size.</text>
+    </svg>
+    <figcaption><a href="#d10">D10 리간드 묶는 방법</a>의 근거입니다. 덤으로 둘을 알게 됐습니다. <strong>작은 표본으로 잰 누출은 실제보다 낙관적입니다</strong>, 그리고 <strong>표본 4 만이 이미 전수를 근사합니다</strong> (32.00 대 31.03). 표본 5,000 에서는 4.35 % 대 2.09 % 입니다.<a class="rf" href="#r13">13</a><a class="rf" href="#r7">7</a></figcaption>
+  </figure>
+
+  <figure class="dgm" data-reveal>
+    <svg viewBox="0 0 980 300" role="img" aria-label="Distribution of cluster isolation for 61,062 sphere exclusion clusters, measured as the Tanimoto similarity to the nearest other cluster leader. The distribution piles up just under 0.60, with 54.67 percent of clusters between 0.55 and 0.60 and 24.08 percent between 0.50 and 0.55. Only 0.69 percent fall below 0.30 and no cluster exceeds 0.60.">
+      <text class="dg-lb" x="0" y="14">CLUSTER ISOLATION: TANIMOTO TO THE NEAREST OTHER LEADER</text>
+      <line class="dg-ln" x1="0" y1="22" x2="980" y2="22"/>
+      <line class="dg-grid" x1="60" y1="250" x2="880" y2="250"/>
+      <line class="dg-grid" x1="60" y1="159" x2="880" y2="159"/>
+      <line class="dg-grid" x1="60" y1="60" x2="880" y2="60"/>
+      <text class="dg-ms" x="18" y="254">0</text>
+      <text class="dg-ms" x="4" y="163">16 k</text>
+      <text class="dg-ms" x="4" y="64">33 k</text>
+      <rect class="dg-b3" x="62" y="249" width="58" height="1"/>
+      <rect class="dg-b3" x="130" y="249" width="58" height="1"/>
+      <rect class="dg-b3" x="198" y="249" width="58" height="1"/>
+      <rect class="dg-b3" x="266" y="249" width="58" height="1"/>
+      <rect class="dg-b3" x="334" y="249" width="58" height="1"/>
+      <rect class="dg-b3" x="402" y="248" width="58" height="2"/>
+      <rect class="dg-b2" x="470" y="244" width="58" height="6"/>
+      <rect class="dg-b2" x="538" y="238" width="58" height="12"/>
+      <rect class="dg-b2" x="606" y="229" width="58" height="21"/>
+      <rect class="dg-b2" x="674" y="217" width="58" height="33"/>
+      <rect class="dg-b1" x="742" y="166" width="58" height="84"/>
+      <rect class="dg-b1" x="810" y="60" width="58" height="190"/>
+      <line class="dg-ax" x1="60" y1="250" x2="880" y2="250"/>
+      <line class="dg-l1" x1="880" y1="40" x2="880" y2="258"/>
+      <text class="dg-ms" x="54" y="266">.00</text>
+      <text class="dg-ms" x="258" y="266">.20</text>
+      <text class="dg-ms" x="462" y="266">.40</text>
+      <text class="dg-ms" x="666" y="266">.60</text>
+      <text class="dg-ms" x="734" y="282">.55</text>
+      <text class="dg-t b" x="890" y="46">0.60</text>
+      <text class="dg-s" x="890" y="64">hard wall:</text>
+      <text class="dg-s" x="890" y="80">no cluster</text>
+      <text class="dg-s" x="890" y="96">is above it</text>
+      <text class="dg-m" x="742" y="160">14,704</text>
+      <text class="dg-m" x="810" y="54">33,382</text>
+      <text class="dg-s" x="60" y="282">below 0.30: 0.69 %</text>
+      <text class="dg-s" x="240" y="282">below 0.50: 21.25 %</text>
+      <text class="dg-s" x="440" y="282">0.50 to 0.60: 78.75 %</text>
+      <text class="dg-lb" x="340" y="298">61,062 CLUSTERS, MEDIAN 0.5556, Q25 0.5077, Q75 0.5818, MIN 0.0476, MAX 0.5991</text>
+    </svg>
+    <figcaption>sphere exclusion 의 약속이 <strong>리더 수준에서는 지켜집니다.</strong> 0.60 을 넘는 클러스터가 0 개입니다. 그런데도 test 리간드의 31.03 % 가 누출됩니다. 누출은 리더가 아니라 <strong>구성원</strong>에서 옵니다.<a class="rf" href="#r9">9</a></figcaption>
+  </figure>
+
+  <div class="decision" id="d12">
+    <div class="dhead"><span class="dno">D12</span><span class="dlabel">2 차원 지도</span><span class="dq">2 차원 지도를 클러스터로 읽어도 됩니까</span><span class="tag fix">정함 2026-12-09</span></div>
+    <p class="dpick">안 됩니다. UMAP, t-SNE, PCA 그림으로 묶는 방법을 고르면 안 됩니다.</p>
+    <p class="dnum">순도의 83 % 가 <strong>클러스터 개수</strong> 하나로 설명됩니다 (R&sup2; 0.831, 상관 -0.911)<a class="rf" href="#r12">12</a></p>
+    <div class="dwhy lvl-2">
+      <p>순도는 점마다 가까운 이웃 10 개 중 같은 클러스터인 비율입니다. 클러스터를 잘게 쪼개면 순도가 자동으로 떨어지므로 <strong>방법의 품질이 아니라 입도를 재는 것</strong>입니다.</p>
+      <div class="lvl-3">
+        <p>우리 방법은 클러스터 6,795 개에서 UMAP 순도 0.221 입니다. 이웃 10 개 중 둘만 같은 클러스터입니다. 이것을 "우리 클러스터가 엉성하다" 로 읽으면 틀립니다.</p>
+        <p>회귀선에서 크게 튀는 것은 <strong>UMAP 좌표에서 만든 HDBSCAN</strong> 하나 (+0.150) 이고, 그건 순환입니다.
+        UMAP 좌표로 묶고 UMAP 좌표에서 평가하므로 순도가 높게 나오는 것이 당연합니다.</p>
+        <p>그림은 설명용으로만 씁니다. <code>05d</code> 가 UMAP (jaccard, n_neighbors 30, min_dist 0.3), t-SNE (precomputed Tanimoto, perplexity 50), PCA 좌표를 만들어 두었습니다.
+        PC1 이 설명하는 분산이 4.63 % 뿐이라 PCA 는 특히 믿을 것이 아닙니다.<a class="rf" href="#r8">8</a></p>
+        <p class="srcline">05j_embedding_agreement.py &middot; data/all/embedding_agreement.tsv &middot; out/embedding_summary.csv</p>
+      </div>
+    </div>
+  </div>
+
+  <figure class="dgm lvl-2" data-reveal>
+    <svg viewBox="0 0 980 320" role="img" aria-label="Scatter of UMAP neighbourhood purity against the log of cluster count for eight clustering methods, with the fitted line. R squared is 0.831 and the correlation is minus 0.911, so cluster count explains 83 percent of purity. The only large positive residual is UMAP plus HDBSCAN at plus 0.150, which is circular because it clusters in the same coordinates it is scored in.">
+      <text class="dg-lb" x="0" y="14">UMAP PURITY IS CLUSTER COUNT IN DISGUISE</text>
+      <line class="dg-ln" x1="0" y1="22" x2="980" y2="22"/>
+      <line class="dg-grid" x1="80" y1="260" x2="620" y2="260"/>
+      <line class="dg-grid" x1="80" y1="192" x2="620" y2="192"/>
+      <line class="dg-grid" x1="80" y1="125" x2="620" y2="125"/>
+      <line class="dg-grid" x1="80" y1="57" x2="620" y2="57"/>
+      <text class="dg-ms" x="40" y="264">0.0</text>
+      <text class="dg-ms" x="40" y="196">0.2</text>
+      <text class="dg-ms" x="40" y="129">0.4</text>
+      <text class="dg-ms" x="40" y="61">0.6</text>
+      <line class="dg-ax" x1="80" y1="40" x2="80" y2="260"/>
+      <line class="dg-ax" x1="80" y1="260" x2="620" y2="260"/>
+      <text class="dg-lb" x="200" y="296">LOG CLUSTER COUNT, 2,741 TO 9,207 CLUSTERS</text>
+      <text class="dg-ms" x="66" y="278">7.9</text>
+      <text class="dg-ms" x="326" y="278">8.5</text>
+      <text class="dg-ms" x="606" y="278">9.15</text>
+      <line class="dg-l2" x1="80" y1="83" x2="620" y2="248"/>
+      <text class="dg-ms" x="430" y="200">fit: purity = 3.594 - 0.389 log n</text>
+      <circle class="dg-dot2" cx="87" cy="102" r="5"/><text class="dg-s" x="96" y="98">conncomp 0.40</text>
+      <circle class="dg-dot2" cx="199" cy="142" r="5"/><text class="dg-s" x="208" y="138">Butina 0.40</text>
+      <circle class="dg-dot2" cx="241" cy="155" r="5"/><text class="dg-s" x="250" y="151">sphere 0.40</text>
+      <circle class="dg-dot1" cx="427" cy="175" r="5"/><text class="dg-t b" x="436" y="171">Butina 0.60</text>
+      <circle class="dg-dot1" cx="479" cy="185" r="5"/><text class="dg-t b" x="488" y="195">ours, sphere 0.60</text>
+      <circle class="dg-dot2" cx="498" cy="229" r="5"/><text class="dg-s" x="440" y="243">scaffold</text>
+      <circle class="dg-dot2" cx="610" cy="249" r="5"/><text class="dg-s" x="520" y="258">conncomp 0.95</text>
+      <circle class="dg-dot1" cx="150" cy="54" r="5"/>
+      <text class="dg-t b" x="160" y="50">UMAP + HDBSCAN</text>
+      <text class="dg-ms" x="160" y="66">residual +0.150, circular</text>
+      <path class="dg-arrow" d="M150 60 L150 100 M146 94 l4 6 l4 -6"/>
+      <text class="dg-lb" x="680" y="56">READ IT THIS WAY</text>
+      <text class="dg-s" x="680" y="80">Purity falls as cluster</text>
+      <text class="dg-s" x="680" y="96">count rises. That is</text>
+      <text class="dg-s" x="680" y="112">granularity, not quality.</text>
+      <text class="dg-s" x="680" y="144">R&#178; = 0.831</text>
+      <text class="dg-s" x="680" y="160">correlation = -0.911</text>
+      <text class="dg-s" x="680" y="176">n = 8 methods</text>
+      <text class="dg-s" x="680" y="208">The one point that</text>
+      <text class="dg-s" x="680" y="224">beats the line was</text>
+      <text class="dg-s" x="680" y="240">built in these very</text>
+      <text class="dg-s" x="680" y="256">coordinates.</text>
+    </svg>
+    <figcaption><a href="#d12">D12 2 차원 지도</a>를 그린 것입니다. 이 그림은 방법을 고르는 데 쓰지 않습니다. 쓰면 안 되는 이유를 보이기 위한 것입니다.<a class="rf" href="#r12">12</a></figcaption>
+  </figure>
+
+  <h3 style="margin-top:40px">2.5 단백질 축</h3>
+
+  <div class="decision" id="d13">
+    <div class="dhead"><span class="dno">D13</span><span class="dlabel">커버리지 모드</span><span class="dq">ESM3 의 커버리지 모드로 바꿉니까</span><span class="tag fix">유지</span></div>
+    <p class="dpick">바꾸지 않습니다. <code>--cov-mode 0</code> + 등록번호 union 을 그대로 씁니다.</p>
+    <p class="dnum">우리 설계만 갈린 등록번호 0 개, 갈린 클러스터 0 개입니다<a class="rf" href="#r11">11</a></p>
+    <div class="dwhy lvl-2">
+      <p>네 설계를 같은 데이터 (서열 6,625 개, 쌍 557,177 개) 에 다 돌렸고, <strong>두 축이 모두 0 인 것은 우리 설계뿐</strong>입니다.</p>
+      <div class="lvl-3">
+        <p>ESM3 는 <code>--cov-mode 1 -c 0.8</code> 을 씁니다.<a class="rf" href="#r33">33</a> 그 쪽은 등록번호 8 개가 칸을 걸치고 cov0 클러스터 92 개를 쪼갭니다.</p>
+        <p><strong>알아 둘 것이 둘 있습니다.</strong> 한 그룹 최대 등록번호 56 은 union 탓이 아닙니다. cov0 만 돌려도 56 입니다.
+        30 % 동일성에서 타이로신 키나아제끼리 닮아 생깁니다. ESM3 는 이 수가 59 입니다.<a class="rf" href="#r18">18</a></p>
+        <p>그리고 우리 방법은 <strong>등록번호가 없는 서열 490 개 (7.39 %, 쌍 11,142 개 = 2.00 %) 에는 아무것도 못 합니다.</strong>
+        그 구멍을 <code>cov1</code> 로 메우는 안을 재 봤는데 한 그룹 최대 등록번호가 56 에서 108 로 뛰었습니다.
+        2 % 때문에 유전자 52 개를 더 섞을 수 없어 버렸습니다.<a class="rf" href="#r18">18</a></p>
+        <p>ESM3 의 분할 자체는 클러스터 단위가 아닙니다. 서열 25,000 개 무작위 보류 + 학습 쪽 70 % 숙청입니다.
+        ESM-1b 쪽은 UniRef50 클러스터 10 % 를 빼고 그 클러스터의 서열을 전부 제거합니다.<a class="rf" href="#r32">32</a> ESM2 의 원본 분할 파일은 공개되지 않았고, 재구현은 UniRef50 클러스터 0.5 % 를 보류합니다.<a class="rf" href="#r36">36</a></p>
+        <p class="srcline">05i_covmode_compare.py &middot; data/all/covmode_compare.tsv</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="tscroll lvl-2">
+  <table>
+    <caption>커버리지 모드 비교입니다 (서열 6,625 개, 쌍 557,177 개)<a class="rf" href="#r11">11</a></caption>
+    <thead><tr><th>Design</th><th class="num">Groups</th><th class="num">Largest</th><th class="num">Singletons</th><th class="num">Accessions still split</th><th class="num">Pairs on split accessions</th></tr></thead>
+    <tbody>
+      <tr><td>cov0 only (MMseqs2)</td><td class="num">3,500</td><td class="num">87</td><td class="num">2,542</td><td class="num">93</td><td class="num">63,461</td></tr>
+      <tr class="pick"><td>cov0 + accession union (ours)</td><td class="num">3,405</td><td class="num">121</td><td class="num">2,476</td><td class="num">0</td><td class="num">0</td></tr>
+      <tr><td>cov1 only (ESM3 flags)</td><td class="num">3,136</td><td class="num">94</td><td class="num">2,140</td><td class="num">8</td><td class="num">9,739</td></tr>
+      <tr><td>cov1 + cluster-mode 2</td><td class="num">3,137</td><td class="num">98</td><td class="num">2,136</td><td class="num">15</td><td class="num">15,121</td></tr>
+    </tbody>
+  </table>
+  <p class="srcline lvl-3">원장의 6 행 표에는 "등록번호 만" (그룹 6,063) 과 "cov0 + cov1 + 등록번호" (그룹 3,007, 최대 227) 두 설계가 더 있습니다. 커밋된 covmode_compare.tsv 에는 위 네 행만 있으므로, 두 설계를 보고에 쓰려면 05i 를 그 설정으로 다시 돌려야 합니다.</p>
+  </div>
+
+  <h3 style="margin-top:40px">2.6 분할 전략</h3>
+
+  <div class="decision" id="d14">
+    <div class="dhead"><span class="dno">D14</span><span class="dlabel">분할 전략 C 와 D</span><span class="dq">신규성을 어떻게 통제합니까</span><span class="tag fix">추천</span></div>
+    <p class="dpick">두 가지를 같이 씁니다. <strong>C</strong> 무작위로 뿌리고 고립도 단계별로 보고하고, <strong>D</strong> train 에서 test 와 닮은 것을 지웁니다.</p>
+    <p class="dnum">C 의 비용은 0 입니다. D 는 리간드 0.70 에서 train 쌍의 12.2 % 를 잃습니다<a class="rf" href="#r14">14</a></p>
+    <div class="dwhy lvl-2">
+      <p>A (무작위) 는 <strong>test 가 train 보다 새롭지 않고</strong>, B (동떨어진 클러스터를 test 로) 는 <strong>쓸 수 있는 클러스터가 없습니다.</strong></p>
+      <div class="lvl-3">
+        <div class="tscroll">
+        <table>
+          <thead><tr><th>Plan</th><th>What it does</th><th>Verdict</th></tr></thead>
+          <tbody>
+            <tr><td>A</td><td>무작위로 뿌립니다 (지금)</td><td><strong>버립니다.</strong> train, cal, test 의 고립도 중앙이 0.562 / 0.552 / 0.552 로 같습니다<a class="rf" href="#r18">18</a></td></tr>
+            <tr><td>B</td><td>동떨어진 클러스터를 test 로</td><td><strong>버립니다.</strong> 고립도 0.30 밑이 클러스터 419 개, 쌍 2,095 개 (0.38 %) 뿐입니다. 0.50 밑으로 넓히면 쌍 12.10 % 를 채우지만 동떨어진 클러스터를 다 써서 cal 과의 대비를 잃습니다</td></tr>
+            <tr class="pick"><td>C</td><td>무작위로 뿌리고 고립도 단계별로 보고</td><td><strong>고릅니다.</strong> 비용 0 입니다. <code>05c</code> 가 이미 test 점마다 train 최근접 유사도를 냅니다. 지금은 평균 내고 버리는데 점마다 남기면 됩니다</td></tr>
+            <tr class="pick"><td>D</td><td>train 에서 test 와 닮은 것을 지웁니다</td><td><strong>고릅니다.</strong> 보장이 단단하고, cal 을 같은 방식으로 뽑으니 교환성이 섭니다. 잃는 쪽이 train 입니다</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <p>C 의 선례는 ESM-1b 의 family, superfamily, fold 단계별 보고입니다.<a class="rf" href="#r32">32</a> D 의 선례는 ESM3 의 학습 쪽 70 % 숙청입니다.<a class="rf" href="#r33">33</a></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="decision open" id="d15">
+    <div class="dhead"><span class="dno">D15</span><span class="dlabel">숙청 임계값</span><span class="dq">숙청 임계값을 얼마로 합니까</span><span class="tag todo">아직 안 정함</span></div>
+    <p class="dpick">추천은 <strong>단백질 0.70, 리간드 0.70</strong> 입니다. 리간드 0.60 은 train 의 3 분의 1 을 버립니다.</p>
+    <p class="dnum">리간드 0.70: train 쌍 12.2 % 손실 &middot; 단백질 0.70: 0.1 % 손실<a class="rf" href="#r14">14</a></p>
+    <div class="dwhy lvl-2">
+      <p>이 곡선 자체가 논문 결과입니다. <strong>서열 공간은 표준 임계값에서 깨끗이 갈리고 화학 공간은 안 갈립니다.</strong></p>
+      <div class="lvl-3">
+        <p>그러니 리간드 축은 분할만으로 신규성을 통제할 수 없고, <strong>모델이 자기가 경계 근처인지 알아야 합니다.</strong>
+        기권의 동기를 숫자로 세우는 지점입니다.</p>
+        <p>단백질 0.80 에서는 지울 서열이 0 개입니다. 같은 임계값에서 리간드는 train 쌍의 2.44 % 를 지웁니다.
+        0.30 까지 내리면 리간드는 train 쌍의 98.6 % 가 사라지고 단백질은 1.7 % 만 사라집니다.</p>
+        <p class="srcline">05l_purge_cost.py &middot; data/all/purge_cost_ligand.tsv, purge_cost_protein.tsv</p>
+      </div>
+    </div>
+  </div>
+
+  <figure class="dgm" data-reveal>
+    <svg viewBox="0 0 980 340" role="img" aria-label="Purge cost curves. Removing train entities similar to test costs almost nothing on the protein axis and almost everything on the ligand axis. At a 0.70 threshold the ligand axis loses 12.21 percent of train pairs and the protein axis loses 0.09 percent. At 0.30 the ligand axis loses 98.57 percent and the protein axis 1.72 percent.">
+      <text class="dg-lb" x="0" y="14">PURGE COST: SHARE OF TRAIN PAIRS REMOVED</text>
+      <line class="dg-ln" x1="0" y1="22" x2="980" y2="22"/>
+      <line class="dg-grid" x1="80" y1="280" x2="700" y2="280"/>
+      <line class="dg-grid" x1="80" y1="222" x2="700" y2="222"/>
+      <line class="dg-grid" x1="80" y1="165" x2="700" y2="165"/>
+      <line class="dg-grid" x1="80" y1="108" x2="700" y2="108"/>
+      <line class="dg-grid" x1="80" y1="50" x2="700" y2="50"/>
+      <text class="dg-ms" x="38" y="284">0 %</text>
+      <text class="dg-ms" x="32" y="226">25 %</text>
+      <text class="dg-ms" x="32" y="169">50 %</text>
+      <text class="dg-ms" x="32" y="112">75 %</text>
+      <text class="dg-ms" x="26" y="54">100 %</text>
+      <line class="dg-ax" x1="80" y1="40" x2="80" y2="280"/>
+      <line class="dg-ax" x1="80" y1="280" x2="700" y2="280"/>
+      <text class="dg-ms" x="68" y="300">0.30</text>
+      <text class="dg-ms" x="258" y="300">0.50</text>
+      <text class="dg-ms" x="450" y="300">0.70</text>
+      <text class="dg-ms" x="640" y="300">0.90</text>
+      <text class="dg-lb" x="240" y="322">SIMILARITY THRESHOLD FOR REMOVAL FROM TRAIN</text>
+
+      <line class="dg-l2" x1="462" y1="40" x2="462" y2="288"/>
+      <text class="dg-lb" x="468" y="40">RECOMMENDED 0.70</text>
+
+      <polyline class="dg-l1" points="80,53 175,81 271,135 366,200 462,252 557,274 652,280 700,280"/>
+      <circle class="dg-dot1" cx="80" cy="53" r="4"/><circle class="dg-dot1" cx="271" cy="135" r="4"/>
+      <circle class="dg-dot1" cx="366" cy="200" r="4"/><circle class="dg-dot1" cx="462" cy="252" r="4"/>
+      <circle class="dg-dot1" cx="557" cy="274" r="4"/>
+      <text class="dg-t b" x="712" y="56">LIGAND</text>
+      <text class="dg-s" x="712" y="76">ECFP4 Tanimoto</text>
+      <text class="dg-m" x="712" y="98">0.70 &#8594; 12.21 %</text>
+      <text class="dg-ms" x="712" y="116">0.60 &#8594; 34.77 %</text>
+      <text class="dg-ms" x="712" y="132">0.50 &#8594; 63.27 %</text>
+      <text class="dg-ms" x="712" y="148">0.30 &#8594; 98.57 %</text>
+
+      <polyline class="dg-l2" points="80,276 175,278 271,279 366,279 462,280 557,280 652,280 700,280"/>
+      <circle class="dg-dot2" cx="80" cy="276" r="4"/><circle class="dg-dot2" cx="462" cy="280" r="4"/>
+      <text class="dg-t b" x="712" y="196">PROTEIN</text>
+      <text class="dg-s" x="712" y="216">MMseqs2 identity</text>
+      <text class="dg-m" x="712" y="238">0.70 &#8594; 0.09 %</text>
+      <text class="dg-ms" x="712" y="256">0.30 &#8594; 1.72 %</text>
+      <text class="dg-ms" x="712" y="272">0.80 &#8594; 0.00 %</text>
+      <text class="dg-s" x="712" y="300">The protein curve is</text>
+      <text class="dg-s" x="712" y="316">flat on the axis.</text>
+      <text class="dg-s" x="100" y="258">Sequence space splits cleanly. Chemical space does not.</text>
+    </svg>
+    <figcaption><a href="#d15">D15 숙청 임계값</a>의 근거이고, 동시에 논문 결과입니다. 두 축이 같은 그림에서 전혀 다른 모양입니다. <strong>리간드 축은 분할로 신규성을 다 통제할 수 없습니다.</strong><a class="rf" href="#r14">14</a></figcaption>
+  </figure>
+
+  <div class="decision" id="d16">
+    <div class="dhead"><span class="dno">D16</span><span class="dlabel">val 과 k-fold CV</span><span class="dq">val 칸을 만듭니까</span><span class="tag fix">정함 2026-12-11</span></div>
+    <p class="dpick">만들지 않습니다. 비율은 <strong>70 / 15 / 15</strong> 그대로 두고, 고르는 일은 <strong>train 안에서 그룹 단위 k-fold CV</strong> 로 합니다.</p>
+    <p class="dnum">test 손실 0 쌍 &middot; cal 손실 0 쌍 &middot; 새 열 0 개 &middot; 그룹 배정 재실행 없음</p>
+    <div class="dwhy lvl-2">
+      <p>val 을 네 번째 칸으로 만들면 <strong>test 와 cal 이 깎입니다.</strong> train 안에서 접으면 비용이 0 입니다.</p>
+      <div class="lvl-3">
+        <p><strong>왜 비용이 큰지 봅니다.</strong> 두 축 분할 (<code>cold_both*</code>) 에서 쌍은 리간드 그룹과 단백질 그룹이
+        <strong>같은 칸</strong>에 떨어질 때만 살아남습니다. 그래서 각 칸이 <strong>자기 비율의 제곱</strong>을 받습니다.
+        test 비율 0.15 는 쌍의 2.63 %, 0.125 는 1.75 %, 0.10 은 1.14 % 입니다.</p>
+        <p>따라서 네 칸으로 나누면 train 만 줄어드는 것이 아니라 <strong>test 가 제곱으로 줄어듭니다.</strong></p>
+        <div class="tscroll">
+        <table>
+          <caption>배정 규칙을 그대로 재현해 비율만 바꿔 본 것입니다. <code>05</code> 재실행이 아니라 <strong>시뮬레이션</strong>이고, 커밋된 70 / 15 / 15 을 한 축에서 0.2 %, <code>cold_both</code> 에서 5 % 안쪽으로 맞춥니다</caption>
+          <thead><tr><th>Plan</th><th class="num">One-axis test</th><th class="num">cold_both test</th><th>Note</th></tr></thead>
+          <tbody>
+            <tr class="pick"><td><strong>70 / 15 / 15</strong> (고름)</td><td class="num">83,576</td><td class="num">14,629</td><td>지금 그대로입니다. val 은 train 안에서 접습니다</td></tr>
+            <tr><td>60 / 10 / 10 / 10</td><td class="num">69,647</td><td class="num">9,752</td><td><strong>합이 90 입니다.</strong> 남은 10 % 가 퍼져 실제로는 62.5 / 12.5 / 12.5 / 12.5 가 됩니다. test 를 한 축에서 17 %, <code>cold_both</code> 에서 33 % 잃습니다</td></tr>
+            <tr><td>60 / 10 / 15 / 15</td><td class="num">83,576</td><td class="num">12,669</td><td>val 을 칸으로 두면서 test 를 지키는 안입니다. 값은 train 이 냅니다 (한 축 -14 %, <code>cold_both</code> -26 %)</td></tr>
+            <tr><td>50 / 10 / 20 / 20</td><td class="num">111,435</td><td class="num">22,594</td><td><code>cold_both</code> test 를 키우는 유일한 길이지만 train 이 절반으로 줍니다</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <p><strong>지킬 것이 하나 있습니다.</strong> <code>cal</code> 로 early stopping 을 하거나 하이퍼파라미터를 고르면
+        <strong>coverage 보장이 조용히 깨집니다.</strong> cal 과 test 의 교환가능성이 "모델이 cal 을 본 적 없다" 에 걸려 있는데,
+        고르는 것은 보는 것입니다. 에러 없이 통과하므로 알아채기 어렵습니다.</p>
+        <p><strong>받아들이는 비용이 있습니다.</strong> train 안에서 접은 fold 는 train 과 같은 그룹이라 warm 입니다.
+        cold test 에 맞는 하이퍼파라미터를 warm fold 로 고르는 셈입니다. 숫자를 보고하는 것이 아니라
+        설정 하나를 고르는 일이므로 감수합니다. 접는 단위는 <strong>분할이 쓰는 그룹과 같아야 합니다</strong>
+        (리간드 축이면 <code>ligand_cluster</code>, 단백질 축이면 <code>protein_group</code>).</p>
+        <p><strong>지금은 고르는 코드가 없습니다.</strong> <code>track_ml-baselines/src/train.py:84</code> 가
+        <code>model.fit(X[train], y[train])</code> 한 줄이고 <code>eval_set</code> 도 early stopping 도 없습니다.
+        하이퍼파라미터는 <code>config/default.yaml</code> 에 고정입니다 (<code>n_estimators 500</code>,
+        <code>max_depth 6</code>, <code>learning_rate 0.1</code>). k-fold 가 필요해지는 때는
+        FLAML 같은 탐색을 돌릴 때, early stopping 을 켤 때, <code>features.protein.kind</code> 를
+        <code>composition</code> 과 <code>esmc</code> 중 고를 때입니다.</p>
+        <p class="srcline">시뮬레이션 sim_ratios2.py &middot; SLURM 8611907, 8611918 (cpu-core) &middot; data/all/splits/pairs.tsv 의 ligand_cluster, protein_group 열</p>
+      </div>
+    </div>
+  </div>
+
+  <h3 style="margin-top:40px">2.7 지금 있는 분할 여덟 종</h3>
+  <p class="lvl-2">모두 <code>pairs.tsv</code> 의 열 하나입니다. 값은 <code>train</code> / <code>cal</code> / <code>test</code> 이고, <code>cold_both*</code> 만 <code>drop</code> 이 있습니다.</p>
+
+  <div class="tscroll">
+  <table>
+    <caption>분할 여덟 종입니다. <strong>Leakage</strong> 는 리간드 축 분할에서는 Tanimoto 0.60, 단백질 축 분할에서는 동일성 0.90 으로 잰 값입니다. 작을수록 좋습니다 (<a href="#leakdef">정의</a>)<a class="rf" href="#r5">5</a><a class="rf" href="#r7">7</a></caption>
+    <thead><tr><th>Split column</th><th>Grouped by</th><th class="num">Train</th><th class="num">Cal</th><th class="num">Test</th><th class="num">Drop</th><th class="num">Leakage</th></tr></thead>
+    <tbody>
+      <tr><td><code>random</code></td><td>없음, 층화만</td><td class="num">390,024</td><td class="num">83,577</td><td class="num">83,576</td><td class="num">0</td><td class="num">70.90 %</td></tr>
+      <tr><td><code>cold_drug</code></td><td>큐레이션 InChIKey</td><td class="num">389,281</td><td class="num">83,948</td><td class="num">83,948</td><td class="num">0</td><td class="num">63.75 %</td></tr>
+      <tr><td><code>cold_scaffold</code></td><td>Murcko scaffold</td><td class="num">389,281</td><td class="num">83,948</td><td class="num">83,948</td><td class="num">0</td><td class="num">52.57 %</td></tr>
+      <tr class="pick"><td><code>cold_drug_cluster</code></td><td>sphere 0.60 클러스터</td><td class="num">389,281</td><td class="num">83,948</td><td class="num">83,948</td><td class="num">0</td><td class="num">31.03 %</td></tr>
+      <tr><td><code>cold_target</code></td><td>고유 서열</td><td class="num">390,395</td><td class="num">82,834</td><td class="num">83,948</td><td class="num">0</td><td class="num">25.99 %</td></tr>
+      <tr class="pick"><td><code>cold_target_cluster</code></td><td><code>protein_group</code></td><td class="num">390,395</td><td class="num">83,948</td><td class="num">82,834</td><td class="num">0</td><td class="num">10.10 %</td></tr>
+      <tr><td><code>cold_both</code></td><td>InChIKey + 서열</td><td class="num">278,561</td><td class="num">13,870</td><td class="num">14,164</td><td class="num">250,582</td><td class="num">-</td></tr>
+      <tr><td><code>cold_both_cluster</code></td><td>두 클러스터</td><td class="num">277,653</td><td class="num">14,169</td><td class="num">13,679</td><td class="num">251,676</td><td class="num">-</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="note lvl-2">
+    <h4>누출 열을 어떻게 읽습니까</h4>
+    <p>리간드 축 분할은 <strong>Tanimoto 0.60 을 넘는 train 짝이 있는 test 리간드의 비율</strong>이고, 단백질 축 분할은
+    <strong>동일성 0.90 을 넘는 train 짝이 있는 test 서열의 비율</strong>입니다. 축이 다르므로 두 묶음 사이를 직접 비교하지 마십시오.<a class="rf" href="#r7">7</a></p>
+    <p class="lvl-3"><code>cold_drug_cluster</code> 의 최근접 유사도 중앙은 0.5273 이고 <code>random</code> 은 0.7018 입니다. <a href="#d14">D14 분할 전략</a>의 안 C 가 쓰려는 값이 바로 이 점별 유사도입니다. <code>cold_both*</code> 는 <code>05c</code> 가 재지 않았습니다. test 가 2.5 % 로 작아 이 분할의 숫자는 신뢰구간을 함께 보고해야 합니다.</p>
+  </div>
+
+  <div class="note warn lvl-3">
+    <h4>검토할 지점: 분할 체계가 둘입니다</h4>
+    <p><code>05_build_split_tables.py</code> 가 <strong>쌍 단위 8 종</strong>을 만들고 <code>08_make_splits.py</code> 가
+    <strong>조건용 5 종</strong> (<code>random</code>, <code>cold_drug</code>, <code>cold_target</code>, <code>cold_both</code>, <code>temporal</code>) 을 만듭니다.
+    전자는 쌍 557,177 개에, 후자는 쿼리 412,973 개에 걸립니다. <strong>서로 어떤 관계인지 문서에 없습니다.</strong></p>
+    <p>그리고 <code>05_build_split_tables.py:247</code> 의 docstring 이 12.9 % 라고 적었는데 커밋된 csv 는 10.10 % 입니다. 어느 쪽인지 확인해야 합니다.
+    <code>05c_leakage_check.py:19</code> 의 "Ru et al. (PLoS Comput Biol, 2026-11-10)" 인용은 찾지 못했습니다. 찾거나 지워야 합니다.</p>
+  </div>
+</section>
+
+<!-- ============================ 3. CONFORMAL ============================ -->
+<section class="wrap" id="cp">
+  <div class="eyebrow">section 3</div>
+  <h2>Conformal</h2>
+  <p class="lede" style="margin-top:6px">conformal 은 아홉 번째 분할이 아닙니다. <strong>위의 여덟 분할에 이미 들어 있는 cal 칸</strong>을 쓰는 일입니다.</p>
+
+  <div class="decision" id="d17">
+    <div class="dhead"><span class="dno">D17</span><span class="dlabel">cal 은 세 번째 칸</span><span class="dq">conformal 을 위한 분할을 따로 만듭니까</span><span class="tag fix">유지</span></div>
+    <p class="dpick">만들지 않습니다. 여덟 분할이 전부 <code>train</code> / <code>cal</code> / <code>test</code> 세 칸이고, <code>cal</code> 이 보정 세트입니다.</p>
+    <p class="dnum">cal 은 쌍의 15 % 입니다. 모델 학습에는 쓰지 않습니다<a class="rf" href="#r5">5</a></p>
+    <div class="dwhy lvl-2">
+      <p>cal 은 <strong>test 와 같은 신규성 영역에서 뽑습니다.</strong> 그래야 cal 에서 잰 오차 분포가 test 에 옮겨 갑니다.</p>
+      <div class="lvl-3">
+        <p>cold 분할에서 cal 과 test 는 같은 보류 영역에서 나왔으므로 둘의 고립도 분포가 같습니다. train 만 다릅니다.
+        이것이 conformal 의 교환가능성 가정이 서는 방식입니다.</p>
+        <p>지금 코드에 있는 것과 없는 것입니다. <code>risk_coverage</code>, <code>aurc</code>, <code>ece</code>, <code>reliability_table</code>,
+        <code>conformal_coverage</code> 가 <code>common/metrics.py</code> 에 있고, <code>conformal_rows</code> (보통 split conformal) 가
+        <code>track_ml-baselines/src/curves.py</code> 에 있습니다. <strong>MACG 와 조건부 CP 는 없습니다.</strong></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="decision" id="d18">
+    <div class="dhead"><span class="dno">D18</span><span class="dlabel">조건부 CP 적용 가능성</span><span class="dq">조건부 conformal 네 방법 중 무엇이 우리 분할에서 삽니까</span></div>
+    <p class="dpick"><strong>CCP-FC 와 CCP-NN 은 여덟 분할 전부에서 됩니다. GCP 와 CCP-NC 는 붙잡힌 축에서 죽습니다.</strong></p>
+    <p class="dnum"><code>cold_both</code> 에서는 test 쌍의 100 % 가 전체 보정으로 되돌아갑니다<a class="rf" href="#r37">37</a></p>
+    <div class="dwhy lvl-2">
+      <p>GCP 와 CCP-NC 는 <strong>test 개체의 라벨</strong>이 필요합니다. cold 분할은 test 개체를 train 과 cal 에서 빼는 것이 목적이므로 그 라벨이 없습니다.</p>
+      <div class="lvl-3">
+        <p>CCP-FC 는 입력 특징의 k-means 로, CCP-NN 은 Tanimoto 이웃 20 개로 군을 만들므로 <strong>라벨이 필요 없습니다.</strong> 그래서 분할과 무관하게 돕니다.</p>
+        <p>단백질 쪽이 받치는 까닭은 단백질이 6,625 개뿐이고 하나가 평균 84 쌍에 나오기 때문입니다. 리간드는 중앙값이 쌍 1 개입니다.
+        이 비대칭이 조건부 CP 의 가능 여부를 가릅니다.</p>
+        <p>논문에 쓸 문장입니다. "조건부 conformal 방법 중 어느 것이 사는지는 보정 세트가 그 개체를 본 적이 있는지에 달렸습니다.
+        보정이 개체를 못 봤으면 라벨이 필요한 GCP 와 CCP-NC 는 <code>cold_both</code> 에서 test 의 100 % 가 전체 보정으로 되돌아갑니다.
+        특징 군집과 유사도 이웃만 남습니다."</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="tscroll lvl-2">
+  <table>
+    <caption>네 방법과 라벨 요구<a class="rf" href="#r37">37</a></caption>
+    <thead><tr><th>Method</th><th>Groups by</th><th>Needs test-entity label</th><th>In our splits</th></tr></thead>
+    <tbody>
+      <tr><td><strong>GCP</strong></td><td>같은 약물 또는 단백질</td><td>필요합니다</td><td>붙잡힌 축에서 불가합니다</td></tr>
+      <tr><td><strong>CCP-NC</strong></td><td>오차 분포 군집</td><td>필요합니다</td><td>아래 표를 보십시오</td></tr>
+      <tr class="pick"><td><strong>CCP-FC</strong></td><td>입력 특징 k-means</td><td>필요 없습니다</td><td>여덟 분할 전부 가능합니다</td></tr>
+      <tr class="pick"><td><strong>CCP-NN</strong></td><td>Tanimoto 이웃 20</td><td>필요 없습니다</td><td>여덟 분할 전부 가능합니다</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <figure class="dgm" data-reveal>
+    <svg viewBox="0 0 980 390" role="img" aria-label="Share of test pairs whose entity has an error history in the calibration set, per split. Random, cold drug, cold scaffold and cold drug cluster leave under 2 percent uncovered because the protein side carries them. Cold target leaves 65.2 percent and cold target cluster 75.3 percent uncovered. Both cold both splits leave 100 percent uncovered, so label-dependent conditional conformal methods fall back to global calibration for every test pair.">
+      <text class="dg-lb" x="0" y="14">SPLIT</text>
+      <text class="dg-lb" x="196" y="14">TEST PAIRS WITH AN ERROR HISTORY IN CAL</text>
+      <text class="dg-lb" x="640" y="14">DRUG SIDE</text>
+      <text class="dg-lb" x="736" y="14">PROTEIN SIDE</text>
+      <text class="dg-lb" x="860" y="14">NEITHER</text>
+      <line class="dg-ln" x1="0" y1="22" x2="980" y2="22"/>
+
+      <text class="dg-t" x="0" y="48">random</text>
+      <rect class="dg-b3" x="196" y="34" width="400" height="18" rx="1"/>
+      <rect class="dg-b1" x="593" y="34" width="3" height="18" rx="1"/>
+      <text class="dg-m" x="640" y="48">29.2 %</text><text class="dg-m" x="736" y="48">98.5 %</text><text class="dg-m" x="860" y="48">0.7 %</text>
+      <text class="dg-t" x="0" y="76">cold_drug</text>
+      <rect class="dg-b3" x="196" y="62" width="400" height="18" rx="1"/>
+      <rect class="dg-b1" x="593" y="62" width="3" height="18" rx="1"/>
+      <text class="dg-m" x="640" y="76">0.0 %</text><text class="dg-m" x="736" y="76">99.3 %</text><text class="dg-m" x="860" y="76">0.7 %</text>
+      <text class="dg-t" x="0" y="104">cold_scaffold</text>
+      <rect class="dg-b3" x="196" y="90" width="400" height="18" rx="1"/>
+      <rect class="dg-b1" x="590" y="90" width="6" height="18" rx="1"/>
+      <text class="dg-m" x="640" y="104">0.0 %</text><text class="dg-m" x="736" y="104">98.6 %</text><text class="dg-m" x="860" y="104">1.4 %</text>
+      <text class="dg-t" x="0" y="132">cold_drug_cluster</text>
+      <rect class="dg-b3" x="196" y="118" width="400" height="18" rx="1"/>
+      <rect class="dg-b1" x="588" y="118" width="8" height="18" rx="1"/>
+      <text class="dg-m" x="640" y="132">0.0 %</text><text class="dg-m" x="736" y="132">98.0 %</text><text class="dg-m" x="860" y="132">2.0 %</text>
+      <line class="dg-ln" x1="0" y1="146" x2="980" y2="146" stroke-dasharray="3 3"/>
+
+      <text class="dg-t" x="0" y="172">cold_target</text>
+      <rect class="dg-b3" x="196" y="158" width="400" height="18" rx="1"/>
+      <rect class="dg-b1" x="335" y="158" width="261" height="18" rx="1"/>
+      <text class="dg-m" x="640" y="172">34.8 %</text><text class="dg-m" x="736" y="172">0.0 %</text><text class="dg-m" x="860" y="172">65.2 %</text>
+      <text class="dg-t" x="0" y="200">cold_target_cluster</text>
+      <rect class="dg-b3" x="196" y="186" width="400" height="18" rx="1"/>
+      <rect class="dg-b1" x="295" y="186" width="301" height="18" rx="1"/>
+      <text class="dg-m" x="640" y="200">24.7 %</text><text class="dg-m" x="736" y="200">0.0 %</text><text class="dg-m" x="860" y="200">75.3 %</text>
+      <line class="dg-ln" x1="0" y1="214" x2="980" y2="214" stroke-dasharray="3 3"/>
+
+      <text class="dg-t" x="0" y="240">cold_both</text>
+      <rect class="dg-b1" x="196" y="226" width="400" height="18" rx="1"/>
+      <text class="dg-m" x="640" y="240">0.0 %</text><text class="dg-m" x="736" y="240">0.0 %</text><text class="dg-m" x="860" y="240">100.0 %</text>
+      <text class="dg-t" x="0" y="268">cold_both_cluster</text>
+      <rect class="dg-b1" x="196" y="254" width="400" height="18" rx="1"/>
+      <text class="dg-m" x="640" y="268">0.0 %</text><text class="dg-m" x="736" y="268">0.0 %</text><text class="dg-m" x="860" y="268">100.0 %</text>
+
+      <line class="dg-ln" x1="0" y1="286" x2="980" y2="286"/>
+      <rect class="dg-b3" x="0" y="298" width="14" height="10" rx="1"/>
+      <text class="dg-s" x="22" y="308">Covered: the entity appears in cal, so GCP and CCP-NC can condition on it</text>
+      <rect class="dg-b1" x="0" y="320" width="14" height="10" rx="1"/>
+      <text class="dg-s" x="22" y="330">Neither side covered: those methods fall back to one global calibration</text>
+      <text class="dg-s" x="0" y="356">The drug and protein shares are an OR condition, so one side is enough. The protein side carries</text>
+      <text class="dg-s" x="0" y="372">the first four splits because 6,625 proteins average 84 pairs each, while the median ligand has 1.</text>
+      <text class="dg-ms" x="640" y="356">CCP-FC and CCP-NN need</text>
+      <text class="dg-ms" x="640" y="372">no label, so they survive every row.</text>
+    </svg>
+    <figcaption><a href="#d18">D18 조건부 CP 적용 가능성</a>을 그린 것입니다. 진한 칸이 조건부 보정을 못 하는 쌍입니다. <code>cold_both</code> 두 분할에서는 진한 칸이 전부입니다.<a class="rf" href="#r37">37</a><a class="rf" href="#r38">38</a></figcaption>
+  </figure>
+
+  <div class="decision open" id="d19">
+    <div class="dhead"><span class="dno">D19</span><span class="dlabel">fewshot cal</span><span class="dq">cal 과 test 가 개체를 공유하게 합니까</span><span class="tag todo">아직 안 정함</span></div>
+    <p class="dpick">추천은 <strong>둘 다 만들고 이름을 붙이는 것</strong>입니다. <code>*_zeroshot_cal</code> (지금) 과 <code>*_fewshot_cal</code> (겹치게) 입니다.</p>
+    <p class="dnum">겹치게 하면 <code>cold_both</code> 의 "둘 다 없음" 이 100.0 % 에서 2.8 % 로 떨어집니다<a class="rf" href="#r18">18</a></p>
+    <div class="dwhy lvl-2">
+      <p><strong>겹쳐도 됩니다.</strong> "cold" 는 train 기준이고, cal 은 모델 학습에 쓰지 않으니 개체가 cal 과 test 에 같이 있어도 모델은 둘 다 본 적이 없습니다.
+      안 되는 것은 <strong>같은 쌍</strong>이 겹치는 것입니다.</p>
+      <div class="lvl-3">
+        <p>방법은 이렇습니다. 보류 풀 (cal + test) 을 train 에서 먼저 떼고, <strong>그 풀의 쌍을 cal 과 test 로 다시 반반 나눕니다.</strong>
+        클러스터링은 그대로이고 cal 과 test 배정만 한 번 더 하는 것이라 비용이 거의 없습니다.</p>
+        <div class="tscroll">
+        <table>
+          <thead><tr><th>Split</th><th class="num">Holdout pool pairs</th><th class="num">Neither covered, now</th><th class="num">Neither covered, overlapping</th></tr></thead>
+          <tbody>
+            <tr><td><code>cold_drug_cluster</code></td><td class="num">167,896</td><td class="num">2.0 %</td><td class="num">0.5 %</td></tr>
+            <tr><td><code>cold_target</code></td><td class="num">166,782</td><td class="num">65.2 %</td><td class="num">0.3 %</td></tr>
+            <tr><td><code>cold_target_cluster</code></td><td class="num">166,782</td><td class="num">75.3 %</td><td class="num">0.3 %</td></tr>
+            <tr><td><code>cold_both</code></td><td class="num">28,034</td><td class="num">100.0 %</td><td class="num">2.8 %</td></tr>
+            <tr><td><code>cold_both_cluster</code></td><td class="num">27,848</td><td class="num">100.0 %</td><td class="num">2.3 %</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <p><strong>다만 묻는 질문이 바뀝니다.</strong> 이것이 두 이름을 다 두는 이유입니다.</p>
+        <div class="tscroll">
+        <table>
+          <thead><tr><th>Design</th><th>Question it answers</th><th>Exchangeability unit</th></tr></thead>
+          <tbody>
+            <tr><td><code>*_zeroshot_cal</code> (지금, 그룹이 한 칸)</td><td>측정값이 <strong>하나도 없는</strong> 표적</td><td>그룹</td></tr>
+            <tr><td><code>*_fewshot_cal</code> (겹치게)</td><td>측정값이 <strong>몇 개 있는</strong> 표적</td><td>쌍입니다. 개체별로 뭉쳐서 독립이 아닙니다</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="decision" id="d20">
+    <div class="dhead"><span class="dno">D20</span><span class="dlabel">CCP 구현 분담</span><span class="dq">누가 조건부 CP 를 구현합니까</span><span class="tag fix">추천</span></div>
+    <p class="dpick">분할 쪽 사실과 지표 (MACG, 적용 가능성 표) 는 큐레이션 쪽이, <strong>CCP 구현은 시은님</strong>이 합니다.</p>
+    <p class="dnum">CP 는 시은님의 ML 트랙 항목입니다 (Notion W07, 진행 중)<a class="rf" href="#r38">38</a></p>
+    <div class="dwhy lvl-2">
+      <p>지표는 양쪽이 같이 쓰므로 <code>common/metrics.py</code> 에 두는 것이 맞습니다. MACG 를 거기 넣어야 합니다.</p>
+      <div class="lvl-3">
+        <p>대안 둘을 버렸습니다. (A) 큐레이션 쪽이 MACG + CCP-FC + CCP-NN 을 다 넣는 안은 트랙이 겹칩니다.
+        (B) 측정 표만 넘기는 안은 지표 정의가 두 벌이 될 위험이 있습니다.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="note lvl-2">
+    <h4>교환가능성 진단은 반대 증거를 못 찾았다는 뜻입니다</h4>
+    <p>시은님 노트에 적힌 것입니다. Ridge 2,500 쌍과 FLAML 실험에서 순열 검정과 마팅게일 진단 16 개를 수행하고
+    다중검정 보정 후 기각된 경우가 없었습니다.<a class="rf" href="#r38">38</a></p>
+    <p><strong>반대 증거를 못 찾았다는 뜻이고 증명은 아닙니다.</strong> 이 문장을 그대로 논문에 써야 합니다.</p>
+  </div>
+
+  <div class="note lvl-3">
+    <h4>우리 데이터가 CP 논문의 데이터와 다른 점</h4>
+    <p>KIBA (CP 논문이 쓴 데이터) 는 약물 2,068 종에 쌍 118,036 개로 <strong>약물 평균 57.1 쌍</strong>입니다.
+    우리는 리간드 277,696 개에 쌍 557,177 개로 평균 2.0 쌍, 중앙 1 쌍이고 57.5 % 가 쌍 하나뿐입니다.</p>
+    <p><strong>우리 리간드 축이 28 배 듬성듬성합니다.</strong> 그 논문의 결과가 우리 데이터에 그대로 옮겨 온다고 가정할 수 없습니다.<a class="rf" href="#r18">18</a><a class="rf" href="#r37">37</a></p>
+    <dl class="kv">
+      <dt>ligand</dt><dd>개체 277,696 &middot; 쌍/개체 평균 2.0 &middot; 중앙 1 &middot; 쌍 1 개뿐 57.5 %</dd>
+      <dt>protein</dt><dd>개체 6,625 &middot; 쌍/개체 평균 84.1 &middot; 중앙 4 &middot; 쌍 1 개뿐 25.1 %</dd>
+    </dl>
+  </div>
+</section>
+
+<!-- ============================ 입력 경로 ============================ -->
+<section class="wrap" id="paths">
+  <div class="eyebrow">deliverables</div>
+  <h2>입력 경로</h2>
+  <p class="lede" style="margin-top:6px">머신러닝 트랙과 에이전트 트랙이 어느 파일을 읽으면 됩니까?</p>
+
+  <div class="note warn">
+    <h4>먼저 알아야 하는 것: 이 파일들은 clone 에 없습니다</h4>
+    <p><code>track_curation/benchmark/data/all/</code> 전체가 <code>.gitignore</code> 입니다. ChEMBL 유래 행이 섞여
+    <strong>CC BY-SA 3.0 을 떠안기 때문</strong>이고, 크기도 합쳐 3 GB 가 넘습니다. 측정 722,720 건 중 479,689 건 (66.37 %) 이 ChEMBL 유래입니다.<a class="rf" href="#r15">15</a></p>
+    <p>받는 법은 둘입니다. <strong>(1)</strong> <code>03</code> 에서 <code>08</code> 까지 직접 돌립니다 (compute node, 약 20 분).
+    <strong>(2)</strong> 이미 돌린 사람에게서 <code>data/all/</code> 을 rsync 합니다. 씨앗 42 와 내용 기반 <code>query_id</code> 덕에
+    <strong>누가 돌려도 같은 표가 나옵니다.</strong></p>
+    <p>clone 에 들어 있는 것은 <code>out/</code> 의 작은 집계표 일곱 개와 <code>track_agent/data/</code> 의 데모 10 쌍뿐입니다.</p>
+  </div>
+
+  <h3 style="margin-top:36px">머신러닝 트랙이 실제로 읽는 세 파일</h3>
+  <p>경로는 <code>track_ml-baselines/config/default.yaml</code> 에 적혀 있고, <code>src/train.py</code> 가 그것을 읽습니다.
+  분할은 이 트랙이 만들지 않습니다. <code>src/splits.py</code> 는 배정표를 <strong>점검만</strong> 합니다.</p>
+
+  <div class="pathbox">track_curation/benchmark/data/all/bindingdb_all_queries.jsonl       271 MB   412,973 lines
+track_curation/benchmark/data/all/bindingdb_all_queries_meta.tsv    58 MB   14 columns
+track_curation/benchmark/data/all/splits_assignment.tsv             16 MB   5 split columns</div>
+
+  <div class="tscroll">
+  <table>
+    <caption>조건 A, B, C, D 가 모두 같은 쿼리 파일을 읽습니다. 쿼리가 다르면 조건 비교가 성립하지 않습니다<a class="rf" href="#r16">16</a><a class="rf" href="#r17">17</a></caption>
+    <thead><tr><th>File</th><th>One row is</th><th>Columns</th><th class="num">Rows</th></tr></thead>
+    <tbody>
+      <tr><td><code>bindingdb_all_queries.jsonl</code></td><td>쿼리 하나</td><td><code>query_id</code>, <code>smiles</code>, <code>sequence</code>, <code>truth</code></td><td class="num">412,973</td></tr>
+      <tr><td><code>bindingdb_all_queries_meta.tsv</code></td><td>같은 쿼리의 메타데이터</td><td><code>measurement_type</code>, <code>value_nm</code>, <code>qualifier</code>, <code>n_measurements</code>, <code>label_source</code>, <code>ligand_inchikey</code>, <code>chembl_id</code>, <code>target_name</code>, <code>uniprot_swissprot</code>, <code>organism</code>, <code>curation_source</code>, <code>pmid</code>, <code>date_publication</code></td><td class="num">412,973</td></tr>
+      <tr><td><code>splits_assignment.tsv</code></td><td>쿼리 하나의 분할 배정</td><td><code>random</code>, <code>cold_drug</code>, <code>cold_target</code>, <code>cold_both</code>, <code>temporal</code></td><td class="num">412,973</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="lvl-2">
+    <dl class="kv">
+      <dt>양성 비율</dt><dd>285,773 양성 / 127,200 음성 = 69.2 %</dd>
+      <dt>라벨 출처</dt><dd>정확값 341,991 &middot; 약한 검열 56,871 &middot; 강한 검열 14,111</dd>
+      <dt>개체</dt><dd>리간드 230,525 &middot; 표적 6,217</dd>
+      <dt>씨앗</dt><dd>42 &middot; train 0.60, 보류의 절반이 test &middot; temporal 경계 2025</dd>
+    </dl>
+    <p class="lvl-3">2026-11-27 에 ChEMBL 제외분 136,733 쌍에서 전체 412,973 쌍으로 바꿨습니다. ChEMBL 데이터를 <strong>쓰는 것</strong>은 라이선스상 문제가 없고
+    <strong>싣는 것</strong>만 문제입니다. 전체를 쓰면 단백질이 2,417 종에서 6,217 종으로, 양성 비율이 80.6 % 에서 69.2 % 로 바뀝니다.
+    <strong>그 전에 계산한 결과는 비교 대상이 아닙니다.</strong><a class="rf" href="#r16">16</a></p>
+  </div>
+
+  <h3 style="margin-top:36px">에이전트 트랙</h3>
+  <p>데모 10 쌍은 <strong>clone 에 들어 있습니다.</strong> 열이 위 쿼리 파일과 같으므로, 전체로 올릴 때 코드를 고치지 않아도 됩니다.</p>
+  <div class="pathbox">track_agent/data/bindingdb_kdki_10.jsonl        10 queries   same 4 columns
+track_agent/data/bindingdb_kdki_10_meta.tsv    10 rows      13 meta columns + 5 split columns</div>
+  <p class="lvl-2">데모는 ChEMBL 제외분 <code>bindingdb_nochembl_queries.jsonl</code> 에서 뽑습니다. 전체 쿼리 파일로 올릴 때는 머신러닝 트랙과 같은
+  <code>bindingdb_all_queries.jsonl</code> 을 그대로 읽으면 됩니다.</p>
+  <div class="pathbox lvl-3">python -m track_agent.harness.runner --condition B \
+  --queries track_agent/data/bindingdb_kdki_10.jsonl --dry-run</div>
+
+  <h3 style="margin-top:36px">분할 표: 회귀와 순위 작업을 할 때</h3>
+  <p>쿼리 파일은 이진 라벨입니다. <strong>친화도 값 자체</strong>와 <strong>분할 여덟 종</strong>이 필요하면 <code>splits/</code> 를 읽으십시오.</p>
+
+  <div class="pathbox">track_curation/benchmark/data/all/splits/pairs.tsv            482 MB   557,177 pairs   38 columns
+track_curation/benchmark/data/all/splits/pairs.tsv.gz          54 MB   same content
+track_curation/benchmark/data/all/splits/measurements.tsv     607 MB   719,872 rows
+track_curation/benchmark/data/all/splits/measurements.tsv.gz   63 MB   same content
+track_curation/benchmark/data/all/splits/splits_summary.tsv     2 KB   size and balance per bucket
+track_curation/benchmark/data/all/splits/embedding_ligand.tsv   1 MB   UMAP, t-SNE, PCA coordinates
+track_curation/benchmark/data/all/splits/embedding_protein.tsv  1 MB   same for proteins</div>
+
+  <div class="tscroll lvl-2">
+  <table>
+    <caption><code>pairs.tsv</code> 의 38 열을 묶음으로 본 것<a class="rf" href="#r5">5</a></caption>
+    <thead><tr><th>Group</th><th>Columns</th><th>Note</th></tr></thead>
+    <tbody>
+      <tr><td>식별</td><td><code>pair_id</code>, <code>inchikey_curated</code>, <code>ligand_smiles</code>, <code>protein_id</code>, <code>target_sequence</code>, <code>measurement_type</code></td><td>쌍 = 리간드 x 서열 x 측정종입니다</td></tr>
+      <tr><td>값</td><td><code>value_nm</code>, <code>p_value</code>, <code>p_min</code>, <code>p_max</code>, <code>p_spread</code></td><td><strong>정확값만의 중앙값</strong>입니다. 정확값이 없는 쌍 94,754 개는 비고 <code>no_exact_value</code> 가 붙습니다. 퍼짐이 2 p 를 넘는 쌍 5,159 개는 <code>05b</code> 가 따로 요약합니다<a class="rf" href="#r6">6</a></td></tr>
+      <tr><td>개수</td><td><code>n_measurements</code>, <code>n_exact</code>, <code>n_right_censored</code>, <code>n_left_censored</code>, <code>n_implausible</code>, <code>n_articles</code></td><td>검열값을 세어 둡니다. 기권 과제의 입력입니다</td></tr>
+      <tr><td>클러스터</td><td><code>ligand_cluster</code>, <code>scaffold_id</code>, <code>protein_cluster_30</code>, <code>protein_cluster_50</code>, <code>protein_group</code></td><td><a href="#d8">D8 단백질 묶는 방법</a>과 <a href="#d10">D10 리간드 묶는 방법</a>의 결과입니다</td></tr>
+      <tr class="pick"><td><strong>분할</strong></td><td><code>random</code>, <code>cold_drug</code>, <code>cold_target</code>, <code>cold_both</code>, <code>cold_drug_cluster</code>, <code>cold_scaffold</code>, <code>cold_target_cluster</code>, <code>cold_both_cluster</code></td><td>값은 <code>train</code> / <code>cal</code> / <code>test</code>, <code>cold_both*</code> 만 <code>drop</code> 이 있습니다</td></tr>
+      <tr><td>깃발</td><td><code>ligand_flags</code>, <code>protein_flags</code>, <code>pair_flags</code>, <code>uniprot_list</code>, <code>organism</code></td><td>지운 것이 아니라 표시한 것입니다</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="pathbox">import pandas as pd
+
+pairs = pd.read_csv("pairs.tsv", sep="\t")
+train = pairs[pairs.cold_target_cluster == "train"]
+cal   = pairs[pairs.cold_target_cluster == "cal"]
+test  = pairs[pairs.cold_target_cluster == "test"]</div>
+  <p class="srcline">measurements.tsv 도 같은 분할 열을 들고 있으니 쌍 단위로 쓰든 측정 단위로 쓰든 같은 배정이 적용됩니다. 난수 씨앗 20261203.</p>
+
+  <div class="note lvl-3">
+    <h4>조사용 표 (벤치마크를 만들지 않습니다)</h4>
+    <p><code>05f</code> 에서 <code>05l</code> 까지가 낸 표입니다. 이 보고서의 2.2 에서 2.6 절 숫자가 여기서 나왔습니다.</p>
+    <div class="pathbox">data/all/cluster_isolation.tsv      61,062 rows   nn_sim per cluster
+data/all/method_comparison.tsv          8 rows   eight clustering methods
+data/all/method_assignments.tsv                 which method put which ligand where
+data/all/method_protein.tsv         6,628 rows   MMseqs2 vs 3-mer Jaccard
+data/all/covmode_compare.tsv            4 rows   coverage mode designs
+data/all/embedding_agreement.tsv        9 rows   2D purity per method
+data/all/scaling_check.tsv             28 rows   leakage by sample size and seed
+data/all/purge_cost_ligand.tsv          8 rows   removal cost curve
+data/all/purge_cost_protein.tsv         7 rows   removal cost curve
+docs/literature/data/browser_ligands.json   4.7 MB   cluster browser input
+docs/literature/data/browser_proteins.json  2.1 MB   cluster browser input</div>
+  </div>
+
+  <h3 style="margin-top:36px">함께 보는 페이지</h3>
+  <div class="tscroll">
+  <table>
+    <thead><tr><th>Page</th><th>What it is for</th></tr></thead>
+    <tbody>
+      <tr><td><a href="https://claude.ai/artifact/BX7MygTakeLVXetx86ArcS">클러스터 브라우저</a> &middot; <code>docs/literature/cluster-browser.html</code></td><td>분자를 하나씩 봅니다. 리간드 탭의 <strong>클러스터 방법</strong> 선택 상자로 "Butina 로 묶었다면 어느 분자가 test 였을까" 를 볼 수 있습니다</td></tr>
+      <tr><td><a href="https://claude.ai/artifact/SLNgF3Fw1qZ2wamWpAsjiB">클러스터링과 분할 설명</a> &middot; <code>docs/literature/clustering-and-splits-explainer.html</code></td><td>문헌 조사입니다. 우리 방식과 같은 논문이 있는지에 답합니다</td></tr>
+      <tr><td><a href="https://claude.ai/artifact/9atruHfJ8FShESWeyV3a8h">SMILES 큐레이션</a> &middot; <code>track_curation/benchmark/smiles_curation_explainer.html</code></td><td>1.2 절의 9 단계를 분자 그림으로 봅니다</td></tr>
+      <tr><td><code>track_curation/benchmark/metal_complex_explainer.html</code></td><td><a href="#d5">D5 금속 착물</a> 75 개를 봅니다</td></tr>
+      <tr><td><code>docs/PIPELINE.md</code></td><td>조건 A, B, C, D 를 실제로 돌리는 절차입니다. 이 보고서는 데이터 쪽만 다룹니다</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+
+<!-- ============================ 파일 설명 ============================ -->
+<section class="wrap" id="files">
+  <div class="eyebrow">reference</div>
+  <h2>파일 설명</h2>
+  <p class="lede" style="margin-top:6px">파일을 누르면 그것이 무엇이고 누가 만들었고 누가 읽는지 뜹니다.</p>
+  <p class="lvl-2">묶음 번호는 드라이브에 올리는 zip 번호입니다. <strong>1 + 2 + 4 만 올리면 머신러닝 트랙과 에이전트 트랙이 다 돕니다</strong> (압축 후 260 MB).</p>
+
+  <div class="fx">
+    <nav class="fxlist" id="fxlist" aria-label="파일 목록"></nav>
+    <div class="fxout" id="fxout" aria-live="polite">
+      <p class="ts">왼쪽에서 파일을 누르십시오.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 아직 안 정한 것 ============================ -->
+<section class="wrap" id="open">
+  <div class="eyebrow">open</div>
+  <h2>아직 안 정한 것</h2>
+  <p class="lede" style="margin-top:6px">셋을 정해야 <code>03</code> 에서 <code>08</code> 까지 재실행할 수 있습니다.</p>
+
+  <div class="tscroll">
+  <table>
+    <caption>다음 세션 시작점<a class="rf" href="#r18">18</a></caption>
+    <thead><tr><th class="num">Order</th><th>To decide</th><th>Blocks</th><th>Where</th></tr></thead>
+    <tbody>
+      <tr><td class="num">1</td><td><strong>구조 큐레이션 범위 (<a href="#d6">D6 CXSMILES 862</a>)</strong>: 짝이온 3 종, 검토 큐 14 종, CXSMILES 862</td><td>재실행 전체</td><td>1.2 절</td></tr>
+      <tr><td class="num">2</td><td><strong>숙청 임계값 (<a href="#d15">D15 숙청 임계값</a>)</strong></td><td>분할 설계</td><td>2.6 절</td></tr>
+      <tr><td class="num">3</td><td><strong><code>*_fewshot_cal</code> 열을 넣을지 (<a href="#d19">D19 fewshot cal</a>)</strong></td><td>조건부 conformal</td><td>3 절</td></tr>
+      <tr><td class="num">4</td><td><code>03</code> 에서 <code>08</code> 까지 한 번 재실행</td><td>위 셋</td><td>-</td></tr>
+      <tr><td class="num">5</td><td>MACG 를 <code>common/metrics.py</code> 에 넣기 (<a href="#d20">D20 CCP 구현 분담</a>)</td><td>조건부 CP 비교</td><td>3 절</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="tscroll lvl-2">
+  <table>
+    <caption>그 밖에 열려 있는 것</caption>
+    <thead><tr><th>Item</th><th>Options</th></tr></thead>
+    <tbody>
+      <tr><td>분할 가지 수</td><td>8 개를 다 돌릴지입니다. 4 개가 다른 논문과 겹칩니다</td></tr>
+      <tr><td><code>cold_both</code> 둘</td><td>test 가 2.5 % 로 작습니다. 쓸지 정해야 합니다</td></tr>
+      <tr><td>열 이름</td><td><code>cluster_30</code> 을 <code>cluster_id30</code> 으로 (갯수로 읽힙니다). <code>inchikey_original</code> 을 <code>inchikey_prestd</code> 로</td></tr>
+      <tr class="lvl-3"><td>커밋</td><td>조사용 스크립트 여덟 개와 이 보고서가 <code>w09/curation-splits</code> 에서 추적되지 않은 상태입니다. <code>docs/literature/data/browser_*.json</code> 은 합쳐 6.7 MB 라 커밋할지 따로 정해야 합니다</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<!-- ============================ 참고 ============================ -->
+<section class="wrap refs" id="refs">
+  <div class="eyebrow">references</div>
+  <h2>참고</h2>
+  <p class="lede" style="margin-top:6px">본문의 작은 번호가 여기로 옵니다. 우리 쪽은 스크립트와 결과 파일이고, 문헌은 <strong>실제로 열어 본 것만</strong> 적었습니다.</p>
+
+  <h3 style="margin-top:28px">우리 스크립트와 결과 파일</h3>
+  <p class="srcline">모두 <code>track_curation/benchmark/</code> 아래입니다.</p>
+  <ol>
+    <li id="r1"><code>01_bindingdb_columns.py</code>, <code>01b_common_columns.py</code> 가 원본 열 목록, 채움율, qualifier 형식을 셉니다 &rarr; <code>out/bindingdb_summary.csv</code>, <code>out/bindingdb_colfill.csv</code></li>
+    <li id="r2"><code>02_build_kdki.py</code> 가 Kd 와 Ki 측정만 뽑습니다 &rarr; <code>data/all/bindingdb_kdki.tsv</code>, <code>out/kdki_build_summary.csv</code></li>
+    <li id="r3"><code>03_standardize_ligands.py</code> 가 SMILES 를 9 단계로 표준화하고 리간드를 묶습니다 &rarr; <code>ligands_curated.tsv</code>, <code>ligand_clusters.tsv</code>, <code>out/ligand_curation_summary.csv</code></li>
+    <li id="r4"><code>04_group_proteins.py</code> 가 MMseqs2 로 단백질을 묶습니다 &rarr; <code>proteins_grouped.tsv</code>, <code>proteins.fasta</code>, <code>out/protein_groups_summary.csv</code></li>
+    <li id="r5"><code>05_build_split_tables.py</code> 가 쌍을 만들고 분할 8 종을 긋습니다 &rarr; <code>splits/pairs.tsv</code>, <code>splits/measurements.tsv</code>, <code>splits/splits_summary.tsv</code></li>
+    <li id="r6"><code>05b_spread_digest.py</code> 가 값이 퍼진 쌍을 요약합니다 (퍼짐 2 p 초과 쌍 5,159 개, 단위 오류 의심 438 건) &rarr; <code>out/spread_digest_summary.csv</code></li>
+    <li id="r7"><code>05c_leakage_check.py</code> 가 분할마다 남은 누출을 잽니다 &rarr; <code>out/leakage_check.csv</code>, <code>figures/split_novelty.png</code></li>
+    <li id="r8"><code>05d_embed_clusters.py</code> 가 UMAP, t-SNE, PCA 좌표와 표본을 만듭니다 &rarr; <code>splits/embedding_ligand.tsv</code>, <code>splits/embedding_protein.tsv</code>, <code>out/embedding_summary.csv</code></li>
+    <li id="r9"><code>05f_cluster_isolation.py</code> 가 클러스터가 서로 얼마나 떨어져 있는지 잽니다 &rarr; <code>data/all/cluster_isolation.tsv</code></li>
+    <li id="r10"><code>05g_method_comparison.py</code> 가 다른 논문의 묶는 방법을 우리 데이터에 돌립니다 &rarr; <code>method_comparison.tsv</code>, <code>method_assignments.tsv</code>, <code>method_protein.tsv</code></li>
+    <li id="r11"><code>05i_covmode_compare.py</code> 가 커버리지 모드와 등록번호 union 을 비교합니다 &rarr; <code>covmode_compare.tsv</code>, <code>covmode_clusters.tsv</code></li>
+    <li id="r12"><code>05j_embedding_agreement.py</code> 가 2 차원 지도가 클러스터와 맞는지 잽니다 &rarr; <code>embedding_agreement.tsv</code></li>
+    <li id="r13"><code>05k_scaling_check.py</code> 가 표본을 키워도 방법 격차가 유지되는지 잽니다 (표본 4 종 x 씨앗 3 개) &rarr; <code>scaling_check.tsv</code></li>
+    <li id="r14"><code>05l_purge_cost.py</code> 가 train 을 깎을 때의 손실을 잽니다 &rarr; <code>purge_cost_ligand.tsv</code>, <code>purge_cost_protein.tsv</code></li>
+    <li id="r15"><code>06_split_license.py</code> 가 라이선스로 세 파일로 갈라 적습니다 (ChEMBL 유래 479,689 건, 66.37 %) &rarr; <code>out/license_split.csv</code></li>
+    <li id="r16"><code>07_make_queries.py</code> 가 조건 A, B, C, D 가 공유하는 쿼리를 만듭니다 &rarr; <code>bindingdb_all_queries.jsonl</code>, <code>out/queries_summary.csv</code></li>
+    <li id="r17"><code>08_make_splits.py</code> 가 조건용 분할 5 종을 만듭니다 &rarr; <code>splits_assignment.tsv</code>, <code>out/splits_summary.tsv</code></li>
+    <li id="r18"><code>docs/BENCHMARK_PIPELINE.md</code>. 이 보고서의 원장입니다. 커밋된 파일에 없는 수치 (고립도 단계별 집계, 겹치는 cal 의 재배정 결과, 한 그룹 최대 등록번호) 는 여기서 왔고, 다시 쓰려면 해당 스크립트를 그 설정으로 다시 돌려야 합니다</li>
+  </ol>
+
+  <h3 style="margin-top:28px">문헌과 문서</h3>
+  <ol start="19">
+    <li id="r19">권예진님의 구조 큐레이션 워크플로 9 단계입니다 (<code>track_curation/from_notion/curate_ligands.py</code>, <code>track_curation/from_notion/README.md</code>). 1 단계 (TDC 다운로드) 만 우리 소스로 바뀌었습니다</li>
+    <li id="r20">Esaki &amp; Ikeda 2026 의 데이터 큐레이션 논문입니다. "collapsing all tautomers into a single canonical form" 을 over-aggressive normalization 의 예로 듭니다. 정리 페이지는 <code>docs/literature/esaki2026-data-curation-explainer.html</code> 입니다</li>
+    <li id="r21">Curate-DTI, arXiv:2610.32490. 서열 동일성 키 정의, 네 종점을 섞지 않는 규칙, 검열값 개수 세기, 등록번호만으로 합치면 상호작용 63,341 건을 잃는다는 보고입니다</li>
+    <li id="r22">Chung et al. 2026, arXiv:2610.03456. 리간드 축이 우리 이전 설정과 같습니다 (ECFP4 2048 bit, sphere exclusion, 0.60). 단백질 축은 3-mer Jaccard 0.40 입니다. NeurIPS 2026 AI4DD 채택입니다</li>
+    <li id="r23">RUBY 2026. Taylor-Butina 0.60 을 씁니다</li>
+    <li id="r24">BioXArena 2026. Taylor-Butina 0.40 을 씁니다</li>
+    <li id="r25">CurvFlow-DTA, arXiv:2609.22862. cold-drug, cold-target, dual-cold 셋을 만들고 리간드를 Murcko scaffold 로, 단백질을 MMseqs2 40 % 로 묶습니다</li>
+    <li id="r26">PepBenchmark 2026. 연결 성분 0.95 를 씁니다</li>
+    <li id="r27">Lo-Hi, <a href="https://arxiv.org/pdf/2310.06399">arXiv:2310.06399</a>. Hi-Splitter 는 유사도 그래프를 ILP 로 자르고 분자를 버립니다 (DRD2 1.5 %, HIV 3.8 %)</li>
+    <li id="r28">Guo et al. 2025, <a href="https://link.springer.com/article/10.1186/s13321-025-01039-8">J Cheminform</a>. UMAP 분할이 분포 이동이 가장 크고, 그다음 Butina, scaffold, 무작위입니다</li>
+    <li id="r29">DataSAIL, Nat Commun 2025. S2 분할이 두 축을 각각 묶고 배정이 어긋나는 상호작용을 버립니다. "interactions can get lost in two-dimensional data splitting"</li>
+    <li id="r30">Bai et al. 2021. MolTrans AUROC 가 random 0.946, scaffold 0.893, single-linkage 0.768 입니다. 분할이 어려워질수록 점수가 떨어집니다</li>
+    <li id="r31">Rost 1999, <a href="https://academic.oup.com/peds/article/12/2/85/1550637">PEDS 12(2):85</a>. twilight zone 20 에서 35 % 입니다. 30 % 위에서 90 % 가 상동이고 25 % 아래에서 10 % 미만입니다</li>
+    <li id="r32">Rives et al. 2021, <a href="https://doi.org/10.1073/pnas.2016239118">PNAS 118:e2016239118</a>. ESM-1b 는 UniRef50 클러스터 10 % 를 빼고 그 클러스터의 서열을 전부 제거합니다. family, superfamily, fold 단계별 보고의 선례입니다</li>
+    <li id="r33">ESM3 프리프린트 부록 A.2.1.2, A.2.1.7. 묶기 깃발 <code>--cov-mode 1 -c 0.8</code> 입니다. 분할은 클러스터가 아니라 서열 25,000 개 무작위 보류 + 학습 쪽 70 % 숙청입니다. <strong>제 3 자 사이트의 프리프린트 사본을 읽었습니다.</strong> 논문에 싣기 전 기관 접속으로 맞춰야 합니다</li>
+    <li id="r34"><a href="https://rest.uniprot.org/help/uniref">UniProt UniRef 문서</a>입니다. UniRef50 은 MMseqs2, 50 % 동일성, 80 % 겹침, 가장 긴 서열 기준입니다. 우리 <code>cluster_50</code> 과 네 칸이 같습니다</li>
+    <li id="r35">MMseqs2 위키입니다. <code>-c 0.8</code> 의 근거 ("multi domain structure &hellip; preserved") 와 cov-mode 0 은 full length, 1 은 fragment 라는 설명입니다</li>
+    <li id="r36"><a href="https://docs.nvidia.com/bionemo-recipes/2.0/datasets/uniprot/">NVIDIA BioNeMo UniProt 문서</a>입니다. ESM2 의 원본 분할 파일은 공개되지 않았고, 재구현은 "저자가 설명한 방식" 으로 UniRef50 클러스터 0.5 % 를 보류합니다</li>
+    <li id="r37"><a href="https://arxiv.org/html/2505.18890v1">Conformal Prediction for Uncertainty Estimation in DTI Prediction, arXiv:2505.18890</a>. GCP, CCP-NC, CCP-FC, CCP-NN 과 MACG 입니다. KIBA 에서 약물 2,068 종, 쌍 118,036 개를 씁니다</li>
+    <li id="r38">시은님 Notion 노트 (W07, ML 트랙). 조건부 CP 네 방법의 정리와 교환가능성 진단 16 개입니다. Ridge 2,500 쌍과 FLAML 에서 다중검정 보정 후 기각이 없었습니다</li>
+    <li id="r39">RDKit <code>Butina.ClusterData</code> 와 <code>LeaderPicker</code> 입니다. <code>05g</code> 의 numpy 구현을 여기에 맞춰 보았습니다 (표본 1,500 에서 일치 100.0000 %)</li>
+  </ol>
+
+  <div class="note lvl-2" style="margin-top:28px">
+    <h4>열지 못한 것</h4>
+    <p><strong>Lin et al. 2023, Science 379:1123 (ESM2).</strong> Cloudflare 403 이고 Europe PMC 비공개입니다.</p>
+    <p><strong>Hayes et al. 2025, Science 387:850 (ESM3).</strong> 같습니다. 위 인용은 제 3 자 사이트의 프리프린트 사본입니다.</p>
+    <p><strong>"Train-test splits matter more for evaluation than for performance", J Cheminform 2026.</strong> Springer 로그인입니다. MaxDiss 와 MinDiss 의 지문과 임계값을 확인하지 못했습니다.</p>
+  </div>
+
+  <p class="srcline" style="margin-top:28px">
+    이 페이지의 숫자는 2026-12-11 에 <code>out/</code> 와 <code>data/all/</code> 의 파일에서 직접 읽은 것입니다.
+    커밋된 파일로 되짚을 수 없는 수치는 18 번에 모아 표시했습니다.
+  </p>
+</section>
+
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
+<script>
+var DEPTH_HINTS = {
+  1: '결정과 그림만 봅니다',
+  2: '결정마다 근거 한 줄이 붙습니다',
+  3: '근거 전체, 표, 파일과 줄 번호가 붙습니다'
+};
+var currentTheme = localStorage.getItem('viz-theme') ||
+  (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+var currentDepth = 1;
+
+function toggleMenu() {
+  var d = document.getElementById('vizMenuDropdown');
+  var t = document.querySelector('.viz-menu-toggle');
+  if (!d) return;
+  d.classList.toggle('open');
+  if (t) t.setAttribute('aria-expanded', d.classList.contains('open') ? 'true' : 'false');
+}
+document.addEventListener('click', function (e) {
+  var d = document.getElementById('vizMenuDropdown');
+  if (!e.target.closest('.viz-menu') && d) {
+    d.classList.remove('open');
+    var t = document.querySelector('.viz-menu-toggle');
+    if (t) t.setAttribute('aria-expanded', 'false');
+  }
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') {
+    var d = document.getElementById('vizMenuDropdown');
+    if (d) d.classList.remove('open');
+  }
+});
+
+function applyTheme(t) {
+  document.documentElement.className = 'theme-' + t;
+  var i = document.getElementById('themeIcon');
+  var l = document.getElementById('themeLabel');
+  if (i) i.textContent = t === 'dark' ? 'D' : 'L';
+  if (l) l.textContent = t === 'dark' ? 'Dark' : 'Light';
+  localStorage.setItem('viz-theme', t);
+  currentTheme = t;
+  onThemeChange();
+}
+function cycleTheme() { applyTheme(currentTheme === 'dark' ? 'light' : 'dark'); }
+function onThemeChange() { /* 그림은 inline SVG 이고 색을 CSS 변수에서 받으므로 다시 그릴 것이 없습니다. */ }
+applyTheme(currentTheme);
+
+function setDepth(n) {
+  currentDepth = n;
+  document.body.setAttribute('data-depth', String(n));
+  for (var i = 1; i <= 3; i++) {
+    var b = document.getElementById('d' + i);
+    if (b) b.setAttribute('aria-pressed', i === n ? 'true' : 'false');
+  }
+  var h = document.getElementById('depthHint');
+  if (h) h.textContent = DEPTH_HINTS[n];
+  setMxFocusable(n === 3);
+  document.querySelectorAll('.lvl-2 .reveal, .lvl-3 .reveal').forEach(function (el) {
+    el.classList.add('visible');
+  });
+}
+
+function framed() { try { return window.self !== window.top; } catch (e) { return true; } }
+function printPage() { if (!framed()) window.print(); }
+if (framed()) {
+  ['btnPng', 'btnPrint'].forEach(function (id) {
+    var b = document.getElementById(id);
+    if (b) b.hidden = true;
+  });
+  var mn = document.getElementById('menuNote');
+  if (mn) mn.hidden = false;
+}
+
+function downloadImage() {
+  if (framed()) return;
+  var node = document.getElementById('main-content');
+  if (!node || typeof htmlToImage === 'undefined') { window.print(); return; }
+  var bg = getComputedStyle(document.body).backgroundColor;
+  htmlToImage.toPng(node, { backgroundColor: bg, pixelRatio: 2 }).then(function (url) {
+    var a = document.createElement('a');
+    a.download = 'benchmark-report.png';
+    a.href = url;
+    a.click();
+  }).catch(function (err) { console.error('PNG export failed:', err); });
+}
+
+
+/* ---- 방법 설명 칸. 05g_method_comparison.py 의 구현을 그대로 적습니다 ---- */
+var ALGO = {
+  sphere: {
+    title: 'sphere exclusion',
+    body: '<p>먼저 <strong>리더</strong>를 고릅니다. 어느 두 리더도 서로 임계값 안에 들지 않도록 고릅니다.</p>'
+        + '<p>그다음 모든 분자를 <strong>가장 가까운 리더</strong>에 붙입니다.</p>'
+        + '<p>보장되는 것은 <strong>리더끼리</strong> 임계값 밑이라는 것뿐입니다. 서로 다른 묶음의 구성원 둘은 임계값을 넘을 수 있습니다. <strong>누출이 여기서 옵니다.</strong></p>'
+        + '<span class="mxcode">picker = LeaderPicker()\nleaders = picker.LazyBitVectorPick(\n    fps, len(fps), 1.0 - thr)\nlab[i] = argmax(\n    BulkTanimotoSimilarity(fp, lead_fps))</span>',
+    src: '05g_method_comparison.py:84-96 &middot; 03_standardize_ligands.py:44-48'
+  },
+  butina: {
+    title: 'Taylor-Butina',
+    body: '<p>임계값을 넘는 쌍으로 이웃 관계를 만듭니다.</p>'
+        + '<p><strong>이웃이 가장 많은 분자</strong>를 중심으로 잡고, 그 이웃 중 아직 안 묶인 것을 데려갑니다. 남은 것으로 되풀이합니다.</p>'
+        + '<p>sphere 와의 차이는 순서입니다. sphere 는 리더를 먼저 다 고르고 나중에 붙이고, Butina 는 <strong>밀집한 곳부터 한 덩어리씩 떼어 냅니다.</strong> 같은 0.60 에서 누출이 절반입니다 (11.81 % 대 18.94 %).</p>'
+        + '<span class="mxcode">deg = adj.sum(axis=1)\nfor i in argsort(-deg):\n    if lab[i] != -1: continue\n    members = flatnonzero(\n        adj[i] &amp; (lab == -1))</span>'
+        + '<p>numpy 로 직접 쓴 것이라 RDKit <code>Butina.ClusterData</code> 와 맞춰 보았습니다. 표본 1,500 에서 묶음 1,406 개가 양쪽 같고 같은-묶음 관계가 100.0000 % 일치했습니다.</p>',
+    src: '05g_method_comparison.py:54-74, 256-275'
+  },
+  conncomp: {
+    title: '연결 성분 (connected components)',
+    body: '<p>임계값을 넘는 쌍을 선으로 잇고 <strong>이어진 덩어리</strong>를 묶음으로 봅니다.</p>'
+        + '<p><strong>전이적입니다.</strong> A 와 B 가 닮고 B 와 C 가 닮으면 A 와 C 가 멀어도 한 묶음입니다. 중심이 없습니다.</p>'
+        + '<p>그래서 0.40 에서 사슬처럼 이어져 표본 20,000 개 중 10,934 개가 한 덩어리가 됩니다. 0.95 에서는 거의 전부 홑입니다.</p>'
+        + '<span class="mxcode">connected_components(\n    csr_matrix(adj), directed=False)</span>',
+    src: '05g_method_comparison.py:76-82'
+  },
+  scaffold: {
+    title: 'Bemis-Murcko scaffold',
+    body: '<p>치환기를 떼고 고리와 고리를 잇는 뼈대만 남겨, <strong>뼈대가 같은 분자</strong>를 한 묶음으로 봅니다.</p>'
+        + '<p><strong>지문 거리를 보지 않습니다.</strong> 뼈대가 같아도 치환기가 달라 지문이 멀 수 있고, 반대도 생깁니다. 그래서 누출이 31.73 % 입니다.</p>'
+        + '<p>뼈대가 빈 분자 2,932 개가 전부 한 묶음입니다 (<code>SCAF0000037</code>). 고리가 없는 분자입니다.</p>',
+    src: '03_standardize_ligands.py (scaffold_smiles) &middot; 05g_method_comparison.py:299'
+  },
+  umap: {
+    title: 'UMAP + HDBSCAN',
+    body: '<p><code>1 - Tanimoto</code> 거리 행렬을 UMAP 으로 2 차원으로 줄이고, <strong>그 좌표에서</strong> HDBSCAN 을 돌립니다.</p>'
+        + '<p>2 차원에서 묶으므로 <strong>지문 거리를 보장하지 않습니다.</strong></p>'
+        + '<span class="mxcode">UMAP(n_neighbors=15, min_dist=0.1,\n     metric="precomputed", random_state=0)\nHDBSCAN(min_cluster_size=5)</span>'
+        + '<p>잡음 점은 각각 홑 묶음으로 둡니다. 안 그러면 한 덩어리로 세어집니다.</p>'
+        + '<p>이 방법의 2 차원 순도가 높은 것은 <strong>순환입니다</strong> (<a href="#d12">D12 2 차원 지도</a>). 묶은 좌표에서 채점하기 때문입니다.</p>',
+    src: '05g_method_comparison.py:99-117'
+  }
+};
+var MX = {
+  sphere_040:   ['sphere', 'sphere exclusion 0.40', '묶음 6,679 · 최대 73 · 홑 2,831 · 누출 9.01 %'],
+  sphere_060:   ['sphere', 'sphere exclusion 0.60', '묶음 12,788 · 최대 27 · 홑 8,904 · 누출 18.94 %'],
+  butina_040:   ['butina', 'Taylor-Butina 0.40', '묶음 5,952 · 최대 228 · 홑 3,147 · 누출 9.97 %'],
+  butina_060:   ['butina', 'Taylor-Butina 0.60 (고름)', '묶음 12,058 · 최대 67 · 홑 8,822 · 누출 11.81 %'],
+  conncomp_040: ['conncomp', '연결 성분 0.40', '묶음 3,369 · 최대 10,934 · 홑 2,151 · 누출 0.00 %, test 210'],
+  conncomp_095: ['conncomp', '연결 성분 0.95', '묶음 19,778 · 최대 5 · 홑 19,574 · 누출 50.97 %'],
+  scaffold:     ['scaffold', 'Bemis-Murcko scaffold', '묶음 14,304 · 최대 396 · 홑 11,863 · 누출 31.73 %'],
+  umap_hdbscan: ['umap', 'UMAP + HDBSCAN', '묶음 5,158 · 최대 223 · 홑 4,212 · 누출 15.54 %']
+};
+
+function showMx(key) {
+  var out = document.getElementById('mxout');
+  var e = MX[key];
+  if (!out || !e) return;
+  var a = ALGO[e[0]];
+  document.querySelectorAll('.mxrow').forEach(function (g) {
+    g.setAttribute('aria-current', g.getAttribute('onclick').indexOf("'" + key + "'") > -1 ? 'true' : 'false');
+  });
+  out.innerHTML = '<h4>방법 설명</h4><p class="mxhead">' + a.title + '</p>'
+                + '<p class="mxnums">' + e[1] + '<br>' + e[2] + '</p>'
+                + a.body
+                + '<p class="srcline">' + a.src + '</p>';
+}
+function keyMx(ev, key) {
+  if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); showMx(key); }
+}
+function setMxFocusable(on) {
+  document.querySelectorAll('.mxrow').forEach(function (g) {
+    if (on) g.setAttribute('tabindex', '0'); else g.removeAttribute('tabindex');
+  });
+}
+
+
+/* ---- 파일 설명. 크기는 2026-12-11 에 디스크에서 읽은 값입니다 ---- */
+var FX = [
+ {g:'ZIP 1 · 머신러닝과 에이전트 입력', z:'zip 1', n:'bindingdb_all_queries.jsonl', pa:'track_curation/benchmark/data/all/', sz:'271 MB',
+  row:'쿼리 하나', nrows:'412,973 줄', by:'07_make_queries.py', rd:'ML 트랙, Agent 트랙',
+  cols:'query_id, smiles, sequence, truth',
+  one:'조건 A, B, C, D 가 <strong>모두 이 파일을 읽습니다.</strong> 쿼리가 다르면 조건 비교가 성립하지 않습니다.',
+  more:'<p>같은 쌍의 측정을 합치고 라벨을 정한 결과입니다. 양성 285,773, 음성 127,200 으로 양성 비율 69.2 % 입니다. 리간드 230,525 개, 표적 6,217 개입니다.</p><p>라벨 출처는 정확값 341,991, 약한 검열 56,871, 강한 검열 14,111 입니다. 검열값에서 온 라벨이 17.2 % 이므로 <code>label_source</code> 를 같이 보십시오.</p><p>2026-11-27 에 ChEMBL 제외분 136,733 쌍에서 전체 412,973 쌍으로 바꿨습니다. <strong>그 전에 계산한 결과는 비교 대상이 아닙니다.</strong></p>'},
+ {g:'ZIP 1 · 머신러닝과 에이전트 입력', z:'zip 1', n:'bindingdb_all_queries_meta.tsv', pa:'track_curation/benchmark/data/all/', sz:'58 MB',
+  row:'같은 쿼리의 메타데이터', nrows:'412,973 줄', by:'07_make_queries.py', rd:'ML 트랙 (temporal split), 분석',
+  cols:'query_id, measurement_type, value_nm, qualifier, n_measurements, label_source, ligand_inchikey, chembl_id, target_name, uniprot_swissprot, organism, curation_source, pmid, date_publication',
+  one:'쿼리 파일에는 열이 넷뿐이라 <strong>발행일이 없습니다.</strong> temporal split 이 이 파일을 씁니다.',
+  more:'<p><code>qualifier</code> 와 <code>value_nm</code> 이 나뉘어 있습니다. 원본의 <code>"&gt;1000"</code> 이 두 칸이 된 것입니다. 기권 과제에서 검열값은 버릴 데이터가 아니라 약하게 결합한다는 증거입니다.</p><p><code>curation_source</code> 가 라이선스를 가릅니다. ChEMBL 유래가 측정의 66.37 % 입니다.</p>'},
+ {g:'ZIP 1 · 머신러닝과 에이전트 입력', z:'zip 1', n:'splits_assignment.tsv', pa:'track_curation/benchmark/data/all/', sz:'17 MB',
+  row:'쿼리 하나의 분할 배정', nrows:'412,973 줄', by:'08_make_splits.py', rd:'ML 트랙',
+  cols:'query_id, random, cold_drug, cold_target, cold_both, temporal',
+  one:'조건용 <strong>분할 5 종</strong>입니다. 값은 <code>train</code> / <code>cal</code> / <code>test</code> 이고 <code>cold_both</code> 와 <code>temporal</code> 에만 <code>drop</code> 이 있습니다.',
+  more:'<p>씨앗 42, train 0.60, 보류의 절반이 test, temporal 경계는 2025 년입니다. <code>query_id</code> 가 내용 기반이라 <strong>누가 돌려도 같은 표가 나옵니다.</strong></p><p>머신러닝 트랙은 이 표를 만들지 않습니다. <code>src/splits.py</code> 가 크기, 양성 비율, id 대조, cold 누수를 <strong>점검만</strong> 합니다.</p><p><strong>주의.</strong> 쌍 단위 분할 8 종 (<code>pairs.tsv</code>) 과 이 5 종이 어떤 관계인지 문서에 없습니다. 검토할 지점입니다.</p>'},
+
+ {g:'ZIP 2 · 분할 표', z:'zip 2', n:'splits/pairs.tsv.gz', pa:'track_curation/benchmark/data/all/', sz:'54 MB (압축 전 482 MB)',
+  row:'쌍 하나', nrows:'557,177 쌍, 38 열', by:'05_build_split_tables.py', rd:'회귀, 순위, conformal',
+  cols:'pair_id, inchikey_curated, ligand_smiles, protein_id, target_sequence, measurement_type + 값 5 열 + 개수 6 열 + 클러스터 5 열 + 깃발 5 열 + <strong>분할 8 열</strong>',
+  one:'쿼리 파일이 이진 라벨이라면 이쪽은 <strong>친화도 값 자체와 분할 여덟 종</strong>입니다.',
+  more:'<p>쌍 = (<code>inchikey_curated</code>, <code>protein_id</code>, <code>measurement_type</code>) 입니다. <strong>Kd 와 Ki 를 섞지 않습니다.</strong></p><p><code>value_nm</code> 과 <code>p_value</code> 는 <strong>정확값만의 중앙값</strong>입니다. 정확값이 없는 쌍 94,754 개는 대표값이 비고 <code>no_exact_value</code> 가 붙습니다. <code>p_spread</code> 는 정확값이 2 개 이상인 쌍 71,201 개에만 있고, 그중 5,159 개가 2 p 를 넘어 <code>wide_spread</code> 로 표시됩니다.</p><p>분할 8 열은 <code>random</code>, <code>cold_drug</code>, <code>cold_target</code>, <code>cold_both</code>, <code>cold_drug_cluster</code>, <code>cold_scaffold</code>, <code>cold_target_cluster</code>, <code>cold_both_cluster</code> 입니다. 비율 70 / 15 / 15, 씨앗 20261203 입니다. <strong>val 칸은 없습니다</strong> (<a href="#d16">D16</a>).</p>'},
+ {g:'ZIP 2 · 분할 표', z:'zip 2', n:'splits/measurements.tsv.gz', pa:'track_curation/benchmark/data/all/', sz:'63 MB (압축 전 607 MB)',
+  row:'측정 하나', nrows:'719,872 줄', by:'05_build_split_tables.py', rd:'측정 단위 분석',
+  cols:'pairs.tsv 와 같은 분할 8 열 + 측정별 값, 출처, pmid',
+  one:'같은 쌍의 측정이 <strong>여러 줄로 남습니다.</strong> 쌍 단위로 접지 않은 원형입니다.',
+  more:'<p>분할 열이 같으므로 쌍 단위로 쓰든 측정 단위로 쓰든 <strong>같은 배정이 적용됩니다.</strong></p><p>퍼짐이 큰 쌍을 들여다보거나 문헌별 차이를 보려면 이 파일을 쓰십시오. 같은 쌍에 논문이 여럿인 경우가 많습니다.</p>'},
+ {g:'ZIP 2 · 분할 표', z:'zip 2', n:'splits/splits_summary.tsv', pa:'track_curation/benchmark/data/all/', sz:'2 KB',
+  row:'분할 x 칸', nrows:'26 줄', by:'05_build_split_tables.py', rd:'보고, 점검',
+  cols:'split, bucket, n_pairs, n_measurements, share_pairs, kd_share, p_mean, p_median, censored_pair_share, n_ligand_keys, n_proteins',
+  one:'분할마다 칸 크기와 <strong>균형 지표</strong>입니다. 그룹을 통째로 배정하므로 비율이 정확히 맞지 않고, 맞추는 대신 여기에 그대로 적습니다.',
+  more:'<p><code>cold_both_cluster</code> 는 train 277,653, cal 14,169, test 13,679, drop 251,676 입니다. <strong>drop 이 45.2 % 입니다.</strong> 두 축의 배정이 어긋난 쌍은 어느 칸에도 넣을 수 없습니다.</p><p>그래서 그 분할의 숫자에는 신뢰구간을 함께 보고해야 합니다.</p>'},
+ {g:'ZIP 2 · 분할 표', z:'zip 2', n:'splits/README.md', pa:'track_curation/benchmark/data/all/', sz:'4 KB',
+  row:'문서', nrows:'-', by:'손으로 쓴 것', rd:'처음 받는 사람',
+  cols:'-',
+  one:'열 하나하나의 뜻, 클러스터 만든 방법, 읽는 법, 재현 명령이 있습니다. <strong>받으면 이것부터 보십시오.</strong>',
+  more:'<p>zip 안에서는 이름이 <code>splits_README.md</code> 입니다. 묶음의 <code>README.md</code> 와 겹치지 않게 바꿨습니다.</p>'},
+
+ {g:'ZIP 3 · 개체 표와 좌표', z:'zip 3', n:'ligands_curated.tsv', pa:'track_curation/benchmark/data/all/', sz:'196 MB',
+  row:'고유 입력 SMILES 하나', nrows:'280,017 줄, 25 열', by:'03_standardize_ligands.py', rd:'큐레이션 검토',
+  cols:'ligand_smiles, ligand_inchikey_bindingdb, canonical_smiles, inchikey_original, curated_smiles, inchikey_curated, inchikey_block, scaffold_smiles, changed_by_cleanup, changed_by_parent, changed_by_uncharge, has_stereo, is_organic, flags 등',
+  one:'9 단계 표준화의 <strong>모든 중간 결과</strong>가 한 줄에 있습니다. 어느 분자가 어느 단계에서 바뀌었는지 되짚을 수 있습니다.',
+  more:'<p>파싱 실패 862 개는 전부 CXSMILES 꼬리입니다 (<a href="#d6">D6</a>). 깃발이 붙은 구조가 1,112 개이고, 지우지 않고 표시만 했습니다.</p><p><code>inchikey_block</code> 은 큐레이션 키의 첫 14 자입니다. <strong>입체만 다른 구조를 묶어 보고 싶으면 이 열로 묶으십시오.</strong> 다시 돌릴 필요가 없습니다. 연결성이 같고 입체가 다른 묶음이 15,890 개입니다.</p><p>키가 BindingDB 가 적어 둔 값과 다른 경우가 120,223 건입니다. 그래서 키를 다시 계산합니다.</p>'},
+ {g:'ZIP 3 · 개체 표와 좌표', z:'zip 3', n:'ligand_clusters.tsv', pa:'track_curation/benchmark/data/all/', sz:'46 MB',
+  row:'큐레이션 InChIKey 하나', nrows:'277,696 줄', by:'03_standardize_ligands.py', rd:'분할, 클러스터 분석',
+  cols:'inchikey_curated, curated_smiles, scaffold_smiles, scaffold_id, sphere_cluster, similarity_to_leader, is_leader',
+  one:'리간드 <strong>묶음 두 종</strong>입니다. sphere exclusion 클러스터 61,062 개와 Murcko scaffold 묶음 104,661 개입니다.',
+  more:'<p>sphere 클러스터는 최대 317 개, 홑 20,338 개입니다. scaffold 는 최대 5,320 개이고 뼈대가 빈 분자 2,932 개가 전부 한 묶음입니다.</p><p><strong>알려진 어긋남.</strong> <code>is_leader</code> 가 <code>03:477</code> 의 <code>int(s &gt;= 1.0)</code> 때문에 리더와 지문이 같은 입체이성질체에도 1 로 붙습니다. 클러스터 61,063 개에 <code>is_leader = 1</code> 이 65,925 행입니다. 고쳐야 합니다.</p><p>이 파일의 묶는 방법은 sphere 0.60 입니다. <a href="#d10">D10</a> 에서 Taylor-Butina 0.60 으로 바꾸기로 했으므로 <strong>재실행 뒤 열이 바뀝니다.</strong></p>'},
+ {g:'ZIP 3 · 개체 표와 좌표', z:'zip 3', n:'proteins_grouped.tsv', pa:'track_curation/benchmark/data/all/', sz:'864 KB',
+  row:'고유 서열 하나', nrows:'6,628 줄, 12 열', by:'04_group_proteins.py', rd:'분할, 단백질 분석',
+  cols:'protein_id, seq_len, n_measurements, uniprot_list, n_uniprot, organism_list, target_name_example, cluster_30, cluster_50, cluster_30_size, cluster_50_size, flags',
+  one:'단백질 쪽 전부입니다. <code>protein_id</code> 는 정규화한 서열의 <strong>SHA-256 앞 16 자</strong>입니다.',
+  more:'<p>길이는 7 에서 34,350, 중앙 444 입니다. 깃발은 <code>construct_sibling</code> 761, <code>no_uniprot</code> 490, <code>very_long</code> 22, <code>short</code> 21, <code>nonstandard_residue</code> 10, <code>multi_uniprot</code> 6 입니다. <strong>서열을 고치지 않았습니다</strong> (<a href="#d7">D7</a>).</p><p><code>cluster_30</code> 이 3,502 개 (홑 2,544, 최대 87), <code>cluster_50</code> 이 4,190 개 (홑 3,209, 최대 65) 입니다. 분할은 30 % 쪽에 등록번호 union 을 올린 <code>protein_group</code> 3,405 개를 씁니다.</p><p><code>protein_group</code> 열은 이 파일이 아니라 <code>splits/pairs.tsv</code> 에 있습니다. <code>protein_id</code> 로 join 하십시오.</p>'},
+ {g:'ZIP 3 · 개체 표와 좌표', z:'zip 3', n:'proteins.fasta', pa:'track_curation/benchmark/data/all/', sz:'3.9 MB',
+  row:'서열 하나', nrows:'6,628 개', by:'04_group_proteins.py', rd:'MMseqs2 재실행, ESM 임베딩',
+  cols:'-',
+  one:'MMseqs2 입력으로 쓴 FASTA 입니다. <strong>재현용으로 남겼습니다.</strong>',
+  more:'<p>헤더가 <code>protein_id</code> 입니다. 다른 묶는 방법을 시험하거나 ESM-C 임베딩을 만들려면 이 파일을 그대로 쓰면 됩니다.</p><p>우리가 돌린 설정은 <code>mmseqs easy-cluster --min-seq-id {0.3,0.5} -c 0.8 --cov-mode 0</code> 이고 판본은 20.ae60e 입니다.</p>'},
+ {g:'ZIP 3 · 개체 표와 좌표', z:'zip 3', n:'splits/embedding_ligand.tsv', pa:'track_curation/benchmark/data/all/', sz:'1.2 MB',
+  row:'표본 리간드 하나', nrows:'10,000 줄', by:'05d_embed_clusters.py', rd:'그림',
+  cols:'UMAP, t-SNE, PCA 좌표 + 클러스터와 분할 배정',
+  one:'그림을 그리기 위한 <strong>2 차원 좌표</strong>입니다. 표본 10,000 개입니다.',
+  more:'<p>설정은 UMAP (metric jaccard, n_neighbors 30, min_dist 0.3), t-SNE (precomputed Tanimoto, perplexity 50), PCA 입니다. PC1 이 설명하는 분산이 4.63 % 뿐입니다.</p><p><strong>이 좌표를 클러스터로 읽지 마십시오</strong> (<a href="#d12">D12</a>). 이웃 순도의 83 % 가 클러스터 개수 하나로 설명됩니다.</p>'},
+ {g:'ZIP 3 · 개체 표와 좌표', z:'zip 3', n:'splits/embedding_protein.tsv', pa:'track_curation/benchmark/data/all/', sz:'912 KB',
+  row:'단백질 하나', nrows:'6,628 줄', by:'05d_embed_clusters.py', rd:'그림',
+  cols:'UMAP, t-SNE, PCA 좌표 + 클러스터와 분할 배정',
+  one:'같은 것의 단백질 쪽입니다. 특징은 <strong>3-mer 조성</strong>이고 서열마다 L1 정규화한 뒤 z 점수화했습니다.',
+  more:'<p>PC1 이 0.69 %, 앞 50 개를 합쳐 9.55 % 입니다. <strong>단백질 쪽은 PCA 가 특히 쓸 것이 아닙니다.</strong></p><p>ESM 임베딩으로 바꾸면 그림이 달라질 수 있습니다. 지금 것은 조성 특징입니다.</p>'},
+
+ {g:'ZIP 4 · 집계표와 조사용 표', z:'zip 4', n:'out/ 집계표 14 장', pa:'track_curation/benchmark/out/', sz:'256 KB',
+  row:'항목 하나', nrows:'전부 1 KB 안쪽', by:'01 에서 08', rd:'보고서, 논문',
+  cols:'key, value 두 열이 대부분입니다',
+  one:'<strong>이 보고서의 모든 수가 여기서 나왔습니다.</strong> 측정값이나 구조를 담지 않습니다.',
+  more:'<p><code>bindingdb_summary.csv</code> 원본 행과 열, <code>kdki_build_summary.csv</code> 측정 722,720 과 검열 125,938, <code>ligand_curation_summary.csv</code> 9 단계 건수, <code>protein_groups_summary.csv</code> 서열과 깃발, <code>leakage_check.csv</code> 분할별 누출, <code>embedding_summary.csv</code> 좌표 설정, <code>spread_digest_summary.csv</code> 퍼짐 큰 쌍, <code>queries_summary.csv</code> 쿼리와 라벨, <code>license_split.csv</code> 라이선스 분포입니다.</p><p>이 중 일곱 장은 <strong>git 에도 있습니다.</strong> README 와 보고서가 인용하는 숫자의 출처라서 <code>.gitignore</code> 에서 되살렸습니다.</p>'},
+ {g:'ZIP 4 · 집계표와 조사용 표', z:'zip 4', n:'cluster_isolation.tsv', pa:'track_curation/benchmark/data/all/', sz:'1.9 MB',
+  row:'sphere 클러스터 하나', nrows:'61,062 줄', by:'05f_cluster_isolation.py', rd:'분할 설계',
+  cols:'sphere_cluster, n_members, nn_sim, nn_cluster',
+  one:'클러스터가 서로 얼마나 떨어져 있는지입니다. <code>nn_sim</code> 은 <strong>가장 가까운 다른 리더까지의 Tanimoto</strong> 입니다.',
+  more:'<p>최소 0.0476, 25 % 0.5077, 중앙 0.5556, 75 % 0.5818, 최대 0.5991 입니다. <strong>0.60 을 넘는 것이 0 개</strong>라 sphere exclusion 의 약속이 리더 수준에서는 지켜집니다.</p><p>그런데도 test 리간드의 31.03 % 가 누출됩니다. <strong>누출은 리더가 아니라 구성원에서 옵니다.</strong></p><p>0.30 밑이 0.69 %, 0.50 밑이 21.25 % 입니다. <a href="#d14">D14</a> 의 안 B 를 버린 근거입니다. 동떨어진 클러스터가 test 를 채울 만큼 없습니다.</p>'},
+ {g:'ZIP 4 · 집계표와 조사용 표', z:'zip 4', n:'method_comparison.tsv', pa:'track_curation/benchmark/data/all/', sz:'754 B',
+  row:'묶는 방법 하나', nrows:'8 줄', by:'05g_method_comparison.py', rd:'논문 표',
+  cols:'method, n_clusters, largest, singletons, mean_size, n_train, n_test, leak_median, leak_p90, share_over_0.40, share_over_0.60, share_over_0.90',
+  one:'다른 논문의 묶는 방법 여덟 가지를 <strong>우리 데이터에</strong> 돌린 결과입니다. 리간드 20,000 개, 씨앗 0 입니다.',
+  more:'<p><a href="#d10">D10</a> 의 근거입니다. test 크기를 맞췄으므로 누출만 비교하면 됩니다.</p><p>연결 성분 0.40 이 누출 0 % 인데 test 가 210 개뿐입니다. 가장 큰 묶음이 표본의 절반을 넘어 통째로 train 에 들어갑니다. <strong>Lo-Hi 가 ILP 를 쓰고 분자를 버리는 이유</strong>가 우리 데이터에서 실제로 일어납니다.</p>'},
+ {g:'ZIP 4 · 집계표와 조사용 표', z:'zip 4', n:'method_assignments.tsv', pa:'track_curation/benchmark/data/all/', sz:'2.9 MB',
+  row:'표본 리간드 하나', nrows:'20,000 줄', by:'05g_method_comparison.py', rd:'클러스터 브라우저',
+  cols:'inchikey_curated + 방법별 묶음 번호와 분할 배정',
+  one:'그 여덟 방법이 <strong>어느 분자를 어디에 넣었는지</strong>입니다.',
+  more:'<p>클러스터 브라우저가 이 파일을 읽습니다. 리간드 탭의 <strong>클러스터 방법</strong> 선택 상자를 바꾸면 같은 분자가 같은 자리에 있고 색만 바뀝니다.</p><p><code>05g 70/15/15</code> 항목으로 "Butina 로 묶었다면 어느 분자가 test 였을까" 를 볼 수 있습니다.</p>'},
+ {g:'ZIP 4 · 집계표와 조사용 표', z:'zip 4', n:'method_protein.tsv', pa:'track_curation/benchmark/data/all/', sz:'316 KB',
+  row:'고유 서열 하나', nrows:'6,625 줄', by:'05g_method_comparison.py', rd:'논문 표',
+  cols:'protein_id, mmseqs_cluster_30, kmer3_jaccard_040, seq_len',
+  one:'우리 MMseqs2 30 % 와 Chung et al. 의 <strong>3-mer Jaccard 0.40</strong> 을 같은 서열에 돌린 것입니다.',
+  more:'<p>클러스터가 4,837 대 3,500 입니다. 3-mer 가 우리 클러스터 695 개를 쪼개고, 3-mer 클러스터 76 개가 우리 것 여러 개를 합칩니다. <strong>양쪽 다 있습니다.</strong></p>'},
+ {g:'ZIP 4 · 집계표와 조사용 표', z:'zip 4', n:'covmode_compare.tsv', pa:'track_curation/benchmark/data/all/', sz:'369 B',
+  row:'설계 하나', nrows:'4 줄', by:'05i_covmode_compare.py', rd:'논문 표',
+  cols:'label, n_groups, largest, singletons, groups_mixing_accessions, accessions_in_mixed_groups, accessions_still_split, pairs_on_split_accessions',
+  one:'커버리지 모드 네 설계를 같은 데이터에 돌린 것입니다. <a href="#d13">D13</a> 의 근거입니다.',
+  more:'<p><strong>우리 설계만 두 축이 다 0 입니다.</strong> 갈린 등록번호 0 개, 갈린 클러스터 0 개입니다. cov0 만 돌리면 등록번호 93 개가 칸을 걸치고 쌍 63,461 개가 거기 걸립니다.</p><p>원장의 표에는 설계가 여섯 개인데 커밋된 이 파일에는 넷뿐입니다. 나머지 둘을 쓰려면 <code>05i</code> 를 그 설정으로 다시 돌려야 합니다.</p>'},
+ {g:'ZIP 4 · 집계표와 조사용 표', z:'zip 4', n:'embedding_agreement.tsv', pa:'track_curation/benchmark/data/all/', sz:'647 B',
+  row:'묶는 방법 하나', nrows:'9 줄', by:'05j_embedding_agreement.py', rd:'논문 표',
+  cols:'method, n_clusters, umap_purity_all, umap_purity_multi, tsne_purity_all, tsne_purity_multi, pca_purity_all, pca_purity_multi',
+  one:'2 차원 지도가 클러스터와 맞는지입니다. 점마다 가까운 이웃 10 개 중 <strong>같은 클러스터인 비율</strong>입니다.',
+  more:'<p><strong>이 표를 방법 고르는 데 쓰면 안 됩니다.</strong> <code>log(클러스터 수)</code> 하나로 회귀하면 R&sup2; 0.831, 상관 -0.911 입니다. 83 % 가 클러스터 수입니다 (<a href="#d12">D12</a>).</p><p>잔차에서 튀는 것은 UMAP 에서 만든 HDBSCAN (+0.150) 뿐이고 그건 순환입니다. 9 줄 중 <code>umap_hdbscan_old</code> 는 지난 실행이므로 회귀에서 빼십시오.</p>'},
+ {g:'ZIP 4 · 집계표와 조사용 표', z:'zip 4', n:'scaling_check.tsv', pa:'track_curation/benchmark/data/all/', sz:'3.9 KB',
+  row:'방법 x 표본 크기', nrows:'28 줄', by:'05k_scaling_check.py', rd:'논문 표',
+  cols:'method, n_sample, n_seeds + 지표마다 _mean 과 _spread',
+  one:'표본을 키워도 방법 격차가 유지되는지입니다. 표본 4 종 (5 천에서 4 만) x 씨앗 3 개입니다.',
+  more:'<p><a href="#d10">D10</a> 의 핵심 근거입니다. <strong>Butina 가 한 번도 지지 않습니다.</strong> 격차가 씨앗 폭보다 큽니다.</p><p>덤으로 둘을 알게 됐습니다. <strong>누출은 표본이 커질수록 올라갑니다</strong> (작은 표본으로 잰 누출은 낙관적입니다). 그리고 <strong>표본 4 만이 이미 전수를 근사합니다</strong> (32.00 % 대 전수 31.03 %).</p>'},
+ {g:'ZIP 4 · 집계표와 조사용 표', z:'zip 4', n:'purge_cost_ligand.tsv', pa:'track_curation/benchmark/data/all/', sz:'488 B',
+  row:'임계값 하나', nrows:'8 줄', by:'05l_purge_cost.py', rd:'논문 그림',
+  cols:'threshold, train_ligands_removed, train_ligands_kept, train_pairs_removed, train_pairs_kept, share_train_pairs_removed, share_all_pairs_removed',
+  one:'train 에서 test 와 닮은 리간드를 지울 때의 손실입니다. <a href="#d15">D15</a> 의 근거이고 <strong>동시에 논문 결과입니다.</strong>',
+  more:'<p>0.70 에서 train 쌍의 12.21 %, 0.60 에서 34.77 %, 0.50 에서 63.27 %, 0.30 에서 98.57 % 를 잃습니다. <strong>화학 공간은 깨끗이 갈리지 않습니다.</strong></p><p>단백질 쪽과 나란히 보십시오. 같은 0.70 에서 단백질은 0.09 % 입니다. 두 축이 전혀 다른 모양입니다.</p><p>그래서 리간드 축은 분할만으로 신규성을 통제할 수 없고, <strong>모델이 자기가 경계 근처인지 알아야 합니다.</strong> 기권의 동기를 숫자로 세우는 지점입니다.</p>'},
+ {g:'ZIP 4 · 집계표와 조사용 표', z:'zip 4', n:'purge_cost_protein.tsv', pa:'track_curation/benchmark/data/all/', sz:'398 B',
+  row:'동일성 임계값 하나', nrows:'7 줄', by:'05l_purge_cost.py', rd:'논문 그림',
+  cols:'identity_threshold, train_proteins_removed, train_proteins_kept, train_pairs_removed, train_pairs_kept, share_train_pairs_removed, share_all_pairs_removed',
+  one:'같은 것의 단백질 쪽입니다. <strong>0.80 에서는 지울 서열이 0 개입니다.</strong>',
+  more:'<p>ESM3 가 쓰는 0.70 에서 서열 1 개, 쌍 339 개 (train 의 0.09 %) 입니다. 0.30 까지 내려도 쌍의 1.72 % 입니다.</p><p><strong>서열 공간은 표준 임계값에서 깨끗이 갈립니다.</strong> 리간드 축과의 이 대비가 논문의 그림 하나가 됩니다.</p>'},
+
+ {g:'git 에 이미 있는 것', z:'git', n:'track_agent/data/bindingdb_kdki_10.jsonl', pa:'track_agent/data/', sz:'6.5 KB',
+  row:'쿼리 하나', nrows:'10 줄', by:'09_make_demo.py', rd:'Agent 트랙 데모',
+  cols:'query_id, smiles, sequence, truth',
+  one:'데모 10 쌍입니다. <strong>올릴 필요가 없습니다.</strong> clone 에 들어 있습니다.',
+  more:'<p>본 쿼리 파일과 <strong>열이 같습니다.</strong> 그래서 데모로 짠 코드가 전체에서도 그대로 돕니다. 같은 폴더의 <code>_meta.tsv</code> 는 메타 13 열과 분할 배정 5 열입니다.</p><p>ChEMBL 제외분에서 뽑았으므로 라이선스가 걸리지 않습니다. 그래서 이것만 커밋할 수 있습니다.</p>'},
+
+ {g:'올리지 않는 것', z:'skip', n:'bindingdb_kdki.tsv', pa:'track_curation/benchmark/data/all/', sz:'542 MB',
+  row:'측정 하나', nrows:'722,720 줄, 19 열', by:'02_build_kdki.py', rd:'03 과 04 의 입력',
+  cols:'원본 19 열',
+  one:'<strong>올리지 마십시오.</strong> 원본에서 <code>02</code> 로 다시 만들면 됩니다. 가장 큰 파일입니다.',
+  more:'<p>리간드는 <code>03</code> 이, 단백질은 <code>04</code> 가 이 한 파일에서 가져갑니다. <code>03</code> 이 읽는 수는 722,656 으로 64 건 적습니다. SMILES 칸이 빈 행입니다.</p><p>라이선스로 가른 세 갈래 (<code>_chembl</code> 348 MB, <code>_nochembl</code> 194 MB, <code>_bdbonly</code> 170 MB) 도 같은 이유로 올리지 않습니다. <code>06</code> 이 만듭니다.</p>'},
+ {g:'올리지 않는 것', z:'skip', n:'splits/pairs.tsv, splits/measurements.tsv', pa:'track_curation/benchmark/data/all/', sz:'482 MB + 607 MB',
+  row:'-', nrows:'-', by:'05_build_split_tables.py', rd:'-',
+  cols:'-',
+  one:'<strong>압축 안 한 본입니다.</strong> <code>.gz</code> 와 내용이 같으므로 zip 2 의 것만 올리면 됩니다.',
+  more:'<p>둘을 합치면 1.1 GB 이고 <code>.gz</code> 둘은 117 MB 입니다. pandas 가 <code>.gz</code> 를 바로 읽습니다.</p><p><code>bindingdb_nochembl_queries.jsonl</code> (99 MB) 도 올리지 않습니다. 데모를 뽑는 데만 씁니다.</p>'}
+];
+
+function fxRender() {
+  var list = document.getElementById('fxlist');
+  if (!list) return;
+  var h = '', last = '';
+  FX.forEach(function (f, i) {
+    if (f.g !== last) { h += '<div class="fxgrp">' + f.g + '</div>'; last = f.g; }
+    h += '<button class="fxb" id="fxb' + i + '" aria-current="false" onclick="showFx(' + i + ')">'
+       + '<span class="fxsz">' + f.sz.split(' (')[0] + '</span>' + f.n + '</button>';
+  });
+  list.innerHTML = h;
+}
+
+function showFx(i) {
+  var out = document.getElementById('fxout');
+  var f = FX[i];
+  if (!out || !f) return;
+  FX.forEach(function (_, k) {
+    var b = document.getElementById('fxb' + k);
+    if (b) b.setAttribute('aria-current', k === i ? 'true' : 'false');
+  });
+  out.innerHTML =
+      '<p class="fxh">' + f.n + '</p>'
+    + '<p class="fxpath">' + f.pa + '</p>'
+    + '<p><span class="fxzip">' + f.z + '</span></p>'
+    + '<p>' + f.one + '</p>'
+    + '<dl class="fxmeta lvl-2">'
+    + '<dt>한 줄</dt><dd>' + f.row + '</dd>'
+    + '<dt>크기</dt><dd>' + f.sz + '</dd>'
+    + '<dt>줄 수</dt><dd>' + f.nrows + '</dd>'
+    + '<dt>만든 것</dt><dd>' + f.by + '</dd>'
+    + '<dt>읽는 쪽</dt><dd>' + f.rd + '</dd>'
+    + '<dt>열</dt><dd>' + f.cols + '</dd>'
+    + '</dl>'
+    + '<div class="lvl-3">' + f.more + '</div>';
+}
+fxRender();
+
+var io = new IntersectionObserver(function (entries) {
+  entries.forEach(function (en) {
+    if (en.isIntersecting) { en.target.classList.add('visible'); io.unobserve(en.target); }
+  });
+}, { threshold: 0.06 });
+setMxFocusable(false);
+document.querySelectorAll('[data-reveal]').forEach(function (el) {
+  el.classList.add('reveal');
+  io.observe(el);
+});
+</script>
+</body>
+</html>
