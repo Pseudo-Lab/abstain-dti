@@ -1012,7 +1012,7 @@ dl.kv dt{color:var(--text-secondary);font-family:'JetBrains Mono',monospace;font
       <tr><td>cov1 + cluster-mode 2</td><td class="num">3,137</td><td class="num">98</td><td class="num">2,136</td><td class="num">15</td><td class="num">15,121</td></tr>
     </tbody>
   </table>
-  <p class="srcline lvl-3">원장의 6 행 표에는 "등록번호 만" (그룹 6,063) 과 "cov0 + cov1 + 등록번호" (그룹 3,007, 최대 227) 두 설계가 더 있습니다. 커밋된 covmode_compare.tsv 에는 위 네 행만 있으므로, 두 설계를 보고에 쓰려면 05i 를 그 설정으로 다시 돌려야 합니다.</p>
+  <p class="srcline lvl-3">원장의 6 행 표에는 "등록번호 만" (그룹 6,063), "cov1 + 등록번호" (그룹 3,128), "cov0 + cov1 + 등록번호" (그룹 3,007, 최대 227) 세 설계가 더 있습니다. covmode_compare.tsv 에는 위 네 행만 있으므로, 세 설계를 보고에 쓰려면 05i 를 그 설정으로 다시 돌려야 합니다. 거꾸로 위 표의 cov1 + cluster-mode 2 는 원장에 없습니다. 그 파일은 track_curation/benchmark/.gitignore 가 data/all/ 을 막고 있어 커밋돼 있지 않고, zip 4 로만 갑니다.</p>
   </div>
 
   <h3 style="margin-top:40px">2.6 분할 전략</h3>
@@ -1866,7 +1866,7 @@ var FX = [
   row:'설계 하나', nrows:'4 줄', by:'05i_covmode_compare.py', rd:'논문 표',
   cols:'label, n_groups, largest, singletons, groups_mixing_accessions, accessions_in_mixed_groups, accessions_still_split, pairs_on_split_accessions',
   one:'커버리지 모드 네 설계를 같은 데이터에 돌린 것입니다. <a href="#d13">D13</a> 의 근거입니다.',
-  more:'<p><strong>우리 설계만 두 축이 다 0 입니다.</strong> 갈린 등록번호 0 개, 갈린 클러스터 0 개입니다. cov0 만 돌리면 등록번호 93 개가 칸을 걸치고 쌍 63,461 개가 거기 걸립니다.</p><p>원장의 표에는 설계가 여섯 개인데 커밋된 이 파일에는 넷뿐입니다. 나머지 둘을 쓰려면 <code>05i</code> 를 그 설정으로 다시 돌려야 합니다.</p>'},
+  more:'<p><strong>우리 설계만 두 축이 다 0 입니다.</strong> 갈린 등록번호 0 개, 갈린 클러스터 0 개입니다. cov0 만 돌리면 등록번호 93 개가 칸을 걸치고 쌍 63,461 개가 거기 걸립니다.</p><p>원장의 표에는 설계가 여섯 개인데 이 파일에는 넷뿐입니다. 나머지 셋을 쓰려면 <code>05i</code> 를 그 설정으로 다시 돌려야 합니다. 거꾸로 이 파일의 <code>cov1 + cluster-mode 2</code> 는 원장에 없습니다. 이 파일 자체는 <code>.gitignore</code> 가 막고 있어 커밋돼 있지 않습니다.</p>'},
  {g:'ZIP 4 · 집계표와 조사용 표', z:'zip 4', n:'embedding_agreement.tsv', pa:'track_curation/benchmark/data/all/', sz:'647 B',
   row:'묶는 방법 하나', nrows:'9 줄', by:'05j_embedding_agreement.py', rd:'논문 표',
   cols:'method, n_clusters, umap_purity_all, umap_purity_multi, tsne_purity_all, tsne_purity_multi, pca_purity_all, pca_purity_multi',
