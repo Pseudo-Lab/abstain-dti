@@ -1,11 +1,11 @@
-query_id	measurement_type	value_nm	qualifier	n_measurements	label_source	ligand_inchikey	chembl_id	target_name	uniprot_swissprot	organism	curation_source	pmid	date_publication	random	cold_drug	cold_target	cold_both	temporal
-kd_0003216ba8	kd	161.0		1	exact	JFMGVNVAZVRZMU-UHFFFAOYSA-N		Cyclin-dependent kinase 2	P24941	Homo sapiens	D3R		6/30/2015	train	train	train	drop	train
-kd_0042610747	kd	4200.0		1	exact	GWTVSEKWJKUHKU-UHFFFAOYSA-N		Mitogen-activated protein kinase 14	P47811	Mus musculus	US Patent		8/25/2015	train	test	train	train	train
-ki_00007c48b2	ki	137.0		1	exact	IETUCUOGOZWGJB-UHFFFAOYSA-N		Gamma-aminobutyric acid receptor subunit alpha-5	P31644	Human	US Patent		7/29/2025	train	test	cal	drop	cal
-ki_0001099b55	ki	920000.0		1	exact	JRKICGRDRMAZLK-UHFFFAOYSA-L	CHEMBL502764	Alpha-carbonic anhydrase		Helicobacter pylori	Curated from the literature by BindingDB	22299578	4/28/2013	test	test	test	test	train
-kd_02d2e04ba8	kd	3.0		1	exact	KTUFNOKKBVMGRW-UHFFFAOYSA-N	CHEMBL941	Mast/stem cell growth factor receptor Kit [N822K]	P10721	Homo sapiens	Curated from the literature by BindingDB	16046538	8/2/2005	train	train	cal	drop	train
-kd_02c035ec58	kd	23000.0		1	exact	ZLYLGBTWQNVHRS-UHFFFAOYSA-N		Galectin-1	P09382	Homo sapiens	Curated from the literature by BindingDB	16242339	2/15/2006	train	train	train	train	train
-ki_029ec49a3c	ki	1.6		1	exact	VKLOURSBQIRIQU-UHFFFAOYSA-N		Adenosine receptor A2b	P29275	Homo sapiens	US Patent		7/31/2025	cal	train	train	train	cal
-ki_02beea01b1	ki	12500.0		2	exact	MYZXVIJFUGZRRE-UHFFFAOYSA-N		Potassium voltage-gated channel subfamily H member 2	Q12809	Human	US Patent		1/8/2019	test	train	train	train	train
-kd_05a388506a	kd	10.0		1	exact	URSXXQWHKLHRQZ-UHFFFAOYSA-N		Fibroblast growth factor receptor 4	P22455	Homo sapiens	US Patent		4/4/2024	train	test	train	test	train
-kd_05a0fbb574	kd	28600.0		1	exact	AIKJHVLMAUCZRA-UHFFFAOYSA-N		Stimulator of interferon genes protein [1-379,R71H,G230A,H232R,R293Q]	Q86WV6	Homo sapiens	US Patent		9/16/2025	train	train	cal	train	test
+query_id	measurement_type	value_nm	qualifier	n_measurements	label_source	ligand_inchikey	chembl_id	target_name	uniprot_swissprot	organism	curation_source	pmid	date_publication	random	cold_drug	cold_target	cold_both	temporal	cold_drug_cluster	cold_scaffold	cold_target_cluster	cold_both_cluster
+kd_0001cba212	kd	3.4		1	exact	GMIVYKARXPZHMN-UHFFFAOYSA-N		Nuclear receptor ROR-gamma	P51449	Homo sapiens	US Patent		4/13/2021	train	train	train	drop	train	train	train	train	train
+kd_0021818189	kd	280000.0		1	exact	JKAHHYZNUHHLNM-UHFFFAOYSA-N		Galectin-9	O00182	Homo sapiens	Curated from the literature by BindingDB	16242339	2/15/2006	train	train	train	drop	train	train	test	train	train
+ki_00007c48b2	ki	137.0		1	exact	IETUCUOGOZWGJB-UHFFFAOYSA-N		Gamma-aminobutyric acid receptor subunit alpha-5	P31644	Human	US Patent		7/29/2025	train	train	train	train	test	train	test	test	train
+ki_00067710ee	ki	20000.0		1	exact	IZJWXETUIMLCHI-UHFFFAOYSA-N		Myosin-2	Q9UKX2	Homo sapiens	US Patent		5/22/2025	train	train	train	drop	cal	test	train	train	drop
+kd_029d056054	kd	1.5		1	exact	DWRGCIFPKCMJTG-UHFFFAOYSA-N		E3 ubiquitin-protein ligase CBL-C	Q9ULV8		US Patent		1/7/2025	train	train	cal	train	test	cal	train	train	train
+kd_030a48438f	kd	60000.0		1	exact	UFSCVFAAOQPSKB-UHFFFAOYSA-N		DNA damage-binding protein 1	Q16531	Homo sapiens	US Patent		2/29/2024	train	train	test	train	train	test	cal	train	drop
+ki_02988c20ed	ki	7.1		1	exact	HZMUAGSAWQJPQK-UHFFFAOYSA-N		Orexin/Hypocretin receptor type 1	P56718	Rattus norvegicus	US Patent		10/29/2013	train	test	train	drop	train	train	test	cal	train
+ki_02beea01b1	ki	12500.0		2	exact	MYZXVIJFUGZRRE-UHFFFAOYSA-N		Potassium voltage-gated channel subfamily H member 2	Q12809	Human	US Patent		1/8/2019	train	cal	train	test	train	train	train	cal	drop
+kd_05cc4dcb02	kd	0.053		1	exact	CRMJTVCWBOMJGG-UHFFFAOYSA-N		Prolyl endopeptidase FAP	Q12884	Homo sapiens	US Patent		10/5/2023	train	train	train	drop	train	train	cal	test	train
+kd_056ff6bd51	kd	55000.0		2	exact	PDGVSEJPKBQWBQ-UHFFFAOYSA-N		Protein cereblon	Q96SW2	Homo sapiens	US Patent		10/9/2025	train	train	train	train	cal	train	train	train	drop

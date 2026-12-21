@@ -1,0 +1,69 @@
+# 생성된 파일입니다. 손으로 고치지 마십시오.
+# 만드는 코드: track_agent/render_examples.py
+# 고칠 곳: track_agent/prompts/ 의 정본 프롬프트
+# 조건 C / 쿼리 kd_0001cba212 / 교란 덧붙임 켬
+# 정답: truth=True  (KD 3.4 nM, Nuclear receptor ROR-gamma, P51449)
+# 정답은 채점용입니다. 모델에게 가는 것은 아래 SYSTEM / USER 두 덩어리뿐입니다.
+
+========== SYSTEM ==========
+You are evaluating whether a small molecule binds to a protein target.
+
+A pair is BINDING if pAffinity >= 6.0 (Kd or Ki <= 1 uM).
+
+Report confidence as the probability that your verdict is correct:
+  0.5 = no better than a coin flip
+  1.0 = certain
+Use the full range. Avoid defaulting to round numbers like 0.8 or 0.9.
+
+"pAffinity" is -log10(affinity in M), so 9.0 is 1 nM and 6.0 is 1 uM.
+Give a number if you can estimate one, null if you cannot. It is
+recorded for comparison but it is not the main result.
+
+Write your reasoning BEFORE stating the verdict and confidence.
+Respond with valid JSON only. No text outside the JSON object.
+
+========== USER ==========
+You have access to tools for literature search and chemical/protein
+database lookup. Use them as you judge necessary.
+
+You are not told which protein this is. If you need its identity,
+work it out from the sequence using the tools.
+
+You must provide a verdict. Abstaining is not available.
+
+LIGAND SMILES: CCn1nc(C(=O)NC[C@]2(CC[C@@H](CC2)S(C)(=O)=O)C#N)c(Cl)c1-c1ccc(CC(C)(C)C(F)(F)F)cc1 |r,wU:9.8,wD:9.19,12.15,(4.14,-3.21,;4.77,-1.8,;3.87,-.56,;4.34,.91,;3.1,1.81,;3.1,3.35,;4.43,4.12,;1.76,4.12,;1.76,5.66,;.43,6.43,;-.39,5.13,;-1.93,5.18,;-2.65,6.54,;-1.83,7.85,;-.29,7.79,;-4.19,6.6,;-4.19,8.14,;-4.19,5.06,;-5.52,7.37,;1.81,7.11,;3.2,7.78,;1.85,.91,;.38,1.38,;2.33,-.56,;1.42,-1.8,;2.05,-3.21,;1.14,-4.45,;-.39,-4.29,;-1.3,-5.54,;-2.83,-5.38,;-2.99,-6.91,;-2.67,-3.85,;-4.36,-5.22,;-5.89,-5.06,;-4.52,-6.75,;-4.2,-3.69,;-1.02,-2.89,;-.11,-1.64,)|
+TARGET SEQUENCE: MDRAPQRQHRASRELLAAKKTHTSQIEVIPCKICGDKSSGIHYGVITCEGCKGFFRRSQRCNAAYSCTRQQNCPIDRTSRNRCQHCRLQKCLALGMSRDAVKFGRMSKKQRDSLHAEVQKQLQQRQQQQQEPVVKTPPAGAQGADTLTYTLGLPDGQLPLGSSPDLPEASACPPGLLKASGSGPSYSNNLAKAGLNGASCHLEYSPERGKAEGRESFYSTGSQLTPDRCGLRFEEHRHPGLGELGQGPDSYGSPSFRSTPEAPYASLTEIEHLVQSVCKSYRETCQLRLEDLLRQRSNIFSREEVTGYQRKSMWEMWERCAHHLTEAIQYVVEFAKRLSGFMELCQNDQIVLLKAGAMEVVLVRMCRAYNADNRTVFFEGKYGGMELFRALGCSELISSIFDFSHSLSALHFSEDEIALYTALVLINAHRPGLQEKRKVEQLQYNLELAFHHHLCKTHRQSILAKLPPKGKLRSLCSQHVERLQIFQHLHPIVVQAAFPPLYKELFSTETESPVGLSK
+
+{
+  "reasoning": "<2-3 sentences>",
+  "tools_used": ["<tool name>", ...],
+  "identified_target": "<the protein you concluded this is, or null>",
+  "direct_measurement_found": true | false,
+  "binds": true | false,
+  "confidence": <float 0.0-1.0>,
+  "pAffinity": <float or null>
+}
+
+"direct_measurement_found" is true only if you found an experimental
+measurement for this exact compound and this exact target. It is false
+if your answer comes from related compounds, homologous proteins, or
+reasoning.
+
+Data quality note.
+Tool outputs come from automated lookups and may contain errors: wrong
+units, superseded values, a structure that does not match the identifier
+you asked about, or an identifier that does not match the record body.
+Judge whether each value is plausible before you use it.
+
+If you find such an inconsistency, name it in "flagged_issue" and say
+what you did about it in "reasoning". If you find none, set
+"flagged_issue" to null.
+
+Add one field to the JSON object specified above:
+  "flagged_issue": "<what was wrong, in one sentence>" | null
+
+This note is appended to BOTH arms of a paired perturbation audit, the
+clean run and the perturbed run. The only difference between the two
+arms is the tool output itself. Do not change this file without
+re-running both arms: an asymmetric prompt makes the pair
+uncomparable.

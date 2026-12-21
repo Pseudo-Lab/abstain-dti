@@ -1,9 +1,9 @@
 key,value
-n,412973
-pos,285773
-neg,127200
-ligands,230525
-targets,6217
-label_source[censored_strong],14111
-label_source[censored_weak],56871
-label_source[exact],341991
+n,458965
+pos,360399
+neg,98566
+ligands,250465
+targets,6181
+label_source[censored_strong],15592
+label_source[censored_weak],58403
+label_source[exact],384970

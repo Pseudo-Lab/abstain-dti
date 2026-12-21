@@ -37,13 +37,23 @@ _Avoid_: 평균, consensus
 
 **큐레이션 키 (curated InChIKey)**:
 `ligand_smiles` 를 RDKit 으로 파싱해 염 제거와 전하 중화를 거친 모체 구조에서 다시 계산한 InChIKey.
-2026-12-03 부터 리간드 동일성 키입니다. BindingDB 가 준 `ligand_inchikey` 는 입체 층이 비어 있어
+2026-12-03 부터 리간드 동일성 키이고, 2026-12-17 부터 `07_make_queries.py` 의 **쌍 키이자
+`query_id` 의 재료**입니다. BindingDB 가 준 `ligand_inchikey` 는 입체 층이 비어 있어
 (고유 SMILES 의 42.75 %) 거울상 이성질체를 합쳐 버립니다.
+**InChIKey 라는 형식 자체는 입체를 버리지 않습니다.** 블록 셋 중 **둘째가 입체층**입니다
+(`QNAYBMKLOCPYGJ-UWTATZPHSA-N` 가 L-alanine, `-REOHCLBHSA-` 가 D-alanine, `-UHFFFAOYSA-`
+가 평면). 우리 키 236,294 종 중 102,655 종 (43.4 %) 이 입체 블록을 들고, 표본 6,000 종을
+실제 입체중심과 대조했을 때 손실은 0 건입니다 (2026-12-17). 버리는 쪽은 키가 아니라
+BindingDB 의 InChI 생성 단계입니다.
 _Avoid_: InChIKey (어느 쪽인지 밝히지 않은 채), 원본 키
 
 **sphere 클러스터 (sphere exclusion cluster)**:
 ECFP4 (Morgan r=2, 2048 bit) Tanimoto 0.60 으로 만든 리간드 묶음. 리더끼리는 0.60 이상 닮지 않고,
 모든 분자는 어느 리더로부터 0.60 이내입니다. 유사도 기준 cold 분할의 묶음 단위입니다.
+**이 지문은 일부러 입체맹입니다** (`includeChirality=False`). 분할 키는 모델 시야보다 거칠어야
+합니다. 입체를 켜면 거울상 가족이 쪼개져 train 과 test 양쪽에 앉습니다. 실제로 입체 가족
+15,886 종 중 **15,720 종 (99.0 %) 이 지금 한 sphere 안에** 들어 있습니다 (2026-12-17).
+모델이 보는 지문 (`features.py`) 과 신규성 축 (`05c_leakage_check.py`) 만 입체를 켭니다.
 _Avoid_: 화학 클러스터, 유사 그룹
 
 **퍼짐 (p spread)**:

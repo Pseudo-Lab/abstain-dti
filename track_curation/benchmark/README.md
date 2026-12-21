@@ -5,6 +5,40 @@ DTI 벤치마크의 출발 데이터이고, 병합(같은 쌍 합치기)은 아�
 
 작업 기록은 `.scratch/benchmark-dataset/` 의 맵과 티켓에 있습니다.
 
+## 데이터셋의 기준은 큐레이션 측정 표입니다
+
+`data/all/splits/measurements.tsv` 입니다. 한 행이 측정 하나이고, 분할을 가르는 키를 전부
+들고 있습니다.
+
+| 열 | 무엇 |
+| --- | --- |
+| `inchikey_curated` | 리간드 동일성. 03 이 SMILES 에서 다시 계산한 키 |
+| `ligand_cluster`, `scaffold_id` | 리간드 유사도 묶음 (sphere 0.60, Bemis-Murcko) |
+| `protein_id`, `protein_group` | 단백질 동일성과 유사도 묶음 (MMseqs2 30 % + UniProt union) |
+| `measurement_type`, `value_nm`, `qualifier`, `p_value` | 측정값. 부등호를 따로 둡니다 |
+| `date_publication` | `temporal` 분할의 축 |
+
+**원본 `bindingdb_kdki.tsv` 는 기준이 아닙니다.** 큐레이션 키가 없기 때문입니다. BindingDB 가
+저장한 `Ligand InChI Key` 는 분자의 37.2 % 에서 입체층이 비어 있어서, 그 키로 묶으면 서로 다른
+분자의 측정이 한 쌍에 뭉칩니다. 2026-12-17 에 쌍 키를 `inchikey_curated` 로 바꾸면서
+`query_id` 의 39.0 % 가 다시 발급되었습니다. 근거는 `docs/BENCHMARK_PIPELINE.md` 7 절입니다.
+
+**쿼리와 분할이 정말 이 표 위에 서 있는지 확인합니다.** `13_verify_bundle.py` 가 검사 넷을
+돕니다. 2026-12-20 실행에서 전부 통과했습니다.
+
+| 검사 | 묻는 것 | 결과 |
+| --- | --- | --- |
+| L1 | 배정표의 `query_id` 집합이 쿼리 파일과 같은가 | 같습니다 (458,965) |
+| L2 | 쿼리의 `inchikey_curated` 가 모두 큐레이션 표에 있는가 | 458,965 / 458,965 |
+| L3 | (키, 측정 종류) 쌍이 모두 큐레이션 표에 있는가 | 458,965 / 458,965 |
+| L4 | 분할 열이 코드가 아는 9 종인가 | 같습니다 |
+
+> **주의: `measurement_type` 의 표기가 두 벌입니다.**
+> `05_build_split_tables.py` 는 BindingDB 표기를 그대로 받아 `Kd` 와 `Ki` 로 적고,
+> `07_make_queries.py` 와 `09b_view_08_for_05c.py` 는 `kd` 와 `ki` 로 적습니다. 큐레이션 표와
+> 쿼리 메타를 **이 열로 join 하면 조용히 0 행이 나옵니다.** 맞출 때까지는 양쪽을 소문자로
+> 내려서 비교하십시오. 2026-12-20 에 L3 검사가 이 어긋남을 처음 잡았습니다.
+
 ## 라이선스로 나눈 두 폴더
 
 `BindingDB_All` 은 단일 라이선스가 아닙니다. BindingDB 는 집계 데이터베이스이고, 행마다 출처가
@@ -39,13 +73,21 @@ DTI 벤치마크의 출발 데이터이고, 병합(같은 쌍 합치기)은 아�
 
 | | ChEMBL 제외 | **전체** |
 | --- | --- | --- |
-| 고유 쌍 | 136,733 | **412,973** |
-| 양성 비율 | 80.6 % | **69.2 %** |
-| 고유 리간드 | 84,705 | **230,525** |
-| 고유 단백질 | 2,417 | **6,217** |
+| 고유 쿼리 | 154,673 | **458,965** |
+| 양성 비율 | 87.2 % | **78.5 %** |
+| 고유 리간드 | 95,550 | **249,967** |
+| 고유 단백질 | 2,421 | **6,181** |
 
-전체를 쓰면 단백질이 2.6 배, 쌍이 3 배가 됩니다. 양성 편중도 80.6 % 에서 69.2 % 로
+리간드는 `inchikey_curated` 로 셉니다. 고유 SMILES 로 세면 95,652 와 250,465 입니다.
+`out/queries_summary.csv` 와 `file_guide.html` 은 SMILES 쪽을 셉니다. 전체에서 498 개가
+차이 나고, 그것은 서로 다른 SMILES 가 표준화 뒤 같은 키가 되는 경우입니다.
+
+전체를 쓰면 단백질이 2.6 배, 쿼리가 3.0 배가 됩니다. 양성 편중도 87.2 % 에서 78.5 % 로
 완화됩니다. ChEMBL 쪽에 음성이 상대적으로 많습니다.
+
+2026-12-16 에 라벨 경계를 `aligned` 로 바꾸면서 다시 쟀습니다. 그 전 값은 쌍 136,733 / 양성
+80.6 % 와 쌍 412,973 / 양성 69.2 % 였습니다. 두 열이 같은 방향으로 올랐으므로 ChEMBL 을
+넣는 근거는 그대로입니다.
 
 `nochembl` 쿼리 파일도 계속 만듭니다. **데모 10 쌍은 git 에 올라가므로 거기서만
 뽑아야 합니다.**
@@ -61,12 +103,14 @@ DTI 벤치마크의 출발 데이터이고, 병합(같은 쌍 합치기)은 아�
 2. `query_id` 가 **내용 해시**입니다 (`07_make_queries.py` 의 `query_id_of`).
    2026-11-27 까지는 소스 파일 안의 행 번호였습니다. 그러면 소스가 바뀔 때 같은 id 가
    다른 쌍을 가리켜, 전체본 배정표와 제외본 데모를 join 하면 조용히 엉뚱한 행이
-   붙습니다. 지금은 `(InChIKey, 서열 해시)` 에서 id 를 만들므로 어느 파일에서 뽑아도
-   같은 쌍은 같은 id 입니다.
+   붙습니다. 지금은 `(inchikey_curated, 서열 해시)` 에서 id 를 만들므로 어느 파일에서
+   뽑아도 같은 쌍은 같은 id 입니다. 2026-12-17 까지는 BindingDB 의 `ligand_inchikey` 를
+   썼습니다. 그 키는 분자 37.2 % 에서 입체층이 없어 같은 분자를 두 쌍으로 갈라 놓았고,
+   큐레이션 키로 바꾸면서 `query_id` 의 39.0 % 가 다시 발급되었습니다.
 
 07 과 08 을 두 번 돌려 산출물이 바이트 단위로 같은 것을 확인했습니다 (2026-11-27).
 
-받는 법은 둘입니다.
+받는 법은 셋입니다.
 
 ```bash
 # 1. 직접 만듭니다 (compute node, 약 20 분)
@@ -74,6 +118,9 @@ python3 06_split_license.py && python3 07_make_queries.py && python3 08_make_spl
 
 # 2. 이미 돌린 사람에게서 받습니다
 rsync -a <호스트>:<경로>/track_curation/benchmark/data/all/ data/all/
+
+# 3. Drive 묶음을 받습니다 (아래 "팀에 넘기는 묶음")
+rsync -a <내려받은 폴더>/data/ data/
 ```
 
 **남은 위험 두 가지.**
@@ -102,16 +149,52 @@ rsync -a <호스트>:<경로>/track_curation/benchmark/data/all/ data/all/
 | 6 | `06_split_license.py` | 라이선스로 세 갈래로 가름 | `data/all/bindingdb_kdki_{chembl,nochembl,bdbonly}.tsv` |
 | 7 | `07_make_queries.py` | 쌍으로 묶고 라벨을 정해 평가 쿼리로 | `data/all/bindingdb_all_queries{,_meta}.*` |
 | 7b | `07_make_queries.py --src ...nochembl.tsv --out-prefix bindingdb_nochembl_queries` | 데모 전용 ChEMBL 제외 쿼리 | `data/all/bindingdb_nochembl_queries{,_meta}.*` |
-| 8 | `08_make_splits.py` | train/cal/test 분할 5 종 배정 | `data/all/splits_assignment.tsv`, `data/all/splits_summary.tsv` |
+| 8 | `08_make_splits.py` | train/cal/test 분할 **9 종** 배정. 분할 정의는 여기 하나뿐입니다 | `data/all/splits_assignment.tsv`, `data/all/splits_summary.tsv` |
 | 3 | `03_standardize_ligands.py` | 고유 SMILES 표준화, 큐레이션 InChIKey, 리간드 클러스터 | `data/all/ligands_curated.tsv`, `data/all/ligand_clusters.tsv` |
 | 4 | `04_group_proteins.py` | 고유 서열 묶기, 플래그, MMseqs2 클러스터 30·50 % | `data/all/proteins_grouped.tsv`, `data/all/proteins.fasta` |
-| 5 | `05_build_split_tables.py` | 쌍 병합 (정확값 중앙값), 퍼짐, 분할 8 종, 공유용 표 | `data/all/splits/` |
+| 5 | `05_build_split_tables.py` | 쌍 병합 (정확값 중앙값), 퍼짐, 깃발, 클러스터 열. **분할은 만들지 않습니다** (2026-12-17) | `data/all/splits/` |
 | 5b | `05b_spread_digest.py` | 퍼짐 큰 쌍을 한 줄로 접고 의심 유형을 붙임 | `data/all/splits/pairs_flagged_spread_top.tsv` |
 | 5c | `05c_leakage_check.py` | 분할이 실제로 신규성을 만드는지 측정 | `out/leakage_check.csv`, `figures/split_novelty.png` |
+| 5c-08 | `05c_leakage_check.py --pairs data/all/splits/pairs_08.tsv` | 같은 측정을 **08 쿼리 평면**에. 바구니가 읽는 것은 이쪽입니다 | `out/leakage_check_08.csv`, `out/novelty_per_entity_08.tsv` |
 | 5d | `05d_embed_clusters.py` | 클러스터와 분할을 PCA·t-SNE·UMAP 2 차원 지도로 그림 | `figures/{ligand,protein}_embedding.png`, `data/all/splits/embedding_*.tsv` |
 | 11 | `11_curation_report.py` | 탭 세 개짜리 큐레이션 리포트 | `curation_report.html` |
 | 9 | `09_make_demo.py` | 데모용 10 쌍 | `data/bindingdb_kdki_10.jsonl`, `..._meta.tsv` |
+| 9b | `09b_view_08_for_05c.py` | 배정표를 05c 가 읽는 쌍 표 모양으로 폄 | `data/all/splits/pairs_08.tsv` |
+| 9c | `09c_make_agent_eval.py` | 에이전트 트랙이 쓸 평가 부분집합 | `data/agent_eval_*.jsonl` |
 | 10 | `10_file_guide.py` | 이 폴더 안내서를 만듦. 숫자는 전부 디스크에서 셉니다 | `file_guide.html`, `out/license_split.csv`, `out/queries_summary.csv` |
+| 12 | `12_make_bundle.py` | 팀에 넘길 묶음을 모으고 sha256 을 적음 | `data/all/bundle/` |
+| 13 | `13_verify_bundle.py` | 묶음 해시 대조 + 계보 검사 L1-L4 | (화면 출력, 종료 코드) |
+
+### 5c 를 08 평면에 돌리는 법
+
+`05c_leakage_check.py` 는 `data/all/splits/pairs.tsv`, 곧 **05 의 쌍 평면**을 기본 입력으로
+받습니다. 그런데 두 트랙이 평가하는 곳은 **08 의 쿼리 평면**이고, `track_ml-baselines` 의
+분위수 바구니가 읽는 파일도 `out/novelty_per_entity_08.tsv` 입니다. 그래서 08 평면을
+`pairs.tsv` 모양으로 바꾸는 단계가 하나 더 있습니다.
+
+```bash
+# 1. 08 평면을 pairs.tsv 모양으로. 열은 inchikey_curated, ligand_smiles, 분할 7 개입니다
+python 09b_view_08_for_05c.py     --out data/all/splits/pairs_08.tsv
+
+# 2. 그 view 를 재니다. 단백질 축은 건너뜁니다 (아래 참조)
+python 05c_leakage_check.py --include-chirality     --pairs data/all/splits/pairs_08.tsv     --out out/leakage_check_08.csv     --per-entity out/novelty_per_entity_08.tsv     --ligand-splits random,cold_drug,cold_both,temporal,cold_drug_cluster,cold_scaffold     --protein-splits '' --sample 0 --train-sample 0 --procs 16
+```
+
+세 가지를 기억해야 합니다.
+
+1. **`--include-chirality` 를 `features.py` 와 맞추십시오.** 이 축은 모델이 보는 시야를
+   서술하는 것입니다. 한쪽만 입체를 보면 서술이 다른 모델 이야기가 됩니다.
+   `track_ml-baselines/config/default.yaml` 의 `features.ligand.include_chirality` 가
+   기준입니다.
+2. **`--sample 0 --train-sample 0` 이어야 합니다.** 바구니 경계는 전수에서 나와야 하고,
+   보정 때와 에이전트 때가 같은 기준 집합을 써야 합니다.
+3. **단백질 축은 못 돕니다.** 쿼리 메타가 `uniprot_swissprot` 는 들고 있는데 `protein_id` 는
+   없고, 05c 가 그것으로 `proteins.fasta` 헤더를 찾습니다. 그래서 `--protein-splits ''`
+   입니다. 열린 티켓입니다.
+
+**그 join 은 2026-12-20 에 저장소로 옮겼습니다.** `09b_view_08_for_05c.py` 입니다. 그 전까지
+`.scratch/split-protocol/scripts/` 에 있어서 clone 한 사람에게는 이 단계가 비어 있었습니다.
+위 명령의 경로도 그에 맞춰 고쳤습니다.
 
 번호 3, 4, 5 는 2026-12-03 에 다시 채웠습니다. 옛 `03_make_inputs.py` (Kd·Ki 별 input·map 4 파일) 와
 `04_make_demo_subset.py` 는 2026-11-27 에 지웠습니다. 라이선스 분리를 넣으면서 경로가
@@ -251,66 +334,108 @@ https://drive.google.com/drive/folders/1kp38b-HcRTRytpTDcTtZ1FGaNokrXdni
 ## 평가 쿼리 파일 (단계 7)
 
 `bindingdb_kdki_nochembl.tsv` 의 측정 243,031 건을 **(리간드, 서열) 쌍**으로 묶고 쌍마다 라벨을
-하나로 정합니다. 키는 InChIKey 와 서열 해시입니다.
+하나로 정합니다. 키는 `inchikey_curated` 와 서열 해시입니다.
+
+2026-12-17 실측입니다. 두 가지가 바뀌어서 이 표가 전과 다릅니다. 라벨 경계가 `centered`
+(316.2 - 3,162.3 nM) 에서 `aligned` (1,000 - 10,000 nM) 로 바뀌었고, 쌍 키가 BindingDB 의
+`ligand_inchikey` 에서 `inchikey_curated` 로 바뀌었습니다.
 
 | 걸러낸 것 | 측정·쌍 수 |
 | --- | --- |
 | 읽은 측정 (Kd 38,516 / Ki 204,515) | 243,031 |
-| 회색 구간 316.2 - 3,162.3 nM 이라 제외 | -36,363 |
+| 회색 구간 1,000 - 10,000 nM 이라 제외 | -23,681 |
 | 부등호가 경계를 가르지 못해 제외 | -9,545 |
+| `inchikey_curated` 가 비어 제외 | -828 |
 | 값이 0 이하 | -12 |
-| 라벨이 갈려 버린 쌍 | -1,261 |
-| **라벨이 정해진 고유 쌍** | **136,733** |
+| 라벨이 갈려 버린 쌍 | -1,040 |
+| **라벨이 정해진 고유 쌍** | **154,673** (양성 134,946 / 음성 19,727) |
+
+`inchikey_curated` 가 비는 측정은 SMILES 가 CXSMILES 확장이라 03 이 표준화하지 못한
+리간드입니다. **BindingDB 의 키로 되돌아가지 않고 버립니다.** 한 id 공간에 두 키가 섞이면
+고치려던 결함이 그대로 돌아옵니다.
 
 | 파일 | 행 | 크기 | 열 |
 | --- | --- | --- | --- |
-| `data/all/bindingdb_nochembl_queries.jsonl` | 136,733 | 100 MB | `query_id`, `smiles`, `sequence`, `truth` |
-| `data/all/bindingdb_nochembl_queries_meta.tsv` | 136,733 | 19 MB | `query_id` + 메타데이터 13 열 |
+| `data/all/bindingdb_nochembl_queries.jsonl` | 154,673 | 111 MB | `query_id`, `smiles`, `sequence`, `truth` |
+| `data/all/bindingdb_nochembl_queries_meta.tsv` | 154,673 | 25 MB | `query_id` + 메타데이터 14 열 |
 
 열이 네 개뿐인 이유는 `common/schema.py` 의 `Query` 가 그 네 개만 받기 때문입니다. 열을 더 넣으면
 `Query(**json.loads(line))` 이 터집니다. 메타데이터는 반드시 별 파일로 갑니다.
 
+아래는 2026-12-20 에 파일에서 직접 센 값입니다.
+
 | 항목 | 값 |
 | --- | --- |
-| 쌍 | 136,733 |
-| 고유 리간드 (묶기 그룹) | 84,705 |
-| 고유 단백질 (서열) | 2,417 |
-| **양성** | **110,257 (80.6 %)** |
-| 음성 | 26,476 |
-| Kd 로 라벨한 쌍 | 20,824 |
-| Ki 로 라벨한 쌍 | 115,909 |
+| 쌍 | 154,673 |
+| 고유 리간드 (SMILES) | 95,652 |
+| 고유 단백질 (서열) | 2,421 |
+| **양성** | **134,946 (87.2 %)** |
+| 음성 | 19,727 |
 
-> **경고: 양성이 80.6 % 입니다.**
-> 항상 "binds" 라고 답하는 baseline 이 risk 0.19 를 얻습니다. risk-coverage 와 AURC 를 읽을 때
+> **경고: 양성이 87.2 % 입니다.**
+> 항상 "binds" 라고 답하는 baseline 이 risk 0.13 을 얻습니다. risk-coverage 와 AURC 를 읽을 때
 > 이 선을 같이 그어야 합니다. 결과표에 balanced accuracy 와 양성 비율을 함께 적으십시오.
 > 2026-11-27 현재 이 분포를 손대지 않기로 했습니다. BindingDB 의 자연스러운 분포이기 때문입니다.
+> **이것은 ChEMBL 제외분 수치입니다.** 두 트랙이 쓰는 전체본은 양성 78.5 % 이고 baseline risk
+> 가 0.21 입니다. 제외분 쪽에 음성이 상대적으로 적습니다.
 
 ## 분할 배정 (단계 8)
 
-분할 5 종을 **파일 한 장**에 적습니다. 분할마다 train·cal·test 파일을 따로 쓰면 15 개 파일이
-되고 같은 서열이 15 번 중복됩니다.
+분할 **9 종**을 **파일 한 장**에 적습니다. 분할마다 train·cal·test 파일을 따로 쓰면 27 개 파일이
+되고 같은 서열이 27 번 중복됩니다.
 
 | 파일 | 행 | 크기 | 열 |
 | --- | --- | --- | --- |
-| `data/splits_assignment.tsv` | 136,733 | 4.8 MB | `query_id` + `random`, `cold_drug`, `cold_target`, `cold_both`, `temporal` |
-| `data/splits_summary.tsv` | 5 | 1 KB | 분할별 크기와 양성 비율 |
+| `data/all/splits_assignment.tsv` | 458,965 | 28 MB | `query_id` + `random`, `cold_drug`, `cold_target`, `cold_both`, `temporal`, `cold_drug_cluster`, `cold_scaffold`, `cold_target_cluster`, `cold_both_cluster` |
+| `data/all/splits_summary.tsv` | 9 | 1.3 KB | 분할별 크기, 양성 비율, Kd 비율, 검열 비율 |
+
+**열 순서에 기대지 마십시오.** 새 분할은 뒤에 붙입니다. ML 트랙의 `common_io.py` 는 `query_id`
+가 아닌 열을 전부 분할로 읽으므로 열이 늘어도 고칠 것이 없습니다.
 
 값은 `train`, `cal`, `test`, `drop` 넷입니다. `drop` 은 그 분할에서 쓸 수 없는 쌍입니다.
 
-| 분할 | train | cal | test | drop | test 양성 |
-| --- | --- | --- | --- | --- | --- |
-| `random` | 82,039 | 27,347 | 27,347 | 0 | 80.6 % |
-| `cold_drug` | 82,040 | 27,346 | 27,347 | 0 | 81.4 % |
-| `cold_target` | 82,080 | 27,326 | 27,327 | 0 | 80.7 % |
-| `cold_both` | 82,874 | 3,404 | 3,404 | **47,051** | 86.3 % |
-| `temporal` | 124,148 | 6,282 | 6,283 | 20 | 78.7 % |
+비율은 train 0.70 / cal 0.15 / test 0.15 입니다 (2026-12-17 재생성). 아래 수는 2026-12-20 에
+`splits_summary.tsv` 에서 그대로 옮긴 것입니다.
 
-`cold_both` 가 47,051 쌍을 버리는 것은 리간드와 단백질 중 한쪽만 train 쪽인 쌍을 어느 편에도
-둘 수 없기 때문입니다. `temporal` 의 drop 20 은 `date_publication` 에서 연도를 읽지 못한 쌍입니다.
+| 분할 | train | cal | test | drop | test 양성 | test 단백질 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `random` | 321,275 | 68,845 | 68,845 | 0 | 78.5 % | 3,396 |
+| `cold_drug` | 321,276 | 68,844 | 68,845 | 0 | 79.0 % | 3,120 |
+| `cold_target` | 321,283 | 68,841 | 68,841 | 0 | 79.7 % | 1,499 |
+| `cold_both` | 316,245 | 6,542 | 6,543 | **129,635** | 79.3 % | **417** |
+| `temporal` | 432,952 | 7,059 | 7,060 | 11,894 | **84.1 %** | **196** |
+| `cold_drug_cluster` | 321,248 | 68,838 | 68,839 | 40 | 78.6 % | 3,278 |
+| `cold_scaffold` | 321,276 | 68,844 | 68,845 | 0 | 80.6 % | 2,925 |
+| `cold_target_cluster` | 338,017 | 60,474 | 60,474 | 0 | 81.6 % | 975 |
+| `cold_both_cluster` | 329,913 | 5,159 | 5,160 | **118,733** | 76.3 % | 456 |
+
+`cold_both` 와 `cold_both_cluster` 가 쌍을 크게 버리는 것은 리간드와 단백질 중 한쪽만 train
+쪽인 쌍을 어느 편에도 둘 수 없기 때문입니다. `temporal` 의 drop 11,894 는
+`date_publication` 에서 연도를 읽지 못한 쿼리입니다. `cold_drug_cluster` 의 40 건은 SMILES 가
+CXSMILES 확장이라 `inchikey_curated` 가 비어 03 의 클러스터 표에서 찾을 수 없는 쿼리입니다.
+**2026-12-17 쌍 키 교체 전에는 이 수가 1,451 이었습니다.** 큐레이션 키로 바꾸면서 클러스터
+표와 쿼리가 같은 키 공간에 들어와 거의 사라졌습니다.
+
+**`cold_both` 의 cal 과 test 는 각각 전체의 1.4 % 뿐입니다.** 두 축을 모두 가르므로 holdout 이
+`(1 - 0.7**0.5)**2` 로 줄어듭니다. test 단백질이 417 종이라 단백질 축의 유효 표본은 그 숫자이지
+쌍 6,543 개가 아닙니다. **이 분할의 수치는 신뢰구간을 같이 적어야 합니다.** `temporal` 은 더
+얇아서 196 종입니다.
+
+**temporal 의 양성 비율만 5.7 pp 어긋납니다** (train 78.4 % 대 test 84.1 %). 나머지 여덟은
+76 ~ 82 % 입니다. temporal 에서 coverage 가 깨지면 신규성 탓인지 라벨 분포 탓인지 이
+표만으로는 가릴 수 없습니다. 분할마다 기준선을 따로 그어야 합니다.
 
 스크립트가 **누수 점검을 직접 합니다.** cold 분할의 train 과 test 가 키를 공유하면 종료 코드가
-0 이 아닙니다. 현재 네 검사 모두 공유 0 입니다. ML 트랙의 `src/splits.py` 가 같은 점검을
-독립적으로 한 번 더 합니다.
+0 이 아닙니다. 검사는 17 개이고 (`cold_drug`, `cold_target` 각 1, `cold_both` 2,
+`cold_drug_cluster`, `cold_scaffold`, `cold_target_cluster` 각 3, `cold_both_cluster` 4)
+2026-12-20 재실행에서 **전부 공유 0** 입니다. ML 트랙의 `src/splits.py` 가 독립적으로 한 번
+더 봅니다.
+
+**유사도 분할의 묶음은 클러스터 id 만으로 하지 않습니다.** 같은 분자가 양쪽에 설 수 있기
+때문입니다. BindingDB 의 같은 InChIKey 가 SMILES 두 개를 들고 있고 그 둘이 표준화 뒤 다른
+`inchikey_curated` 가 되면 scaffold 도 sphere 도 갈라집니다. 이 쿼리 세트에서 scaffold 는
+리간드 그룹 1,802 개 (쿼리 8,340 건), sphere 는 43 개 (쿼리 189 건) 가 그렇습니다. 그래서
+`ligand_groups()` 의 연결 요소에 InChIKey·SMILES·클러스터 id **세 노드를 모두** 넣습니다.
 
 리간드는 **InChIKey 와 SMILES 를 둘 다** 보고 묶습니다. BindingDB 에 같은 SMILES 가 InChIKey
 두 개를 들고 있는 행이 2 건 있어서, InChIKey 만으로 묶으면 같은 분자가 train 과 test 에 함께
@@ -322,14 +447,80 @@ https://drive.google.com/drive/folders/1kp38b-HcRTRytpTDcTtZ1FGaNokrXdni
 ```python
 import json, pandas as pd
 
-q = pd.DataFrame(json.loads(l) for l in open("data/all/bindingdb_nochembl_queries.jsonl"))
-a = pd.read_csv("data/splits_assignment.tsv", sep="\t")
+q = pd.DataFrame(json.loads(l) for l in open("data/all/bindingdb_all_queries.jsonl"))
+a = pd.read_csv("data/all/splits_assignment.tsv", sep="\t")
 df = q.merge(a, on="query_id", validate="one_to_one")
 
 train = df[df.cold_target == "train"]
 cal   = df[df.cold_target == "cal"]
 test  = df[df.cold_target == "test"]
 ```
+
+## 팀에 넘기는 묶음 (단계 12-13)
+
+`12_make_bundle.py` 가 저장소의 폴더 구조를 **그대로** 흉내 낸 폴더를 만듭니다. 받은 사람이
+`data/` 를 자기 `track_curation/benchmark/data/` 위에 덮으면 경로를 하나도 고치지 않고 코드가
+돕니다. 복사가 아니라 하드링크라 공간을 쓰지 않습니다.
+
+```bash
+sbatch -A rsc -p cpu-core -c 1 --mem=8G -t 01:00:00 --wrap 'python 12_make_bundle.py'
+```
+
+2026-12-20 실행 결과는 파일 10 개, 합계 1,304 MB 입니다.
+
+| 파일 | 크기 | 줄 | `08` 이 읽나 |
+| --- | ---: | ---: | --- |
+| `splits/measurements.tsv` | 577 MB | 719,872 | 아니오 |
+| `bindingdb_all_queries.jsonl` | 300 MB | 458,965 | 예 |
+| `bindingdb_all_queries_meta.tsv` | 76 MB | 458,965 | 예 |
+| `splits_assignment.tsv` | 28 MB | 458,965 | 아니오 |
+| `splits_summary.tsv` | 1.3 KB | 9 | 아니오 |
+| `ligands_curated.tsv` | 196 MB | 280,017 | 예 |
+| `ligand_clusters.tsv` | 45 MB | 277,696 | 예 |
+| `proteins_grouped.tsv` | 1 MB | 6,628 | 예 |
+| `proteins.fasta` | 4 MB | 74,263 | 예 |
+| `splits/pairs_08.tsv` | 78 MB | 458,965 | 아니오 |
+
+`--with-raw` 로 원본 `bindingdb_kdki.tsv` 를, `--with-pairs` 로 쌍 수준 `pairs.tsv` 를 더
+넣습니다. **`08` 을 다시 돌리는 데 필요한 것은 여섯 개뿐이고 RDKit 과 MMseqs2 는 필요
+없습니다.**
+
+받은 쪽에서 할 일입니다.
+
+```bash
+# 해시와 계보를 확인합니다
+python 13_verify_bundle.py --bundle <내려받은 폴더>
+
+# 동결한 분할을 다시 만들어 바이트 단위로 대조합니다
+python 08_make_splits.py --out-dir /tmp/repro
+cmp /tmp/repro/splits_assignment.tsv data/all/splits_assignment.tsv
+```
+
+2026-12-20 에 이 재현을 실제로 돌렸습니다 (SLURM 8696772, 70 초). 배정표가 **바이트 단위로
+같고** 누수 검사 17 개가 전부 공유 0 입니다.
+
+### 자기 분할 만들기
+
+규칙은 그대로 두고 손잡이만 바꿉니다. **동결본을 덮어쓰지 않게 `--out-dir` 을 주십시오.**
+
+```bash
+python 08_make_splits.py --seed 7 --out-dir data/all/splits_seed7
+python 08_make_splits.py --train-fraction 0.6 --out-dir data/all/splits_60
+python 08_make_splits.py --cutoff-year 2023 --out-dir data/all/splits_cut2023
+```
+
+| 손잡이 | 기본 | 무엇을 바꾸나 |
+| --- | --- | --- |
+| `--seed` | 42 | 그룹을 어느 칸에 넣을지. 분할 정의는 그대로입니다 |
+| `--train-fraction` | 0.7 | train 비중. 나머지가 holdout 이고 cal 과 test 로 반 갈립니다 |
+| `--test-fraction-of-holdout` | 0.5 | holdout 을 cal 과 test 로 가르는 비율 |
+| `--cutoff-year` | 2025 | `temporal` 의 경계. 이 연도 이상이 holdout |
+
+**`cold_both` 와 `cold_both_cluster` 는 `--train-fraction` 을 제곱근으로 씁니다.** 두 축을 각각
+가르기 때문입니다. `temporal` 은 이 값을 아예 읽지 않습니다. 경계 연도가 크기를 정합니다.
+
+**분할을 새로 만들면 누출을 다시 재야 합니다.** 분할 이름이 cold 라고 해서 test 가 train 과
+다르다는 보장이 없습니다. 재는 법은 위 "5c 를 08 평면에 돌리는 법" 절에 있습니다.
 
 ## 데모용 10 쌍 (단계 9)
 

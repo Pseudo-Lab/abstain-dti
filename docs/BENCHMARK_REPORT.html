@@ -1175,10 +1175,18 @@ dl.kv dt{color:var(--text-secondary);font-family:'JetBrains Mono',monospace;font
   </div>
 
   <div class="note warn lvl-3">
-    <h4>검토할 지점: 분할 체계가 둘입니다</h4>
-    <p><code>05_build_split_tables.py</code> 가 <strong>쌍 단위 8 종</strong>을 만들고 <code>08_make_splits.py</code> 가
-    <strong>조건용 5 종</strong> (<code>random</code>, <code>cold_drug</code>, <code>cold_target</code>, <code>cold_both</code>, <code>temporal</code>) 을 만듭니다.
-    전자는 쌍 557,177 개에, 후자는 쿼리 412,973 개에 걸립니다. <strong>서로 어떤 관계인지 문서에 없습니다.</strong></p>
+    <h4>해결됨: 분할 체계를 하나로 합쳤습니다 (2026-12-17)</h4>
+    <p>한동안 둘이었습니다. <code>05_build_split_tables.py</code> 가 쌍 단위 8 종을, <code>08_make_splits.py</code> 가
+    조건용 7 종을 따로 그었습니다. <strong>정의가 두 벌이던 동안 둘은 조용히 어긋났습니다.</strong>
+    두 평면에 다 있는 리간드 249,967 개 가운데 <code>cold_drug</code> 의 칸이 같은 것은 <strong>43.5 % 뿐이었습니다.</strong></p>
+    <p>지금 <code>05</code> 는 쌍 수준 <strong>사실만</strong> 적습니다 (대표값, 퍼짐, 개수, 깃발, 클러스터 id). 분할 열이 없습니다.
+    <code>08</code> 이 <strong>분할 9 종</strong>을 만들고 정의가 있는 유일한 곳입니다
+    (<code>random</code>, <code>cold_drug</code>, <code>cold_target</code>, <code>cold_both</code>, <code>temporal</code>,
+    <code>cold_drug_cluster</code>, <code>cold_scaffold</code>, <code>cold_target_cluster</code>, <code>cold_both_cluster</code>).</p>
+    <p>08 이 막혀 있던 두 칸도 같은 날 열렸습니다. 쿼리 메타에 <code>protein_group</code> 열이 없는 것은 그대로인데
+    그 열이 필요 없었습니다. <code>proteins.fasta</code> 의 헤더가 <code>protein_id</code> 이고 본문이 그 서열이므로,
+    서열을 정규화해 해시하면 04 의 표로 바로 건너갑니다. <strong>그래서 05 에만 있던 분할이 하나도 남지 않았습니다.</strong>
+    씨앗 불일치도 사라졌습니다. 05 가 분할을 만들지 않으므로 씨앗은 08 의 42 하나입니다.</p>
     <p>그리고 <code>05_build_split_tables.py:247</code> 의 docstring 이 12.9 % 라고 적었는데 커밋된 csv 는 10.10 % 입니다. 어느 쪽인지 확인해야 합니다.
     <code>05c_leakage_check.py:19</code> 의 "Ru et al. (PLoS Comput Biol, 2026-11-10)" 인용은 찾지 못했습니다. 찾거나 지워야 합니다.</p>
   </div>
@@ -1381,32 +1389,38 @@ dl.kv dt{color:var(--text-secondary);font-family:'JetBrains Mono',monospace;font
   <p>경로는 <code>track_ml-baselines/config/default.yaml</code> 에 적혀 있고, <code>src/train.py</code> 가 그것을 읽습니다.
   분할은 이 트랙이 만들지 않습니다. <code>src/splits.py</code> 는 배정표를 <strong>점검만</strong> 합니다.</p>
 
-  <div class="pathbox">track_curation/benchmark/data/all/bindingdb_all_queries.jsonl       271 MB   412,973 lines
-track_curation/benchmark/data/all/bindingdb_all_queries_meta.tsv    58 MB   14 columns
-track_curation/benchmark/data/all/splits_assignment.tsv             16 MB   5 split columns</div>
+  <div class="pathbox">track_curation/benchmark/data/all/bindingdb_all_queries.jsonl       300 MB   458,965 lines
+track_curation/benchmark/data/all/bindingdb_all_queries_meta.tsv     76 MB   15 columns
+track_curation/benchmark/data/all/splits_assignment.tsv              28 MB   9 split columns</div>
 
   <div class="tscroll">
   <table>
     <caption>조건 A, B, C, D 가 모두 같은 쿼리 파일을 읽습니다. 쿼리가 다르면 조건 비교가 성립하지 않습니다<a class="rf" href="#r16">16</a><a class="rf" href="#r17">17</a></caption>
     <thead><tr><th>File</th><th>One row is</th><th>Columns</th><th class="num">Rows</th></tr></thead>
     <tbody>
-      <tr><td><code>bindingdb_all_queries.jsonl</code></td><td>쿼리 하나</td><td><code>query_id</code>, <code>smiles</code>, <code>sequence</code>, <code>truth</code></td><td class="num">412,973</td></tr>
-      <tr><td><code>bindingdb_all_queries_meta.tsv</code></td><td>같은 쿼리의 메타데이터</td><td><code>measurement_type</code>, <code>value_nm</code>, <code>qualifier</code>, <code>n_measurements</code>, <code>label_source</code>, <code>ligand_inchikey</code>, <code>chembl_id</code>, <code>target_name</code>, <code>uniprot_swissprot</code>, <code>organism</code>, <code>curation_source</code>, <code>pmid</code>, <code>date_publication</code></td><td class="num">412,973</td></tr>
-      <tr><td><code>splits_assignment.tsv</code></td><td>쿼리 하나의 분할 배정</td><td><code>random</code>, <code>cold_drug</code>, <code>cold_target</code>, <code>cold_both</code>, <code>temporal</code></td><td class="num">412,973</td></tr>
+      <tr><td><code>splits/measurements.tsv</code></td><td><strong>측정 하나. 데이터셋의 기준입니다</strong></td><td><code>inchikey_curated</code>, <code>ligand_cluster</code>, <code>scaffold_id</code>, <code>protein_id</code>, <code>protein_group</code>, <code>measurement_type</code>, <code>value_nm</code>, <code>qualifier</code>, <code>p_value</code>, <code>date_publication</code> 외</td><td class="num">719,872</td></tr>
+      <tr><td><code>bindingdb_all_queries.jsonl</code></td><td>쿼리 하나</td><td><code>query_id</code>, <code>smiles</code>, <code>sequence</code>, <code>truth</code></td><td class="num">458,965</td></tr>
+      <tr><td><code>bindingdb_all_queries_meta.tsv</code></td><td>같은 쿼리의 메타데이터</td><td><code>measurement_type</code>, <code>value_nm</code>, <code>qualifier</code>, <code>n_measurements</code>, <code>label_source</code>, <code>ligand_inchikey</code>, <code>chembl_id</code>, <code>target_name</code>, <code>uniprot_swissprot</code>, <code>organism</code>, <code>curation_source</code>, <code>pmid</code>, <code>date_publication</code>, <code>inchikey_curated</code></td><td class="num">458,965</td></tr>
+      <tr><td><code>splits_assignment.tsv</code></td><td>쿼리 하나의 분할 배정</td><td><code>random</code>, <code>cold_drug</code>, <code>cold_target</code>, <code>cold_both</code>, <code>temporal</code>, <code>cold_drug_cluster</code>, <code>cold_scaffold</code>, <code>cold_target_cluster</code>, <code>cold_both_cluster</code></td><td class="num">458,965</td></tr>
     </tbody>
   </table>
   </div>
 
   <div class="lvl-2">
     <dl class="kv">
-      <dt>양성 비율</dt><dd>285,773 양성 / 127,200 음성 = 69.2 %</dd>
-      <dt>라벨 출처</dt><dd>정확값 341,991 &middot; 약한 검열 56,871 &middot; 강한 검열 14,111</dd>
-      <dt>개체</dt><dd>리간드 230,525 &middot; 표적 6,217</dd>
-      <dt>씨앗</dt><dd>42 &middot; train 0.60, 보류의 절반이 test &middot; temporal 경계 2025</dd>
+      <dt>양성 비율</dt><dd>360,399 양성 / 98,566 음성 = <strong>78.5 %</strong></dd>
+      <dt>라벨 출처</dt><dd>정확값 384,970 &middot; 약한 검열 58,403 &middot; 강한 검열 15,592</dd>
+      <dt>개체</dt><dd>리간드 249,967 (<code>inchikey_curated</code> 기준. 고유 SMILES 는 250,465 이고 <code>out/queries_summary.csv</code> 와 <code>file_guide.html</code> 은 그쪽을 셉니다) &middot; 표적 6,181</dd>
+      <dt>씨앗</dt><dd>42 &middot; train 0.70, 보류의 절반이 test &middot; temporal 경계 2025</dd>
     </dl>
-    <p class="lvl-3">2026-11-27 에 ChEMBL 제외분 136,733 쌍에서 전체 412,973 쌍으로 바꿨습니다. ChEMBL 데이터를 <strong>쓰는 것</strong>은 라이선스상 문제가 없고
-    <strong>싣는 것</strong>만 문제입니다. 전체를 쓰면 단백질이 2,417 종에서 6,217 종으로, 양성 비율이 80.6 % 에서 69.2 % 로 바뀝니다.
+    <p class="lvl-3">데이터가 두 번 바뀌었습니다. 2026-11-27 에 ChEMBL 제외분 136,733 쌍에서 전체 412,973 쌍으로,
+    2026-12-16 에 라벨 경계를 <code>aligned</code> 로 바꾸면서 쿼리 434,080 개가 되었고, 2026-12-17 에 쌍 키를 <code>inchikey_curated</code> 로 바꾸면서 <strong>458,965 개</strong>가 되었습니다. ChEMBL 데이터를 <strong>쓰는 것</strong>은 라이선스상 문제가 없고
+    <strong>싣는 것</strong>만 문제입니다. 전체를 쓰면 단백질이 2,417 종에서 6,181 종이 됩니다.
     <strong>그 전에 계산한 결과는 비교 대상이 아닙니다.</strong><a class="rf" href="#r16">16</a></p>
+    <p class="lvl-3"><strong>양성 비율이 69.2 % 에서 78.0 % 로 올랐습니다.</strong> <code>aligned</code> 는 pAffinity 6.0 이상을 bind,
+    5.0 이하를 unbind 로 보고 사이를 버립니다. 그 전 <code>centered</code> 경계에서 6.0 ~ 6.5 에 묶여 있던 쌍 52,838 개가 bind 로 들어왔고
+    5.0 ~ 5.5 의 31,731 개가 회색으로 빠졌습니다. bind 만 답하는 모델이 coverage 0.78 을 공짜로 얻으므로,
+    바구니별 coverage 그림에 그 기준선을 같이 그어야 합니다.</p>
   </div>
 
   <h3 style="margin-top:36px">에이전트 트랙</h3>
@@ -1558,7 +1572,7 @@ docs/literature/data/browser_proteins.json  2.1 MB   cluster browser input</div>
     <li id="r14"><code>05l_purge_cost.py</code> 가 train 을 깎을 때의 손실을 잽니다 &rarr; <code>purge_cost_ligand.tsv</code>, <code>purge_cost_protein.tsv</code></li>
     <li id="r15"><code>06_split_license.py</code> 가 라이선스로 세 파일로 갈라 적습니다 (ChEMBL 유래 479,689 건, 66.37 %) &rarr; <code>out/license_split.csv</code></li>
     <li id="r16"><code>07_make_queries.py</code> 가 조건 A, B, C, D 가 공유하는 쿼리를 만듭니다 &rarr; <code>bindingdb_all_queries.jsonl</code>, <code>out/queries_summary.csv</code></li>
-    <li id="r17"><code>08_make_splits.py</code> 가 조건용 분할 5 종을 만듭니다 &rarr; <code>splits_assignment.tsv</code>, <code>out/splits_summary.tsv</code></li>
+    <li id="r17"><code>08_make_splits.py</code> 가 조건용 분할 9 종을 만듭니다 &rarr; <code>splits_assignment.tsv</code>, <code>out/splits_summary.tsv</code></li>
     <li id="r18"><code>docs/BENCHMARK_PIPELINE.md</code>. 이 보고서의 원장입니다. 커밋된 파일에 없는 수치 (고립도 단계별 집계, 겹치는 cal 의 재배정 결과, 한 그룹 최대 등록번호) 는 여기서 왔고, 다시 쓰려면 해당 스크립트를 그 설정으로 다시 돌려야 합니다</li>
   </ol>
 
@@ -1770,20 +1784,20 @@ function setMxFocusable(on) {
 /* ---- 파일 설명. 크기는 2026-12-11 에 디스크에서 읽은 값입니다 ---- */
 var FX = [
  {g:'ZIP 1 · 머신러닝과 에이전트 입력', z:'zip 1', n:'bindingdb_all_queries.jsonl', pa:'track_curation/benchmark/data/all/', sz:'271 MB',
-  row:'쿼리 하나', nrows:'412,973 줄', by:'07_make_queries.py', rd:'ML 트랙, Agent 트랙',
+  row:'쿼리 하나', nrows:'458,965 줄', by:'07_make_queries.py', rd:'ML 트랙, Agent 트랙',
   cols:'query_id, smiles, sequence, truth',
   one:'조건 A, B, C, D 가 <strong>모두 이 파일을 읽습니다.</strong> 쿼리가 다르면 조건 비교가 성립하지 않습니다.',
-  more:'<p>같은 쌍의 측정을 합치고 라벨을 정한 결과입니다. 양성 285,773, 음성 127,200 으로 양성 비율 69.2 % 입니다. 리간드 230,525 개, 표적 6,217 개입니다.</p><p>라벨 출처는 정확값 341,991, 약한 검열 56,871, 강한 검열 14,111 입니다. 검열값에서 온 라벨이 17.2 % 이므로 <code>label_source</code> 를 같이 보십시오.</p><p>2026-11-27 에 ChEMBL 제외분 136,733 쌍에서 전체 412,973 쌍으로 바꿨습니다. <strong>그 전에 계산한 결과는 비교 대상이 아닙니다.</strong></p>'},
+  more:'<p>같은 쌍의 측정을 합치고 라벨을 정한 결과입니다. 양성 360,399, 음성 98,566 으로 양성 비율 78.5 % 입니다. 리간드 249,967 개, 표적 6,181 개입니다.</p><p>라벨 출처는 정확값 384,970, 약한 검열 58,403, 강한 검열 15,592 입니다. 검열값에서 온 라벨이 16.1 % 이므로 <code>label_source</code> 를 같이 보십시오.</p><p>2026-11-27 에 ChEMBL 제외분 136,733 쌍에서 전체 412,973 쌍으로, 2026-12-16 에 라벨 경계를 <code>aligned</code> 로 바꾸면서 쿼리 434,080 개로, 2026-12-17 에 쌍 키를 <code>inchikey_curated</code> 로 바꾸면서 <strong>458,965 개</strong>로 바꿨습니다. BindingDB 의 평면 키 하나가 큐레이션 키를 여럿 들고 있던 쌍 (최대 28 개) 이 갈라져 쿼리가 24,885 개 늘었습니다. <strong>그 전에 계산한 결과는 비교 대상이 아닙니다.</strong></p>'},
  {g:'ZIP 1 · 머신러닝과 에이전트 입력', z:'zip 1', n:'bindingdb_all_queries_meta.tsv', pa:'track_curation/benchmark/data/all/', sz:'58 MB',
-  row:'같은 쿼리의 메타데이터', nrows:'412,973 줄', by:'07_make_queries.py', rd:'ML 트랙 (temporal split), 분석',
+  row:'같은 쿼리의 메타데이터', nrows:'458,965 줄', by:'07_make_queries.py', rd:'ML 트랙 (temporal split), 분석',
   cols:'query_id, measurement_type, value_nm, qualifier, n_measurements, label_source, ligand_inchikey, chembl_id, target_name, uniprot_swissprot, organism, curation_source, pmid, date_publication',
   one:'쿼리 파일에는 열이 넷뿐이라 <strong>발행일이 없습니다.</strong> temporal split 이 이 파일을 씁니다.',
   more:'<p><code>qualifier</code> 와 <code>value_nm</code> 이 나뉘어 있습니다. 원본의 <code>"&gt;1000"</code> 이 두 칸이 된 것입니다. 기권 과제에서 검열값은 버릴 데이터가 아니라 약하게 결합한다는 증거입니다.</p><p><code>curation_source</code> 가 라이선스를 가릅니다. ChEMBL 유래가 측정의 66.37 % 입니다.</p>'},
  {g:'ZIP 1 · 머신러닝과 에이전트 입력', z:'zip 1', n:'splits_assignment.tsv', pa:'track_curation/benchmark/data/all/', sz:'17 MB',
-  row:'쿼리 하나의 분할 배정', nrows:'412,973 줄', by:'08_make_splits.py', rd:'ML 트랙',
-  cols:'query_id, random, cold_drug, cold_target, cold_both, temporal',
-  one:'조건용 <strong>분할 5 종</strong>입니다. 값은 <code>train</code> / <code>cal</code> / <code>test</code> 이고 <code>cold_both</code> 와 <code>temporal</code> 에만 <code>drop</code> 이 있습니다.',
-  more:'<p>씨앗 42, train 0.60, 보류의 절반이 test, temporal 경계는 2025 년입니다. <code>query_id</code> 가 내용 기반이라 <strong>누가 돌려도 같은 표가 나옵니다.</strong></p><p>머신러닝 트랙은 이 표를 만들지 않습니다. <code>src/splits.py</code> 가 크기, 양성 비율, id 대조, cold 누수를 <strong>점검만</strong> 합니다.</p><p><strong>주의.</strong> 쌍 단위 분할 8 종 (<code>pairs.tsv</code>) 과 이 5 종이 어떤 관계인지 문서에 없습니다. 검토할 지점입니다.</p>'},
+  row:'쿼리 하나의 분할 배정', nrows:'458,965 줄', by:'08_make_splits.py', rd:'ML 트랙',
+  cols:'query_id, random, cold_drug, cold_target, cold_both, temporal, cold_drug_cluster, cold_scaffold',
+  one:'조건용 <strong>분할 7 종</strong>입니다. 값은 <code>train</code> / <code>cal</code> / <code>test</code> 이고 <code>cold_both</code>, <code>temporal</code>, <code>cold_drug_cluster</code>, <code>cold_scaffold</code> 에 <code>drop</code> 이 있습니다.',
+  more:'<p>씨앗 42, train 0.70, 보류의 절반이 test, temporal 경계는 2025 년입니다. <code>query_id</code> 가 내용 기반이라 <strong>누가 돌려도 같은 표가 나옵니다.</strong></p><p>머신러닝 트랙은 이 표를 만들지 않습니다. <code>src/splits.py</code> 가 크기, 양성 비율, id 대조, cold 누수를 <strong>점검만</strong> 합니다.</p><p>쌍 단위 분할 8 종 (<code>pairs.tsv</code>) 과 리간드 축 6 종을 공유합니다. 05 에만 있는 것은 <code>cold_target_cluster</code> 와 <code>cold_both_cluster</code>, 08 에만 있는 것은 <code>temporal</code> 입니다. <strong>두 트랙이 쓰는 것은 이 표뿐입니다.</strong></p>'},
 
  {g:'ZIP 2 · 분할 표', z:'zip 2', n:'splits/pairs.tsv.gz', pa:'track_curation/benchmark/data/all/', sz:'54 MB (압축 전 482 MB)',
   row:'쌍 하나', nrows:'557,177 쌍, 38 열', by:'05_build_split_tables.py', rd:'회귀, 순위, conformal',

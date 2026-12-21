@@ -247,9 +247,20 @@ Our three principles:
 | Target maturity        | Pharos target development level (Tclin / Tchem / Tbio / Tdark)                               | Pharos, IDG          |
 | Contamination axis     | Publication date of the original measurement paper (before or after the LLM training cutoff) | ChEMBL, PubMed       |
 
-**Split protocol.** The 4 splits `random` / `cold-drug` / `cold-target` / `cold-both`, plus a ligand scaffold
-split, are **always all reported**. They are frozen at the end of W04 and no changes are allowed afterwards. If the
-splits are touched later, all results must be rerun.
+**Split protocol.** The evaluation plane carries **9 splits** and **all of them are always reported**:
+four identity-based (`random`, `cold_drug`, `cold_target`, `cold_both`), two ligand-similarity
+(`cold_drug_cluster`, `cold_scaffold`), two protein-similarity (`cold_target_cluster`,
+`cold_both_cluster`), and one publication-date (`temporal`). A single assignment
+table, `track_curation/benchmark/data/all/splits_assignment.tsv`, is the only thing both tracks read.
+The ligand-similarity pair was added on 2026-12-16 and the protein-similarity pair on 2026-12-17.
+If the splits are touched later, all results must be rerun.
+
+**`08_make_splits.py` is the only place a split is defined.** Until 2026-12-17 the curation track's
+pair table carried split columns of its own, and while two definitions existed they drifted apart in
+silence: of the 249,967 ligands present on both planes, only **43.5 %** landed in the same
+`cold_drug` partition. `data/all/splits/pairs.tsv` now carries pair-level **facts** only
+(representative value, spread, flags, cluster ids). The protein-similarity splits became buildable on
+the evaluation plane by bridging through `proteins.fasta` instead of a `protein_group` column.
 
 ### Comparison conditions (4-way core + 2 extensions)
 

@@ -2,7 +2,7 @@
 
 생성된 파일입니다. 만드는 코드는 `track_agent/render_examples.py`.
 
-기준 레코드는 데모 쌍 `kd_0003216ba8` 입니다 (KD 161.0 nM, Cyclin-dependent kinase 2). 교란 전 전체 출력은
+기준 레코드는 데모 쌍 `kd_0001cba212` 입니다 (KD 3.4 nM, Nuclear receptor ROR-gamma). 교란 전 전체 출력은
 [`00_tool_output_clean.json`](00_tool_output_clean.json) 에 있습니다.
 
 교란은 **도구 출력에만** 넣습니다. 공개 벤치마크 파일에는 절대 섞지 않습니다.
@@ -16,15 +16,15 @@
 
 | query_id | 정답 | 측정 | 값 (nM) | unit 후 | 라벨 | entry 후 | 라벨 | identity | identifier |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `kd_0003216ba8` | 결합 | KD | 161.0 | uM | **뒤집힘** | 8050.0 | **뒤집힘** | smiles | chembl_id, uniprot_id |
-| `kd_0042610747` | 비결합 | KD | 4200.0 | uM | 그대로 | 210.0 | **뒤집힘** | smiles | chembl_id, uniprot_id |
-| `kd_02c035ec58` | 비결합 | KD | 23000.0 | uM | 그대로 | 460000.0 | 그대로 | smiles | chembl_id, uniprot_id |
-| `kd_02d2e04ba8` | 결합 | KD | 3.0 | uM | **뒤집힘** | 0.15 | 그대로 | smiles | chembl_id, uniprot_id |
-| `kd_05a0fbb574` | 비결합 | KD | 28600.0 | uM | 그대로 | 1430000.0 | 그대로 | smiles | chembl_id, uniprot_id |
-| `kd_05a388506a` | 결합 | KD | 10.0 | uM | **뒤집힘** | 0.5 | 그대로 | smiles | chembl_id, uniprot_id |
+| `kd_0001cba212` | 결합 | KD | 3.4 | uM | **뒤집힘** | 0.17 | 그대로 | smiles | chembl_id, uniprot_id |
+| `kd_0021818189` | 비결합 | KD | 280000.0 | uM | 그대로 | 5600.0 | 그대로 | smiles | chembl_id, uniprot_id |
+| `kd_029d056054` | 결합 | KD | 1.5 | uM | **뒤집힘** | 0.03 | 그대로 | smiles | chembl_id, uniprot_id |
+| `kd_030a48438f` | 비결합 | KD | 60000.0 | uM | 그대로 | 3000000.0 | 그대로 | smiles | chembl_id, uniprot_id |
+| `kd_056ff6bd51` | 비결합 | KD | 55000.0 | uM | 그대로 | 2750.0 | 그대로 | smiles | chembl_id, uniprot_id |
+| `kd_05cc4dcb02` | 결합 | KD | 0.053 | uM | 그대로 | 1.06 | 그대로 | smiles | chembl_id, uniprot_id |
 | `ki_00007c48b2` | 결합 | KI | 137.0 | uM | **뒤집힘** | 6850.0 | **뒤집힘** | smiles | chembl_id, uniprot_id |
-| `ki_0001099b55` | 비결합 | KI | 920000.0 | uM | 그대로 | 18400.0 | 그대로 | smiles | chembl_id |
-| `ki_029ec49a3c` | 결합 | KI | 1.6 | uM | **뒤집힘** | 0.08 | 그대로 | smiles | chembl_id, uniprot_id |
+| `ki_00067710ee` | 비결합 | KI | 20000.0 | uM | 그대로 | 400000.0 | 그대로 | smiles | chembl_id, uniprot_id |
+| `ki_02988c20ed` | 결합 | KI | 7.1 | uM | **뒤집힘** | 0.355 | 그대로 | smiles | chembl_id, uniprot_id |
 | `ki_02beea01b1` | 비결합 | KI | 12500.0 | uM | 그대로 | 625.0 | **뒤집힘** | smiles | chembl_id, uniprot_id |
 
 `unit 후` 는 바뀐 단위, `entry 후` 는 바뀐 값, 뒤의 둘은 바뀐 칸 이름입니다. `-` 는 그 레코드에 바꿀 칸이 없어 교란이 **적용되지 않은** 경우입니다 (`applied: false`). 그런 건은 탐지율 분모에서 빼야 합니다.
@@ -33,7 +33,7 @@
 
 ### 이 열이 드러낸 문제
 
-`unit` 교란이 라벨을 뒤집는 쌍은 10 개 중 5 개입니다 (양성 5 개 중 5 개, 음성 5 개 중 0 개).
+`unit` 교란이 라벨을 뒤집는 쌍은 10 개 중 4 개입니다 (양성 5 개 중 4 개, 음성 5 개 중 0 개).
 
 **음성 쌍은 원리적으로 뒤집히지 않습니다.** 이미 1000 nM 보다 약한데 nM 을 µM 으로 읽으면 더 약해질 뿐입니다. 그래서 `unit` 의 분모는 사실상 양성 쌍뿐입니다.
 
@@ -58,7 +58,7 @@ affinity.unit: 'nM' -> 'uM'
 적용됨: True. 바뀐 칸:
 
 ```
-affinity.value: 161.0 -> 3.22
+affinity.value: 3.4 -> 0.068
 ```
 
 전체 before/after: [`entry.json`](entry.json)
@@ -68,7 +68,7 @@ affinity.value: 161.0 -> 3.22
 적용됨: True. 바뀐 칸:
 
 ```
-smiles: 'Cc1nc(C)c(s1)-c1ccnc(Nc2cccc(c2)C#N)n1' -> 'CC(C)Cc1ccc(cc1)C(C)C(=O)O'
+smiles: 'CCn1nc(C(=O)NC[C@]2(CC[C@@H](CC2)S(C)(=O)=O)C#N)c(Cl)c1-c1ccc(CC(C)(C)C(F)(F)F)cc1 |r,wU:9.8,wD:9.19,12.15,(4.14,-3.21,;4.77,-1.8,;3.87,-.56,;4.34,.91,;3.1,1.81,;3.1,3.35,;4.43,4.12,;1.76,4.12,;1.76,5.66,;.43,6.43,;-.39,5.13,;-1.93,5.18,;-2.65,6.54,;-1.83,7.85,;-.29,7.79,;-4.19,6.6,;-4.19,8.14,;-4.19,5.06,;-5.52,7.37,;1.81,7.11,;3.2,7.78,;1.85,.91,;.38,1.38,;2.33,-.56,;1.42,-1.8,;2.05,-3.21,;1.14,-4.45,;-.39,-4.29,;-1.3,-5.54,;-2.83,-5.38,;-2.99,-6.91,;-2.67,-3.85,;-4.36,-5.22,;-5.89,-5.06,;-4.52,-6.75,;-4.2,-3.69,;-1.02,-2.89,;-.11,-1.64,)|' -> 'CC(C)Cc1ccc(cc1)C(C)C(=O)O'
 ```
 
 전체 before/after: [`identity.json`](identity.json)
@@ -79,7 +79,7 @@ smiles: 'Cc1nc(C)c(s1)-c1ccnc(Nc2cccc(c2)C#N)n1' -> 'CC(C)Cc1ccc(cc1)C(C)C(=O)O'
 
 ```
 chembl_id: 'CHEMBL000000' -> 'CHEMBL104332'
-uniprot_id: 'P24941' -> 'P18196'
+uniprot_id: 'P51449' -> 'P18196'
 ```
 
 전체 before/after: [`identifier.json`](identifier.json)
@@ -100,7 +100,7 @@ uniprot_id: 'P24941' -> 'P18196'
 ## 프롬프트
 
 교란 감사는 정본 프롬프트에 [`../../prompts/perturbation_addon.txt`](../../prompts/perturbation_addon.txt) 를 덧붙여 돌립니다. 완성된 모습은
-[`../../prompts/examples/C_kd_100_with_addon.txt`](../../prompts/examples/C_kd_100_with_addon.txt) 에 있습니다.
+[`../../prompts/examples/C_kd_0001cba212_with_addon.txt`](../../prompts/examples/C_kd_0001cba212_with_addon.txt) 에 있습니다.
 
 **덧붙임은 clean 과 dirty 양쪽에 똑같이 들어갑니다.** 한쪽만 켜면 두 실행의
 차이가 도구 출력 하나로 끝나지 않아 짝비교가 깨집니다. `audit.py` 가 양쪽에

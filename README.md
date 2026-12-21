@@ -237,9 +237,20 @@ Explore → Design → Build → Test → Improve → Share
 | 타겟 성숙도 | Pharos target development level (Tclin / Tchem / Tbio / Tdark) | Pharos, IDG |
 | 오염 축 | 원측정 논문 발행일 (LLM 학습 cutoff 이전인지 이후인지) | ChEMBL, PubMed |
 
-**Split 프로토콜.** `random` / `cold-drug` / `cold-target` / `cold-both` 4종에 리간드 scaffold split을
-더해 **항상 전부 보고**합니다. W04 말에 동결하고 이후 변경을 금지합니다. split을 나중에 손대면 결과
-전체를 다시 돌려야 합니다.
+**Split 프로토콜.** 평가 평면의 분할은 **9종**이고 **항상 전부 보고**합니다.
+정체 기준 넷 (`random`, `cold_drug`, `cold_target`, `cold_both`), 리간드 유사도 둘
+(`cold_drug_cluster`, `cold_scaffold`), 단백질 유사도 둘 (`cold_target_cluster`,
+`cold_both_cluster`), 발행일 기준 하나 (`temporal`) 입니다. 배정표는
+`track_curation/benchmark/data/all/splits_assignment.tsv` 한 장이고, 두 트랙이 그것만 읽습니다.
+2026-12-16 에 리간드 유사도 둘을, 2026-12-17 에 단백질 유사도 둘을 더했습니다.
+split을 나중에 손대면 결과 전체를 다시 돌려야 합니다.
+
+**분할 정의가 있는 곳은 `08_make_splits.py` 하나입니다.** 2026-12-17 까지는 큐레이션 트랙의
+쌍 표도 자기 분할 열을 들고 있었고, 정의가 두 벌이던 동안 둘은 조용히 어긋났습니다. 두 평면에
+다 있는 리간드 249,967 개 가운데 `cold_drug` 의 칸이 같은 것은 **43.5 % 뿐이었습니다.** 지금
+`data/all/splits/pairs.tsv` 는 쌍 수준 **사실만** 들고 있습니다 (대표값, 퍼짐, 깃발, 클러스터
+id). 단백질 유사도 둘은 `proteins.fasta` 를 다리로 써서 평가 평면에서도 만들 수 있게
+되었습니다.
 
 ### 비교 대상 (4-way 코어 + 확장 2종)
 
