@@ -282,7 +282,12 @@ STYLE = """  :root{
   body{margin:0;background:var(--bg);color:var(--ink);
     font-family:'IBM Plex Sans KR',system-ui,sans-serif;line-height:1.7;
     font-size:15px;-webkit-text-size-adjust:100%}
-  .wrap{max-width:940px;margin:0 auto;padding:40px 22px 80px}
+  /* 2026-12-20 에 940 에서 넓혔습니다. 표가 넓습니다. 분할 표는 열이 여덟 개이고
+     묶음 안내서는 파일마다 열 이름을 최대 마흔 개까지 늘어놓습니다. 940 에서는 그것이
+     여러 줄로 접혀 읽기 어려웠습니다. 산문은 계속 읽을 수 있는 너비로 묶어 둡니다
+     (아래 .lead 와 p.desc). 긴 줄은 눈이 다음 줄 첫머리를 놓칩니다. */
+  .wrap{max-width:1280px;margin:0 auto;padding:40px 26px 80px}
+  .lead,p.desc,.warn,footer{max-width:900px}
   header{border-bottom:2px solid var(--ink);padding-bottom:18px;margin-bottom:8px}
   h1{font-size:25px;font-weight:600;margin:0 0 6px;letter-spacing:-.01em}
   .sub{color:var(--muted);font-size:13.5px}
