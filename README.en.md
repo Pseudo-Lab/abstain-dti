@@ -182,7 +182,7 @@ GitHub handles will be filled in at kickoff.
 | Role    | Name                                         | Responsibility                                                          |
 | ------- | -------------------------------------------- | ----------------------------------------------------------------------- |
 | Builder | [@ybaeus](https://github.com/ybaeus)    | Project lead, evaluation design, participates in ML & Calibration track |
-| Runner  | 하민주                                         | ML & Calibration                                                        |
+| Runner  | [@MinJu-Ha](https://github.com/MinJu-Ha)                                         | ML & Calibration                                                        |
 | Runner  | 최호재                                         | ML & Calibration                                                        |
 | Runner  | [박소정](https://github.com/sosopark92)        | ML & Calibration                                                        |
 | Runner  | [김시은](https://github.com/siuunni)           | ML & Calibration                                                        |

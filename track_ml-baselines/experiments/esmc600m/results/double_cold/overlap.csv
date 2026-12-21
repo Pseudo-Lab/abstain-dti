@@ -1,0 +1,7 @@
+left,right,test_rows,drug_overlap,protein_overlap,pair_overlap_rows,rows_with_seen_protein
+train,val,3281,0,0,0,0
+train,cal,4691,0,0,0,0
+train,test,3038,0,0,0,0
+val,cal,4691,0,0,0,0
+val,test,3038,0,0,0,0
+cal,test,3038,0,0,0,0

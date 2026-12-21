@@ -1,0 +1,17 @@
+{
+  "cohort_config_fingerprint": "b25a5c1b827facd6c078d5f6f9bc8efec47dc0e32160ab0f751ca7a7c6dcd22a",
+  "cohort_config": {
+    "seed": 42,
+    "train_fraction": 0.7,
+    "cal_fraction": 0.15,
+    "test_fraction": 0.15,
+    "endpoints": [
+      "Kd",
+      "Ki"
+    ],
+    "gray_low_px": 5.5,
+    "gray_high_px": 6.5,
+    "cutoff_px": 6.0,
+    "weak_bound_px": 5.0
+  }
+}

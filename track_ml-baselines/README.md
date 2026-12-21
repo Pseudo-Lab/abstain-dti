@@ -3,6 +3,7 @@
 조건 A는 **보정된 지도학습 베이스라인**입니다. LLM 조건(B·C·D)과 같은 평가 평면 위에서,
 "신뢰도가 정보를 담고 있을 때 risk-coverage 곡선이 어떻게 생겼는가"의 기준선을 제공합니다.
 
+
 지표 정의는 [`EVALUATION.md`](../results/benchmark/EVALUATION.md)를 따릅니다. 이 문서는
 조건 A 의 설계 근거와 단계별 절차를 다룹니다. 다섯 조건을 한 번에 보려면
 [`docs/PIPELINE.md`](../docs/PIPELINE.md) 를 보십시오.

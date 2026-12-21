@@ -174,7 +174,7 @@ W04 말에 희망과 적성을 반영해 트랙을 정합니다. 페어로 진�
 | Role | Name | 담당 |
 | --- | --- | --- |
 | Builder | [@ybaeus](https://github.com/ybaeus) | 프로젝트 리딩, 평가 설계, ML과 보정 트랙 참여 |
-| Runner | 하민주 | ML과 보정 |
+| Runner | [@MinJu-Ha](https://github.com/MinJu-Ha) | ML과 보정 |
 | Runner | [@hojae-m-choi](https://github.com/hojae-m-choi) | ML과 보정 |
 | Runner | [@sosopark92](https://github.com/sosopark92) | ML과 보정 |
 | Runner | [@siuunni](https://github.com/siuunni) | ML과 보정 |

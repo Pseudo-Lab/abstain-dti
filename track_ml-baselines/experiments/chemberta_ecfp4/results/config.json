@@ -1,0 +1,23 @@
+{
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "epochs": 45,
+  "automl_seconds": 300,
+  "target": "pIC50",
+  "source_scale_assumption": "ln(nM)",
+  "model_revisions": {
+    "DeepChem/ChemBERTa-77M-MLM": "ed8a5374f2024ec8da53760af91a33fb8f6a15ff",
+    "biohub/ESMC-600M": "5e366569e675ad5ae3512f66bf0b53ffe80ee83e"
+  },
+  "active_cutoff": 6,
+  "lightgbm_backend": "OpenCL GPU; PCI-mapped; max_bin=255",
+  "rdkit": "2026.09.2",
+  "transformers": "5.16.1",
+  "torch": "2.7.1+cu126",
+  "protein_pooling": "residue mean; full sequence in 2046-residue windows",
+  "status": "completed full run",
+  "run_id": "1796992297973911897"
+}
