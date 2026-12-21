@@ -164,6 +164,7 @@ rsync -a <내려받은 폴더>/data/ data/
 | 10 | `10_file_guide.py` | 이 폴더 안내서를 만듦. 숫자는 전부 디스크에서 셉니다 | `file_guide.html`, `out/license_split.csv`, `out/queries_summary.csv` |
 | 12 | `12_make_bundle.py` | 팀에 넘길 묶음을 모으고 sha256 을 적음 | `data/all/bundle/` |
 | 13 | `13_verify_bundle.py` | 묶음 해시 대조 + 계보 검사 L1-L4 | (화면 출력, 종료 코드) |
+| 14 | `14_file_guide_shared.py` | 받는 사람용 안내서. 구조 → 파일 → 재현 | `file_guide_shared.html` (저장소와 묶음 양쪽) |
 
 ### 5c 를 08 평면에 돌리는 법
 
@@ -463,27 +464,46 @@ test  = df[df.cold_target == "test"]
 돕니다. 복사가 아니라 하드링크라 공간을 쓰지 않습니다.
 
 ```bash
-sbatch -A rsc -p cpu-core -c 1 --mem=8G -t 01:00:00 --wrap 'python 12_make_bundle.py'
+sbatch -A rsc -p cpu-core -c 1 --mem=8G -t 01:00:00 --wrap \
+  'python 12_make_bundle.py && python 14_file_guide_shared.py'
 ```
 
-2026-12-20 실행 결과는 파일 10 개, 합계 1,304 MB 입니다.
+2026-12-20 실행 결과는 파일 11 개, 합계 1,846 MB 입니다. **차례가 파이프라인 순서입니다.**
 
-| 파일 | 크기 | 줄 | `08` 이 읽나 |
-| --- | ---: | ---: | --- |
-| `splits/measurements.tsv` | 577 MB | 719,872 | 아니오 |
-| `bindingdb_all_queries.jsonl` | 300 MB | 458,965 | 예 |
-| `bindingdb_all_queries_meta.tsv` | 76 MB | 458,965 | 예 |
-| `splits_assignment.tsv` | 28 MB | 458,965 | 아니오 |
-| `splits_summary.tsv` | 1.3 KB | 9 | 아니오 |
-| `ligands_curated.tsv` | 196 MB | 280,017 | 예 |
-| `ligand_clusters.tsv` | 45 MB | 277,696 | 예 |
-| `proteins_grouped.tsv` | 1 MB | 6,628 | 예 |
-| `proteins.fasta` | 4 MB | 74,263 | 예 |
-| `splits/pairs_08.tsv` | 78 MB | 458,965 | 아니오 |
+| 단계 | 파일 | 크기 | 줄 | `08` 이 읽나 |
+| --- | --- | ---: | ---: | --- |
+| 0 원본 | `bindingdb_kdki.tsv` | 541 MB | 722,720 | 아니오 |
+| 1 동일성 | `ligands_curated.tsv` | 196 MB | 280,017 | **예** |
+| 1 동일성 | `ligand_clusters.tsv` | 45 MB | 277,696 | **예** |
+| 1 동일성 | `proteins_grouped.tsv` | 1 MB | 6,628 | **예** |
+| 1 동일성 | `proteins.fasta` | 4 MB | 74,263 | **예** |
+| 2 기준 | `splits/measurements.tsv` | 577 MB | 719,872 | 아니오 |
+| 3 라벨 | `bindingdb_all_queries.jsonl` | 300 MB | 458,965 | **예** |
+| 3 라벨 | `bindingdb_all_queries_meta.tsv` | 76 MB | 458,965 | **예** |
+| 4 분할 | `splits_assignment.tsv` | 28 MB | 458,965 | 아니오 |
+| 4 분할 | `splits_summary.tsv` | 1.3 KB | 9 | 아니오 |
+| 4 분할 | `splits/pairs_08.tsv` | 78 MB | 458,965 | 아니오 |
 
-`--with-raw` 로 원본 `bindingdb_kdki.tsv` 를, `--with-pairs` 로 쌍 수준 `pairs.tsv` 를 더
-넣습니다. **`08` 을 다시 돌리는 데 필요한 것은 여섯 개뿐이고 RDKit 과 MMseqs2 는 필요
-없습니다.**
+**`08` 을 다시 돌리는 데 필요한 것은 여섯 개뿐이고 RDKit 과 MMseqs2 는 필요 없습니다.**
+`--with-pairs` 로 쌍 수준 `pairs.tsv` (480 MB) 를 더 넣습니다. 그 표는 대표값이 정확값만의
+중앙값이라 **이미 병합 규칙을 적용했으므로** 기본에서는 뺍니다.
+
+**원본 `bindingdb_kdki.tsv` 는 기준이 아니지만 같이 넣습니다** (2026-12-20 에 기본으로
+바꿨습니다). 큐레이션 키가 없어 식별에는 못 쓰지만, **큐레이션이 무엇을 버렸는지 볼 수 있는
+유일한 파일**이고 `reactant_set_id`, `ligand_inchikey`, `pubchem_cid`, `chembl_id`,
+`target_name`, `uniprot_swissprot`, `organism`, `article_doi`, `date_in_bindingdb` 아홉 열이
+거기에만 있습니다. `measurements.tsv` 는 그 열들 대신 동일성과 묶음을 답니다. 둘은 겹치는
+것이 아니라 **서로 보완합니다.**
+
+### 받는 사람용 안내서
+
+`14_file_guide_shared.py` 가 `file_guide_shared.html` 을 만듭니다. 저장소 안과 **묶음 안**
+두 군데에 씁니다. 받은 사람이 clone 하기 전에 Drive 폴더만 열어도 읽을 수 있어야 하기
+때문입니다. 차례는 **00 구조 → 01 파일 → 02 재현** 이고, 줄 수는 `MANIFEST.tsv` 에서 열
+이름은 파일 머리글에서 그때 읽으므로 손으로 적은 숫자가 없습니다.
+
+`10_file_guide.py` 와 구분하십시오. 그쪽은 **저장소 작업자**용이고 폴더 전체를, 이쪽은
+**묶음을 받은 사람**용이고 묶음에 든 파일만 설명합니다.
 
 받은 쪽에서 할 일입니다.
 

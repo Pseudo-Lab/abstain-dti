@@ -2,7 +2,6 @@
 """팀에 넘길 벤치마크 묶음을 모으고 해시를 적습니다.
 
     python 12_make_bundle.py                 # 기본 묶음
-    python 12_make_bundle.py --with-raw      # 원본 측정 표까지
     python 12_make_bundle.py --with-pairs    # 쌍 수준 표까지
 
 **묶음은 저장소의 폴더 구조를 그대로 흉내 냅니다.** 받은 사람이 `data/` 를 자기
@@ -16,8 +15,10 @@
 **데이터셋의 기준은 큐레이션 측정 표입니다** (`splits/measurements.tsv`). 한 행이 측정
 하나이고 `inchikey_curated`, `ligand_cluster`, `scaffold_id`, `protein_id`, `protein_group`,
 `date_publication` 을 들고 있습니다. 분할을 가르는 키가 전부 이 표 안에 있습니다. 원본
-`bindingdb_kdki.tsv` 는 큐레이션 키가 없어 기준이 될 수 없고, 필요하면 `--with-raw` 로
-같이 넣습니다.
+`bindingdb_kdki.tsv` 는 큐레이션 키가 없어 **기준은 아니지만** 묶음에 같이 넣습니다.
+큐레이션이 무엇을 버렸는지 (키가 안 나온 측정 2,784 건) 볼 수 있는 유일한 파일이고,
+`ligand_inchikey`, `chembl_id`, `target_name`, `uniprot_swissprot`, `organism`,
+`article_doi` 같은 BindingDB 원본 열은 거기에만 있습니다.
 """
 
 from __future__ import annotations
@@ -45,34 +46,44 @@ class Item:
     rel: str
     tier: str
     needed_by_08: bool
+    stage: str
     note: str
 
 
 ITEMS = (
-    Item("data/all/splits/measurements.tsv", "core", False,
-         "큐레이션 측정 표. 한 행 한 측정. 데이터셋의 기준입니다"),
-    Item("data/all/bindingdb_all_queries.jsonl", "core", True,
-         "평가 쿼리. 열 네 개 (query_id, smiles, sequence, truth)"),
-    Item("data/all/bindingdb_all_queries_meta.tsv", "core", True,
-         "쿼리마다 출처·측정값·부등호·발행일. temporal 분할이 읽습니다"),
-    Item("data/all/splits_assignment.tsv", "core", False,
-         "동결한 분할 9 종. 재생성하면 이 파일과 바이트 단위로 같아야 합니다"),
-    Item("data/all/splits_summary.tsv", "core", False,
-         "분할별 크기, 양성 비율, Kd 비율, 검열 비율"),
-    Item("data/all/ligands_curated.tsv", "core", True,
-         "03 의 산출물. ligand_smiles -> inchikey_curated"),
-    Item("data/all/ligand_clusters.tsv", "core", True,
-         "03 의 산출물. inchikey_curated -> sphere_cluster, scaffold_id"),
-    Item("data/all/proteins_grouped.tsv", "core", True,
-         "04 의 산출물. protein_id -> cluster_30, uniprot_list"),
-    Item("data/all/proteins.fasta", "core", True,
-         "04 의 산출물. 서열 해시를 protein_id 에 잇는 다리"),
-    Item("data/all/splits/pairs_08.tsv", "core", False,
-         "큐레이션 키와 분할 열을 한 줄에 둔 표. 09b 가 만듭니다"),
-    Item("data/all/bindingdb_kdki.tsv", "raw", False,
-         "원본 측정 표. 큐레이션 키가 없습니다 (02 의 산출물)"),
-    Item("data/all/splits/pairs.tsv", "pairs", False,
-         "쌍 수준 표. 대표값은 정확값만의 중앙값입니다"),
+    # 순서가 곧 파이프라인 순서입니다. 안내 페이지와 MANIFEST 가 이 순서를 그대로 씁니다.
+    # 단계 0. 원본
+    Item("data/all/bindingdb_kdki.tsv", "core", False, "stage0",
+         "원본 측정 표. 한 행 한 측정이고 큐레이션 키가 없습니다. "
+         "큐레이션이 무엇을 버렸는지 볼 수 있는 유일한 파일입니다 (02)"),
+    # 단계 1. 동일성
+    Item("data/all/ligands_curated.tsv", "core", True, "stage1",
+         "SMILES 를 표준화한 결과. ligand_smiles -> inchikey_curated (03)"),
+    Item("data/all/ligand_clusters.tsv", "core", True, "stage1",
+         "리간드 유사도 묶음. inchikey_curated -> sphere_cluster, scaffold_id (03)"),
+    Item("data/all/proteins_grouped.tsv", "core", True, "stage1",
+         "단백질 묶음. protein_id -> cluster_30, cluster_50, uniprot_list (04)"),
+    Item("data/all/proteins.fasta", "core", True, "stage1",
+         "고유 서열. 서열 해시를 protein_id 에 잇는 다리입니다 (04)"),
+    # 단계 2. 큐레이션 측정 표
+    Item("data/all/splits/measurements.tsv", "core", False, "stage2",
+         "<b>큐레이션 측정 표. 데이터셋의 기준입니다.</b> 원본 측정에 동일성과 묶음을 "
+         "붙인 것이고, 분할을 가르는 키가 전부 여기 있습니다 (05)"),
+    # 단계 3. 라벨
+    Item("data/all/bindingdb_all_queries.jsonl", "core", True, "stage3",
+         "평가 쿼리. 쌍마다 라벨 하나. 열은 네 개뿐입니다 (07)"),
+    Item("data/all/bindingdb_all_queries_meta.tsv", "core", True, "stage3",
+         "같은 쿼리의 출처·측정값·부등호·발행일·큐레이션 키 (07)"),
+    # 단계 4. 분할
+    Item("data/all/splits_assignment.tsv", "core", False, "stage4",
+         "<b>동결한 분할 9 종.</b> 다시 만들면 이 파일과 바이트 단위로 같아야 합니다 (08)"),
+    Item("data/all/splits_summary.tsv", "core", False, "stage4",
+         "분할별 크기, 양성 비율, Kd 비율, 검열 비율 (08)"),
+    Item("data/all/splits/pairs_08.tsv", "core", False, "stage4",
+         "큐레이션 키와 분할 9 열을 한 줄에 둔 표. 누출을 재는 입력입니다 (09b)"),
+    # 선택
+    Item("data/all/splits/pairs.tsv", "pairs", False, "optional",
+         "쌍 수준 표. 대표값이 정확값만의 중앙값이라 <b>이미 병합 규칙을 적용했습니다</b> (05)"),
 )
 
 
@@ -119,15 +130,12 @@ def main() -> None:
     )
     p.add_argument("--out", type=Path, default=HERE / "data" / "all" / "bundle",
                    help="묶음을 놓을 폴더. 기본은 data/all/bundle (gitignore 안쪽입니다)")
-    p.add_argument("--with-raw", action="store_true",
-                   help="원본 bindingdb_kdki.tsv 를 같이 넣습니다 (567 MB)")
     p.add_argument("--with-pairs", action="store_true",
-                   help="쌍 수준 pairs.tsv 를 같이 넣습니다 (480 MB)")
+                   help="쌍 수준 pairs.tsv 를 같이 넣습니다 (480 MB). 이미 병합 규칙을 "
+                        "적용한 표라 기본에서는 뺍니다")
     args = p.parse_args()
 
     tiers = {"core"}
-    if args.with_raw:
-        tiers.add("raw")
     if args.with_pairs:
         tiers.add("pairs")
     chosen = [it for it in ITEMS if it.tier in tiers]
@@ -155,9 +163,9 @@ def main() -> None:
 
     manifest = args.out / "MANIFEST.tsv"
     with manifest.open("w", encoding="utf-8") as fh:
-        fh.write("path\ttier\tbytes\tlines\tsha256\tneeded_by_08\tnote\n")
+        fh.write("path\ttier\tstage\tbytes\tlines\tsha256\tneeded_by_08\tnote\n")
         for it, sha, size, lines in rows:
-            fh.write(f"{it.rel}\t{it.tier}\t{size}\t{lines}\t{sha}\t"
+            fh.write(f"{it.rel}\t{it.tier}\t{it.stage}\t{size}\t{lines}\t{sha}\t"
                      f"{int(it.needed_by_08)}\t{it.note}\n")
 
     (args.out / "README.md").write_text(readme(rows, total), encoding="utf-8")

@@ -86,6 +86,10 @@ SCRIPTS = [
      "구조를 그대로 흉내 내므로 받은 사람이 덮어쓰기만 하면 됩니다."),
     ("13_verify_bundle.py", "묶음의 해시를 대조하고, 분할이 정말 큐레이션 표 위에 서 "
      "있는지 확인합니다 (계보 검사 L1-L4)."),
+    ("14_file_guide_shared.py", "묶음을 <b>받는 사람</b>용 안내서를 만듭니다 "
+     "(<code>file_guide_shared.html</code>). 이 쪽은 저장소 작업자용이고 그 쪽은 묶음 안에 "
+     "든 파일만 설명합니다. 줄 수는 <code>MANIFEST.tsv</code>, 열 이름은 파일 머리글에서 "
+     "읽습니다."),
     ("01_bindingdb_columns.sbatch", "SLURM 런처입니다. <code>-A rsc -p cpu-core</code>, "
      "1 코어, 7500M."),
     ("05d_embed_clusters.sbatch", "05d 의 SLURM 런처입니다."),

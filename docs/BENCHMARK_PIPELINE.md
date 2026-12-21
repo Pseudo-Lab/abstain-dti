@@ -113,7 +113,7 @@
 | **라벨 경계** | **`aligned`.** bind 는 pAffinity >= 6.0, unbind 는 <= 5.0, 사이는 회색이라 버립니다 | 쿼리 458,965, 양성 360,399 (78.5 %) | 2026-12-16 |
 | **ML 평면 분할 수** | **9 종.** `08` 에 리간드 유사도 둘과 단백질 유사도 둘을 더합니다 | 리간드 최대 Tanimoto 중앙 0.674 / 0.722 (쿼리 평면, 2026-12-17) | 2026-12-16, 2026-12-17 |
 | **데이터셋의 기준** | **큐레이션 측정 표** (`splits/measurements.tsv`). 원본 `bindingdb_kdki.tsv` 는 큐레이션 키가 없어 기준이 아닙니다 | 계보 검사 L1-L4 통과, 쿼리 458,965 / 458,965 | 2026-12-20 |
-| **팀 공유 묶음** | **재현 가능한 한 벌.** 큐레이션 표 + 쿼리·메타 + 배정표 + 03·04 의 표 | 파일 10 개, 1,304 MB. `08` 재실행이 바이트 단위로 같음 | 2026-12-20 |
+| **팀 공유 묶음** | **재현 가능한 한 벌.** 원본 + 03·04 의 표 + 큐레이션 표 + 쿼리·메타 + 배정표 | 파일 11 개, 1,846 MB. `08` 재실행이 바이트 단위로 같음 | 2026-12-20 |
 
 ### 리간드 묶는 방법을 바꾼 근거
 
@@ -661,6 +661,8 @@ HDBSCAN (+0.150) 뿐이고 그건 순환입니다.
 | **클러스터링과 분할 설명** | https://claude.ai/artifact/SLNgF3Fw1qZ2wamWpAsjiB · `docs/literature/clustering-and-splits-explainer.html` |
 | **SMILES 큐레이션 + 요약** (공개) | https://claude.ai/artifact/9atruHfJ8FShESWeyV3a8h · `track_curation/benchmark/smiles_curation_explainer.html` |
 | 금속 착물 설명 | `track_curation/benchmark/metal_complex_explainer.html` |
+| **묶음 안내서** (받는 사람용) | `track_curation/benchmark/file_guide_shared.html` · 묶음 안에도 같이 넣습니다 |
+| 폴더 안내서 (작업자용) | `track_curation/benchmark/file_guide.html` |
 
 브라우저에는 리간드 탭의 **클러스터 방법** 선택 상자가 있습니다. 방법을 바꾸면 같은 분자가
 같은 자리에 있고 색만 바뀝니다. `볼 분할` 의 `05g 70/15/15` 항목으로 "Butina 로 묶었다면
