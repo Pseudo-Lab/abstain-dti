@@ -1,6 +1,6 @@
 # 벤치마크 생성 → 분할 → conformal: 검토용 한 장
 
-이 문서는 **데이터 벤치마크를 만들고 가르고 보정하는 쪽**만 다룹니다. 조건 A·B·C·D 를
+이 문서는 **데이터 벤치마크를 만들고 가르고 보정하는 쪽**만 다룹니다. 조건 A·B·C·D·E 를
 실제로 돌리는 절차는 [`PIPELINE.md`](PIPELINE.md) 가 맡습니다.
 
 작성 2026-12-11. 아래 숫자는 모두 실제로 돌려 얻은 것이고, 낸 스크립트를 함께 적었습니다.
@@ -46,7 +46,7 @@
 | `05c_leakage_check.py` | 분할마다 남은 누출을 잽니다 | `out/leakage_check.csv` |
 | `05d_embed_clusters.py` | UMAP·t-SNE·PCA 좌표와 표본을 만듭니다 | `splits/embedding_ligand.tsv` |
 | `06_split_license.py` | 라이선스로 세 파일로 갈라 적습니다 | `bindingdb_kdki_{chembl,nochembl,bdbonly}.tsv` |
-| `07_make_queries.py` | 조건 A·B·C·D 가 공유하는 쿼리를 만듭니다 | `queries.jsonl` |
+| `07_make_queries.py` | 조건 A·B·C·D·E 가 공유하는 쿼리를 만듭니다 | `queries.jsonl` |
 | `08_make_splits.py` | 조건용 **분할 9 종**을 만듭니다. 정의가 있는 유일한 곳입니다 | `splits_assignment.tsv` |
 | `09_make_demo.py` | 데모 10 쌍 | - |
 | `10_file_guide.py`, `11_curation_report.py` | HTML 보고서 | - |

@@ -1395,7 +1395,7 @@ track_curation/benchmark/data/all/splits_assignment.tsv              28 MB   9 s
 
   <div class="tscroll">
   <table>
-    <caption>조건 A, B, C, D 가 모두 같은 쿼리 파일을 읽습니다. 쿼리가 다르면 조건 비교가 성립하지 않습니다<a class="rf" href="#r16">16</a><a class="rf" href="#r17">17</a></caption>
+    <caption>조건 A, B, C, D, E 가 모두 같은 쿼리 파일을 읽습니다. 쿼리가 다르면 조건 비교가 성립하지 않습니다<a class="rf" href="#r16">16</a><a class="rf" href="#r17">17</a></caption>
     <thead><tr><th>File</th><th>One row is</th><th>Columns</th><th class="num">Rows</th></tr></thead>
     <tbody>
       <tr><td><code>splits/measurements.tsv</code></td><td><strong>측정 하나. 데이터셋의 기준입니다</strong></td><td><code>inchikey_curated</code>, <code>ligand_cluster</code>, <code>scaffold_id</code>, <code>protein_id</code>, <code>protein_group</code>, <code>measurement_type</code>, <code>value_nm</code>, <code>qualifier</code>, <code>p_value</code>, <code>date_publication</code> 외</td><td class="num">719,872</td></tr>
@@ -1491,7 +1491,7 @@ docs/literature/data/browser_proteins.json  2.1 MB   cluster browser input</div>
       <tr><td><a href="https://claude.ai/artifact/SLNgF3Fw1qZ2wamWpAsjiB">클러스터링과 분할 설명</a> &middot; <code>docs/literature/clustering-and-splits-explainer.html</code></td><td>문헌 조사입니다. 우리 방식과 같은 논문이 있는지에 답합니다</td></tr>
       <tr><td><a href="https://claude.ai/artifact/9atruHfJ8FShESWeyV3a8h">SMILES 큐레이션</a> &middot; <code>track_curation/benchmark/smiles_curation_explainer.html</code></td><td>1.2 절의 9 단계를 분자 그림으로 봅니다</td></tr>
       <tr><td><code>track_curation/benchmark/metal_complex_explainer.html</code></td><td><a href="#d5">D5 금속 착물</a> 75 개를 봅니다</td></tr>
-      <tr><td><code>docs/PIPELINE.md</code></td><td>조건 A, B, C, D 를 실제로 돌리는 절차입니다. 이 보고서는 데이터 쪽만 다룹니다</td></tr>
+      <tr><td><code>docs/PIPELINE.md</code></td><td>조건 A, B, C, D, E 를 실제로 돌리는 절차입니다. 이 보고서는 데이터 쪽만 다룹니다</td></tr>
     </tbody>
   </table>
   </div>
@@ -1571,7 +1571,7 @@ docs/literature/data/browser_proteins.json  2.1 MB   cluster browser input</div>
     <li id="r13"><code>05k_scaling_check.py</code> 가 표본을 키워도 방법 격차가 유지되는지 잽니다 (표본 4 종 x 씨앗 3 개) &rarr; <code>scaling_check.tsv</code></li>
     <li id="r14"><code>05l_purge_cost.py</code> 가 train 을 깎을 때의 손실을 잽니다 &rarr; <code>purge_cost_ligand.tsv</code>, <code>purge_cost_protein.tsv</code></li>
     <li id="r15"><code>06_split_license.py</code> 가 라이선스로 세 파일로 갈라 적습니다 (ChEMBL 유래 479,689 건, 66.37 %) &rarr; <code>out/license_split.csv</code></li>
-    <li id="r16"><code>07_make_queries.py</code> 가 조건 A, B, C, D 가 공유하는 쿼리를 만듭니다 &rarr; <code>bindingdb_all_queries.jsonl</code>, <code>out/queries_summary.csv</code></li>
+    <li id="r16"><code>07_make_queries.py</code> 가 조건 A, B, C, D, E 가 공유하는 쿼리를 만듭니다 &rarr; <code>bindingdb_all_queries.jsonl</code>, <code>out/queries_summary.csv</code></li>
     <li id="r17"><code>08_make_splits.py</code> 가 조건용 분할 9 종을 만듭니다 &rarr; <code>splits_assignment.tsv</code>, <code>out/splits_summary.tsv</code></li>
     <li id="r18"><code>docs/BENCHMARK_PIPELINE.md</code>. 이 보고서의 원장입니다. 커밋된 파일에 없는 수치 (고립도 단계별 집계, 겹치는 cal 의 재배정 결과, 한 그룹 최대 등록번호) 는 여기서 왔고, 다시 쓰려면 해당 스크립트를 그 설정으로 다시 돌려야 합니다</li>
   </ol>
@@ -1786,7 +1786,7 @@ var FX = [
  {g:'ZIP 1 · 머신러닝과 에이전트 입력', z:'zip 1', n:'bindingdb_all_queries.jsonl', pa:'track_curation/benchmark/data/all/', sz:'271 MB',
   row:'쿼리 하나', nrows:'458,965 줄', by:'07_make_queries.py', rd:'ML 트랙, Agent 트랙',
   cols:'query_id, smiles, sequence, truth',
-  one:'조건 A, B, C, D 가 <strong>모두 이 파일을 읽습니다.</strong> 쿼리가 다르면 조건 비교가 성립하지 않습니다.',
+  one:'조건 A, B, C, D, E 가 <strong>모두 이 파일을 읽습니다.</strong> 쿼리가 다르면 조건 비교가 성립하지 않습니다.',
   more:'<p>같은 쌍의 측정을 합치고 라벨을 정한 결과입니다. 양성 360,399, 음성 98,566 으로 양성 비율 78.5 % 입니다. 리간드 249,967 개, 표적 6,181 개입니다.</p><p>라벨 출처는 정확값 384,970, 약한 검열 58,403, 강한 검열 15,592 입니다. 검열값에서 온 라벨이 16.1 % 이므로 <code>label_source</code> 를 같이 보십시오.</p><p>2026-11-27 에 ChEMBL 제외분 136,733 쌍에서 전체 412,973 쌍으로, 2026-12-16 에 라벨 경계를 <code>aligned</code> 로 바꾸면서 쿼리 434,080 개로, 2026-12-17 에 쌍 키를 <code>inchikey_curated</code> 로 바꾸면서 <strong>458,965 개</strong>로 바꿨습니다. BindingDB 의 평면 키 하나가 큐레이션 키를 여럿 들고 있던 쌍 (최대 28 개) 이 갈라져 쿼리가 24,885 개 늘었습니다. <strong>그 전에 계산한 결과는 비교 대상이 아닙니다.</strong></p>'},
  {g:'ZIP 1 · 머신러닝과 에이전트 입력', z:'zip 1', n:'bindingdb_all_queries_meta.tsv', pa:'track_curation/benchmark/data/all/', sz:'58 MB',
   row:'같은 쿼리의 메타데이터', nrows:'458,965 줄', by:'07_make_queries.py', rd:'ML 트랙 (temporal split), 분석',

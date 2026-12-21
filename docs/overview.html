@@ -357,7 +357,7 @@
           </li>
           <li>
             <strong>조건이 쿼리를 읽습니다.</strong>
-            네 조건이 같은 <code>queries.jsonl</code> 을 읽습니다. 쿼리가 다르면 조건 비교가 성립하지 않습니다.
+            다섯 조건이 같은 <code>queries.jsonl</code> 을 읽습니다. 쿼리가 다르면 조건 비교가 성립하지 않습니다.
             <span class="src">track_ml-baselines/src/train.py:105 · track_agent/harness/runner.py:261</span>
           </li>
           <li>
@@ -432,7 +432,7 @@
                   <tr><td>배정표 점검과 누수 검사</td><td><code>track_ml-baselines/src/splits.py</code></td></tr>
                   <tr><td>조건 A 학습</td><td><code>track_ml-baselines/src/train.py</code> - <code>fit_one</code>:62</td></tr>
                   <tr><td>conformal 임계값과 곡선</td><td><code>track_ml-baselines/src/curves.py</code> - <code>lac_qhat</code>:75, <code>conformal_rows</code>:87</td></tr>
-                  <tr><td>조건 B·C·D 실행</td><td><code>track_agent/harness/runner.py</code> - <code>run_once</code>:123, <code>run_condition</code>:176</td></tr>
+                  <tr><td>조건 B·C·D·E 실행</td><td><code>track_agent/harness/runner.py</code> - <code>run_once</code>:123, <code>run_condition</code>:176</td></tr>
                   <tr><td>모델 연결과 도구 한도</td><td><code>track_agent/harness/clients.py</code> - <code>MockClient</code>:38, <code>RealClient</code>:93, <code>ToolHarness</code>:124</td></tr>
                   <tr><td>교란 네 종 주입</td><td><code>track_agent/perturb/perturbations.py</code> - <code>perturb_unit</code>:19, <code>perturb_entry</code>:39, <code>perturb_identity</code>:59, <code>perturb_identifier</code>:78</td></tr>
                   <tr><td>교란 탐지 판정</td><td><code>track_agent/perturb/audit.py</code> - <code>detect_explicit</code>:61, <code>score_pair</code>:76</td></tr>
@@ -478,8 +478,8 @@
           </summary>
           <div class="d-body">
             <ul style="margin-left:20px;">
-              <li style="margin-bottom:12px;"><strong>네 조건은 같은 쿼리 파일을 읽습니다.</strong> 쿼리가 다르면 조건 비교가 성립하지 않습니다.</li>
-              <li style="margin-bottom:12px;"><strong>네 조건은 같은 지표 구현을 부릅니다.</strong> <code>common/metrics.py</code> 하나뿐입니다.</li>
+              <li style="margin-bottom:12px;"><strong>다섯 조건은 같은 쿼리 파일을 읽습니다.</strong> 쿼리가 다르면 조건 비교가 성립하지 않습니다.</li>
+              <li style="margin-bottom:12px;"><strong>다섯 조건은 같은 지표 구현을 부릅니다.</strong> <code>common/metrics.py</code> 하나뿐입니다.</li>
               <li style="margin-bottom:12px;"><strong>분할은 큐레이션 트랙만 만듭니다.</strong> ML 트랙은 점검만 합니다.</li>
               <li style="margin-bottom:12px;"><strong>쿼리 파일의 열은 넷뿐입니다.</strong> <code>query_id</code>, <code>smiles</code>, <code>sequence</code>, <code>truth</code> 입니다. <code>Query</code> 가 그 넷만 받으므로 열을 더 넣으면 터집니다. 메타데이터는 별 파일로 갑니다.</li>
               <li style="margin-bottom:12px;"><strong>모델에는 서열과 SMILES 만 줍니다.</strong> 타겟 식별자와 난이도 좌표는 주지 않습니다.</li>
@@ -650,8 +650,8 @@
           <table id="openTable">
             <thead><tr><th>항목</th><th>막는 것</th><th>담당자</th></tr></thead>
             <tbody>
-              <tr data-owner="none"><td>조건 B·C·D 의 모델 선정</td><td>M3 의 비용 실측</td><td><span class="badge b-none">없음</span></td></tr>
-              <tr data-owner="none"><td><code>RealClient.complete()</code> 구현</td><td>조건 B·C·D 전체 실행</td><td><span class="badge b-none">없음</span></td></tr>
+              <tr data-owner="none"><td>조건 B·C·D·E 의 모델 선정</td><td>M3 의 비용 실측</td><td><span class="badge b-none">없음</span></td></tr>
+              <tr data-owner="none"><td><code>RealClient.complete()</code> 구현</td><td>조건 B·C·D·E 전체 실행</td><td><span class="badge b-none">없음</span></td></tr>
               <tr data-owner="none"><td>교란 감사용 쿼리 선정. 1 nM 초과 1 µM 이하의 양성 쌍을 모아야 단위 교란이 의미 있는 숫자를 냅니다</td><td>교란 감사 본실행</td><td><span class="badge b-none">없음</span></td></tr>
               <tr data-owner="none"><td><code>identity</code> 교란의 미끼 교체. aspirin, caffeine, ibuprofen 셋은 너무 쉽습니다</td><td>교란 감사 결과의 신뢰성</td><td><span class="badge b-none">없음</span></td></tr>
               <tr data-owner="none"><td>유사도 기준 분할 (L2) 과 train-test 격차 지표. 현재 분할은 L0, L1, L3 뿐입니다</td><td>분할 프로토콜 완성</td><td><span class="badge b-none">없음</span></td></tr>
@@ -707,7 +707,7 @@
           <table>
             <thead><tr><th>주차</th><th>모임</th><th>게이트</th><th>ML</th><th>에이전트</th><th>큐레이션</th></tr></thead>
             <tbody>
-              <tr><td><strong>W09</strong></td><td class="num">12.05</td><td>전체 실행 시작</td><td>조건 A 전체 실행</td><td>조건 B·C·D 전체 실행, 3 회 반복</td><td>오류 로그 1 차 검수</td></tr>
+              <tr><td><strong>W09</strong></td><td class="num">12.05</td><td>전체 실행 시작</td><td>조건 A 전체 실행</td><td>조건 B·C·D·E 전체 실행, 3 회 반복</td><td>오류 로그 1 차 검수</td></tr>
               <tr><td><strong>W10</strong></td><td class="num">12.12</td><td>-</td><td>AURC, ECE, 난이도 층화</td><td>flip rate, 비용 집계, 조건 E 축소판</td><td>오답 사례 수집</td></tr>
               <tr><td><strong>W11</strong></td><td class="num">12.19</td><td>수치 동결. M4 마감 12.25</td><td>최종 지표표 확정</td><td>로그 기반 원인 추적</td><td>실패 모드 정성 분류</td></tr>
               <tr><td><strong>W12</strong></td><td class="num">12.26</td><td>버퍼 주간</td><td>-</td><td>-</td><td>-</td></tr>
@@ -728,7 +728,7 @@
           </div>
           <div class="card">
             <h3 style="font-size:1.125rem; margin-bottom:10px;">실행 절차</h3>
-            <p style="font-size:0.9375rem; margin-bottom:12px;">네 조건을 처음부터 끝까지 돌리는 명령이 있습니다.</p>
+            <p style="font-size:0.9375rem; margin-bottom:12px;">다섯 조건을 처음부터 끝까지 돌리는 명령이 있습니다.</p>
             <a href="https://github.com/Pseudo-Lab/abstain-dti/blob/main/docs/PIPELINE.md">docs/PIPELINE.md</a>
           </div>
           <div class="card">

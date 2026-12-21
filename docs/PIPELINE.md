@@ -1,4 +1,4 @@
-# 조건 A·B·C·D 실행 파이프라인
+# 조건 A·B·C·D·E 실행 파이프라인
 
 이 문서 하나만 보고 처음부터 끝까지 돌릴 수 있게 썼습니다. 지표의 **정의**는
 [`results/benchmark/EVALUATION.md`](../results/benchmark/EVALUATION.md) 가 단일 출처이고,
@@ -12,11 +12,14 @@
 | --- | --- |
 | **A** (XGBoost) | **돌았습니다.** 2026-12-18 에 분할 9 종 × seed 3 개를 끝까지 돌렸습니다 (`results/A_metrics.csv`). 그 전 `results/raw/` 는 라벨 체계와 쌍 키가 바뀌어 전부 무효였습니다 |
 | **B·C·D** (LLM) | **하네스는 완성, 모델 연결만 비었습니다.** `MockClient` 로 360 회 모의 실행 통과 |
+| **E** (보정 맥락 에이전트) | **프롬프트와 배선 완성.** 자체 점검 5 항목 통과. 조건 A 의 바구니 수치가 입력이라 **A 가 먼저 돌아야 합니다** |
 | 교란 감사 | 코드 완성, 모의 실행 통과. 실제 모델 연결 대기 |
 
-조건 B·C·D 를 실제로 돌리려면 두 가지가 필요합니다. `harness/clients.py` 의 `RealClient.complete()`
+조건 B·C·D·E 를 실제로 돌리려면 두 가지가 필요합니다. `harness/clients.py` 의 `RealClient.complete()`
 구현과, 어느 모델을 쓸지에 대한 결정입니다. 결정 쪽은 `.scratch/condition-pipeline/issues/07-model-selection.md`
-에 가격·제약·비용 추산까지 정리해 두었습니다.
+에 가격·제약·비용 추산까지 정리해 두었습니다. `harness/vertex.py` 의 `VertexClient` 는 따로
+돌아가므로, 남은 일은 `runner.py` 가 `RealClient` 대신 그쪽으로 가게 잇는 것입니다
+(`docs/gemini_bugs.md` 4 번).
 
 **다음 세션에서 이어갈 때는 `.scratch/condition-pipeline/map.md` 의 "다음 세션 시작점" 절을
 먼저 읽으십시오.** 열린 티켓과 바로 집을 수 있는 작업이 순서대로 적혀 있습니다.
@@ -25,7 +28,7 @@
 
 ## 1. 한눈에
 
-네 조건이 같은 질문에 답합니다. **이 화합물이 이 단백질에 붙습니까, 그리고 그 답을 얼마나 믿습니까.**
+다섯 조건이 같은 질문에 답합니다. **이 화합물이 이 단백질에 붙습니까, 그리고 그 답을 얼마나 믿습니까.**
 
 | 조건 | 예측기 | 신뢰도의 출처 | 기권 방식 |
 | --- | --- | --- | --- |
@@ -33,15 +36,18 @@
 | **B** | LLM, 도구 없음 | 자기보고 `confidence` | 사후 임계값 |
 | **C** | LLM + 도구 | 자기보고 `confidence` | 사후 임계값 (기권 보기 없음) |
 | **D** | LLM + 도구 | 자기보고 `confidence` | 명시적 `abstain` 필드 |
+| **E** | LLM + 도구 + **보정 맥락** | 자기보고 `confidence` | 명시적 `abstain` 필드 |
 
 핵심 설계는 두 가지입니다.
 
-1. **네 조건이 같은 `queries.jsonl` 을 읽습니다.** 쿼리가 다르면 조건 비교가 성립하지 않습니다.
-2. **네 조건이 같은 `common/metrics.py` 를 호출합니다.** AURC 와 ECE 를 트랙마다 따로 구현하면
+1. **다섯 조건이 같은 `queries.jsonl` 을 읽습니다.** 쿼리가 다르면 조건 비교가 성립하지 않습니다.
+2. **다섯 조건이 같은 `common/metrics.py` 를 호출합니다.** AURC 와 ECE 를 트랙마다 따로 구현하면
    미세한 차이가 비교를 무효로 만듭니다.
 
 조건 C 가 기권하지 못하는 것은 버그가 아니라 대조군입니다. C 와 D 의 차이가 기권 보기 하나여야
-그 효과를 가려낼 수 있습니다.
+그 효과를 가려낼 수 있습니다. **E 와 D 의 차이도 하나입니다.** E 는 조건 A 가 그 신규성 구간에서
+실제로 낸 오답률을 프롬프트에 글자로 받습니다. 그 한 가지만 다르므로, 기권이 나아지면 원인이
+그 정보라고 말할 수 있습니다. 자세한 것은 6 절 뒤의 "조건 E" 절입니다.
 
 ---
 
@@ -62,7 +68,7 @@ BindingDB_All.tsv (9 GB, 202610)
         |
         +---------------------------+----------------------------+
         |                                                        |
-        v  track_ml-baselines  (조건 A)         track_agent  (조건 B·C·D)  v
+        v  track_ml-baselines  (조건 A)         track_agent  (조건 B·C·D·E)  v
                                                                  |
   src/splits.py    -> splits/*.json             prompts/system_shared.txt
   src/features.py  -> cache/*.npy                      + B / C / D
@@ -82,7 +88,7 @@ BindingDB_All.tsv (9 GB, 202610)
 | `common/` | 두 트랙이 공유합니다. `schema.py` (자료 구조와 로그 스키마), `metrics.py` (지표) |
 | `track_curation/benchmark/` | BindingDB 원본에서 쿼리 파일까지. 스크립트에 번호가 붙어 있습니다 |
 | `track_ml-baselines/` | 조건 A. `config/`, `src/`, `splits/`, `cache/`, `results/` |
-| `track_agent/` | 조건 B·C·D. `prompts/`, `harness/`, `perturb/`, `selftest.py` |
+| `track_agent/` | 조건 B·C·D·E. `prompts/`, `harness/`, `perturb/`, `selftest.py` |
 | `results/benchmark/EVALUATION.md` | 과제 정의와 지표 정의. 코드가 이 문서를 인용합니다 |
 
 ---
@@ -152,7 +158,7 @@ ChEMBL 제외분으로 따로 만든 쿼리는 154,673 쌍이고 양성 87.2 % �
 데모 10 쌍을 거기서만 뽑습니다. 걸러낸 단계별 수는
 `track_curation/benchmark/README.md` 에 있습니다.
 
-조건 B·C·D 는 쿼리 60-200 개가 현실적입니다. 파일럿은 이렇게 만듭니다.
+조건 B·C·D·E 는 쿼리 60-200 개가 현실적입니다. 파일럿은 이렇게 만듭니다.
 
 ```bash
 python 07_make_queries.py --n 60 --out-prefix queries_pilot --out-dir data
@@ -272,7 +278,7 @@ python src/train.py --split cold_drug  # config 의 seed 3 개 전부
 `results/raw/A_{split}_{seed}.csv` 가 나옵니다. 열은 `query_id, part, y, p1` 입니다.
 
 **원시 확률만 남기고 지표는 4 단계에서 계산합니다.** 학습을 다시 돌리지 않고 지표 정의를
-바꿀 수 있어야 하고, 조건 B·C·D 와 같은 함수를 통과해야 비교가 성립합니다.
+바꿀 수 있어야 하고, 조건 B·C·D·E 와 같은 함수를 통과해야 비교가 성립합니다.
 
 실측입니다 (2026-12-17 재실행, 쿼리 458,965, seed 42, SLURM 8667030). 괄호는 쌍 키를
 `inchikey_curated` 로 바꾸기 전 값입니다.
@@ -324,7 +330,7 @@ python src/curves.py
 | `results/A_reliability.csv` | ECE 의 구간별 내역 |
 
 곡선이 두 개인 이유입니다. 곡선 (1) 은 `max(p, 1-p)` 를 신뢰도로 보고 임계값을 쓸어 그리므로
-조건 B·C·D 의 자기보고 신뢰도와 **같은 방식**이고 직접 겹쳐 그릴 수 있습니다. 곡선 (2) 는 예측
+조건 B·C·D·E 의 자기보고 신뢰도와 **같은 방식**이고 직접 겹쳐 그릴 수 있습니다. 곡선 (2) 는 예측
 집합의 크기로 기권을 정합니다. 집합이 `{true}` 나 `{false}` 면 답한 것, `{true, false}` 나
 `{}` 면 기권입니다.
 
@@ -434,7 +440,7 @@ cal 이 4,513 에서 6,542 로 늘었고, k=8 에서 바구니마다 818 개가 
 **단백질 축 바구니는 아직 없습니다.** 쿼리 메타에 `protein_id` 가 없어 `05c` 의 단백질 경로를
 못 돌립니다.
 
-## 6. 조건 B·C·D - LLM 과 에이전트
+## 6. 조건 B·C·D·E - LLM 과 에이전트
 
 ### 먼저 자체 점검
 
@@ -504,6 +510,68 @@ python -m track_agent.perturb.audit --queries ... --dry-run --conditions C D
 
 같은 쿼리를 clean 과 perturbed 로 각각 돌려 짝지어 비교합니다 (paired design).
 
+### 조건 E - 보정 맥락을 받는 에이전트
+
+**E 는 D 에 블록 하나를 더한 것입니다.** 도구도 같고 기권 방식도 같습니다. 다른 것은 프롬프트가
+**이 화합물이 얼마나 새로운지, 그리고 조건 A 가 그 신규성 구간에서 실제로 몇 퍼센트 틀렸는지**를
+글자로 알려 준다는 것뿐입니다. 정본은
+[`../track_agent/prompts/E_agent_abstain_calibrated.txt`](../track_agent/prompts/E_agent_abstain_calibrated.txt)
+입니다.
+
+묻는 것은 이것입니다. **구간의 난이도를 숫자로 알려 주면 기권이 더 잘 조준되는가.**
+D 와 E 의 차이가 그 블록 하나뿐이므로, 달라지면 원인을 그 정보로 돌릴 수 있습니다.
+
+프롬프트가 채우는 칸은 여덟 개이고 `--context` 가 준 표에서 옵니다.
+
+| 칸 | 무엇 |
+| --- | --- |
+| `novelty` | 이 리간드가 조건 A 의 train 리간드에게 갖는 최대 Tanimoto |
+| `bucket`, `n_buckets`, `last_bucket` | 몇 번째 신규성 구간인지. 0 이 가장 새롭습니다 |
+| `n_cal` | 그 구간의 보정 쌍 수 |
+| `risk_pct` | **조건 A 가 그 구간에서 틀린 비율** |
+| `best_bucket`, `risk_best_pct` | 가장 잘 맞힌 구간과 그 오답률. 비교 기준입니다 |
+
+**한 칸이라도 비면 멈춥니다.** `render()` 가 `KeyError` 를 던집니다. 조용히 넘어가면 프롬프트에
+`{novelty}` 가 글자 그대로 남은 채로 모델에게 가기 때문입니다. 자체 점검이 이것을 봅니다
+(`E 프롬프트에 안 채운 자리가 없음`, `E 프롬프트가 구간 오답률을 글자로 담음`).
+
+**오답률은 `risk_global_pop` 을 씁니다. `risk_global` 이 아닙니다.** 평가 집합은 라이선스 때문에
+ChEMBL 제외분에서 뽑는데, 그 부분집합은 바구니마다 양성 쪽으로 3.8 에서 8.6 pp 치우쳐
+있습니다. test 전체에서 잰 값은 이 쿼리들을 설명하지 못합니다. 모델에게 구간의 난이도를 말해
+주려면 **같은 모집단에서 잰 값**이어야 합니다. 반면 `qhat` 은 cal 전체에서 나온 것을 그대로
+씁니다. 그것이 실제로 쓰는 임계값이기 때문입니다.
+
+프롬프트가 그 숫자를 **어떻게 읽어야 하는지까지** 적는 이유가 있습니다. 숫자만 주면 모델이 거의
+보지 않습니다. 쓰는 법을 함께 적은 판과 아닌 판의 차이가 컸습니다. 그래서 "이것은 네 답에 대한
+예측이 아니라 이 구간이 얼마나 어려운지에 대한 서술" 이라고 못박고, 숫자가 높다는 이유만으로
+기권하지 말라고 적습니다. 얇은 이웃이어도 직접 측정값을 쥐었으면 답할 수 있고, 두꺼운
+이웃이어도 상동 단백질밖에 못 받았으면 답할 수 없습니다.
+
+**입력은 조건 A 가 만듭니다.** `--context` 표는 `09c_make_agent_eval.py` 가 적고, 그것은
+`track_ml-baselines/results/buckets.json` 과 `out/novelty_per_entity_08.tsv` 를 읽습니다.
+**그래서 A 를 먼저 돌려야 E 를 돌릴 수 있습니다.** 평가 집합은 `cold_drug` 의 test 쪽에서
+신규성 구간마다 25 개씩 고른 200 행입니다.
+
+```bash
+# 평가 집합과 context 표 (한 번만)
+cd track_curation/benchmark
+python 09c_make_agent_eval.py --split cold_drug --axis ligand --per-bucket 25 \
+    --queries data/all/bindingdb_bdbonly_queries.jsonl \
+    --meta data/all/bindingdb_bdbonly_queries_meta.tsv
+
+# D 와 E 를 같은 200 행에 돌립니다
+cd ../..
+python -m track_agent.harness.runner --condition D \
+  --queries track_agent/data/agent_eval_cold_drug_ligand.jsonl \
+  --model <스냅샷> --runs 3 --outdir track_agent/results
+python -m track_agent.harness.runner --condition E \
+  --queries track_agent/data/agent_eval_cold_drug_ligand.jsonl \
+  --context track_agent/data/agent_eval_cold_drug_ligand_context.tsv \
+  --model <스냅샷> --runs 3 --outdir track_agent/results
+```
+
+`--context` 없이 E 를 돌리면 첫 쿼리에서 멈춥니다. 의도된 것입니다.
+
 ---
 
 ## 7. 라이선스 - 지금 무엇이 걸려 있는지
@@ -545,7 +613,7 @@ python 05_make_queries.py --license all --out-dir data/internal
 | 04 | 저장소 정리 (낡은 사본과 조작된 표본 파일 제거) |
 | 05 | 프롬프트 동결 전 남은 결정 다섯 가지 (temperature 와 JSON 강제가 추가됐습니다) |
 | 06 | `EVALUATION.md` 에 지표 절 병합 |
-| 07 | 조건 B·C·D 의 모델 선정. 가격, 제약, 비용 추산이 들어가 있습니다 |
+| 07 | 조건 B·C·D·E 의 모델 선정. 가격, 제약, 비용 추산이 들어가 있습니다 |
 | 08 | spark 접속과 로컬 가중치 목록 확인. **sshd 쪽 확인이 필요해 막혀 있습니다** |
 
 그 밖에 적어 둔 것들입니다.

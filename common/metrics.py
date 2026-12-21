@@ -1,6 +1,6 @@
 """공통 지표 구현 - EVALUATION.md 6.3~6.4.
 
-**조건 A·B·C·D가 모두 이 구현을 사용합니다.**
+**조건 A·B·C·D·E가 모두 이 구현을 사용합니다.**
 트랙별로 따로 구현하면 미세한 차이가 생겨 조건 간 비교가 무효가 됩니다.
 지표 정의를 바꿀 때는 EVALUATION.md와 이 파일을 함께 수정하세요.
 """
@@ -77,7 +77,7 @@ def _bin_masks(confidence, n_bins: int, lo: float, hi: float):
     오차에 0 을 보태는 것과 같아집니다. 곧 **확신하며 틀린 예측이 보정 오차를 낮춥니다.**
 
     조건 A 에서는 드러나지 않았습니다. XGBoost 예측 2,540,694 개 가운데 신뢰도가 정확히
-    1.0 인 것이 **0 개**입니다 (2026-12-20 에 `results/raw/` 전수 확인). 조건 B·C·D 는
+    1.0 인 것이 **0 개**입니다 (2026-12-20 에 `results/raw/` 전수 확인). 조건 B·C·D·E 는
     다릅니다. 3 회 반복이 모두 일치하면 `self_consist` 가 정확히 1.0 이고, LLM 은
     자기보고 신뢰도로 1.0 을 자주 적습니다.
     """
@@ -93,7 +93,7 @@ def ece(confidence, correct, n_bins: int = 10, lo: float = 0.0, hi: float = 1.0)
     """Expected Calibration Error.
 
     조건 A는 신뢰도가 max(p, 1-p)이므로 **lo=0.5**로 호출하세요.
-    LLM 조건(B·C·D)은 자기보고 신뢰도가 0~1이므로 lo=0.0입니다.
+    LLM 조건(B·C·D·E)은 자기보고 신뢰도가 0~1이므로 lo=0.0입니다.
     범위가 다르다는 사실을 결과표에 반드시 명시합니다 (EVALUATION.md 6.1).
     """
     confidence = np.asarray(confidence, dtype=float)
