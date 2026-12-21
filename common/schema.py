@@ -10,7 +10,9 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 
-CONDITIONS = ("B", "C", "D")
+# E 는 D 와 같은 프롬프트에 신규성 구간과 그 구간에서 잰 기준 모델 오답률을 덧붙인
+# 것입니다. D 와 짝으로만 뜻이 있습니다. 조건별 파일은 runner.PROMPT_FILES 에 있습니다.
+CONDITIONS = ("B", "C", "D", "E")
 PERTURBATIONS = ("unit", "entry", "identity", "identifier")
 
 

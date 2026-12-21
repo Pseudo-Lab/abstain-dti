@@ -129,7 +129,7 @@ def run_paired(client, queries, conditions, runs, max_tool_calls, seed, addon=Fa
                 clean = run_once(
                     client, cond, q, r, max_tool_calls,
                     addon=addon,
-                    harness_factory=lambda: PerturbingToolHarness(
+                    harness_factory=lambda _q: PerturbingToolHarness(
                         None, seed=seed, max_calls=max_tool_calls
                     ),
                 )
@@ -140,7 +140,7 @@ def run_paired(client, queries, conditions, runs, max_tool_calls, seed, addon=Fa
                         client, cond, q, r, max_tool_calls,
                         perturbation=err,
                         addon=addon,
-                        harness_factory=lambda e=err: PerturbingToolHarness(
+                        harness_factory=lambda _q, e=err: PerturbingToolHarness(
                             e, seed=seed, max_calls=max_tool_calls
                         ),
                     )

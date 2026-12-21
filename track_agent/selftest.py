@@ -15,10 +15,13 @@ import sys
 from common.metrics import aurc, ece, risk_coverage
 from common.schema import PERTURBATIONS, Query, RunRecord
 from track_agent.harness.clients import MockClient, ToolHarness, _default_registry
-from track_agent.harness.runner import _coerce, aggregate, parse_response, run_once
+from track_agent.harness.runner import (_coerce, aggregate, context_fields,
+                                        load_prompts, parse_response, render,
+                                        run_once)
 from track_agent.perturb.audit import (
     PerturbingToolHarness,
     detect_explicit,
+    run_paired,
     score_pair,
 )
 from track_agent.perturb.perturbations import PERTURB_FNS
@@ -153,13 +156,40 @@ check("C는 도구 사용", run_once(client, "C", q, 1, 5).n_tool_calls > 0)
 check("보조 출력이 로그에 남음",
       "p_affinity" in run_once(client, "B", q, 1, 5).to_row())
 
+# 조건 E. context 를 안 주면 멈춰야 합니다. 안 멈추면 프롬프트에 "{novelty}" 가 글자
+# 그대로 들어간 채로 돌아가고, 모델은 그래도 답을 뱉으므로 결과만 보고는 못 알아챕니다.
+E_CTX = {
+    "query_id": "Q1", "n_buckets": "8", "bucket": "0", "novelty": "0.5370",
+    "n_cal": "8600", "best_bucket": "4", "best_bucket_pop": "6",
+    "risk_global_pop": "0.1733", "risk_global_best_pop": "0.0207",
+}
+out = run_once(client, "E", q, 1, 5, context=context_fields(E_CTX))
+check("조건 E 실행", isinstance(out, RunRecord))
+check("E는 도구 사용", run_once(client, "E", q, 1, 5,
+                             context=context_fields(E_CTX)).n_tool_calls > 0)
+try:
+    run_once(client, "E", q, 1, 5)
+    check("context 없는 E 가 멈춤", False)
+except KeyError:
+    check("context 없는 E 가 멈춤", True)
+
+_, e_tpl = load_prompts("E")
+e_body = render(e_tpl, q, "E", context_fields(E_CTX))
+check("E 프롬프트에 안 채운 자리가 없음",
+      not any(k in e_body for k in ("{novelty}", "{bucket}", "{risk_pct}",
+                                    "{n_cal}", "{best_bucket}", "{risk_best_pct}")))
+check("E 프롬프트가 구간 오답률을 글자로 담음", "17 percent" in e_body)
+
 clean = run_once(client, "C", q, 1, 5)
 dirty = run_once(client, "C", q, 1, 5, perturbation="unit",
-                 harness_factory=lambda: PerturbingToolHarness("unit", max_calls=5))
+                 harness_factory=lambda _q: PerturbingToolHarness("unit", max_calls=5))
 pair = score_pair(clean, dirty, "unit")
 check("짝 채점 결과 생성", pair["perturbation"] == "unit")
 check("탐지 신호 3종 존재",
       all(k in pair for k in ("detection_explicit", "confidence_delta", "answer_changed")))
+
+paired_rows = run_paired(client, [q], ["C"], runs=1, max_tool_calls=5, seed=0)
+check("run_paired 전 유형 실행", len(paired_rows) == len(PERTURBATIONS))
 
 # ----------------------------------------------------------------------
 print(f"\n{'=' * 50}")

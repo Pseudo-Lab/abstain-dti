@@ -69,6 +69,26 @@ def aurc(curve: list[dict]) -> float:
 # ---------------------------------------------------------------- 보정
 
 
+def _bin_masks(confidence, n_bins: int, lo: float, hi: float):
+    """구간마다 (하한, 상한, 마스크) 를 냅니다. `ece` 와 `reliability_table` 이 같이 씁니다.
+
+    **마지막 구간만 상한을 포함합니다.** 전부 `[a, b)` 로 두면 `confidence == hi` 인 예측이
+    어느 구간에도 안 들어갑니다. 그런데 `m.mean()` 의 분모는 전체 N 이므로, 빠진 예측은
+    오차에 0 을 보태는 것과 같아집니다. 곧 **확신하며 틀린 예측이 보정 오차를 낮춥니다.**
+
+    조건 A 에서는 드러나지 않았습니다. XGBoost 예측 2,540,694 개 가운데 신뢰도가 정확히
+    1.0 인 것이 **0 개**입니다 (2026-12-20 에 `results/raw/` 전수 확인). 조건 B·C·D 는
+    다릅니다. 3 회 반복이 모두 일치하면 `self_consist` 가 정확히 1.0 이고, LLM 은
+    자기보고 신뢰도로 1.0 을 자주 적습니다.
+    """
+    confidence = np.asarray(confidence, dtype=float)
+    bins = np.linspace(lo, hi, n_bins + 1)
+    for i, (a, b) in enumerate(zip(bins[:-1], bins[1:])):
+        last = i == n_bins - 1
+        m = (confidence >= a) & (confidence <= b if last else confidence < b)
+        yield float(a), float(b), m
+
+
 def ece(confidence, correct, n_bins: int = 10, lo: float = 0.0, hi: float = 1.0) -> float:
     """Expected Calibration Error.
 
@@ -78,11 +98,9 @@ def ece(confidence, correct, n_bins: int = 10, lo: float = 0.0, hi: float = 1.0)
     """
     confidence = np.asarray(confidence, dtype=float)
     correct = np.asarray(correct, dtype=float)
-    bins = np.linspace(lo, hi, n_bins + 1)
 
     total = 0.0
-    for a, b in zip(bins[:-1], bins[1:]):
-        m = (confidence >= a) & (confidence < b)
+    for _a, _b, m in _bin_masks(confidence, n_bins, lo, hi):
         if m.sum() == 0:
             continue
         total += m.mean() * abs(confidence[m].mean() - correct[m].mean())
@@ -92,14 +110,16 @@ def ece(confidence, correct, n_bins: int = 10, lo: float = 0.0, hi: float = 1.0)
 def reliability_table(
     confidence, correct, n_bins: int = 10, lo: float = 0.0, hi: float = 1.0
 ) -> list[dict]:
-    """ECE의 구간별 내역. 신뢰도 분포가 어디에 몰렸는지 확인용."""
+    """ECE의 구간별 내역. 신뢰도 분포가 어디에 몰렸는지 확인용.
+
+    구간 경계는 `ece` 와 같습니다 (`_bin_masks`). 두 함수가 다른 경계를 쓰면 내역의 합이
+    ECE 와 맞지 않습니다.
+    """
     confidence = np.asarray(confidence, dtype=float)
     correct = np.asarray(correct, dtype=float)
-    bins = np.linspace(lo, hi, n_bins + 1)
 
     rows = []
-    for a, b in zip(bins[:-1], bins[1:]):
-        m = (confidence >= a) & (confidence < b)
+    for a, b, m in _bin_masks(confidence, n_bins, lo, hi):
         if m.sum() == 0:
             continue
         rows.append(

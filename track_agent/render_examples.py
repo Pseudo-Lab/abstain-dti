@@ -358,8 +358,12 @@ def perturb_examples(rows, meta, POSITIVE) -> dict[Path, str]:
         "",
         "교란 감사는 정본 프롬프트에 [`../../prompts/perturbation_addon.txt`]"
         "(../../prompts/perturbation_addon.txt) 를 덧붙여 돌립니다. 완성된 모습은",
-        "[`../../prompts/examples/C_kd_100_with_addon.txt`]"
-        "(../../prompts/examples/C_kd_100_with_addon.txt) 에 있습니다.",
+        # 파일 이름을 적어 두면 데모가 바뀔 때 깨집니다. 2026-11-27 에 query_id 가
+        # 내용 해시로 바뀌고 2026-12-17 에 쌍 키가 바뀌면서 실제로 깨졌고, 링크가
+        # `C_kd_100_with_addon.txt` 를 가리킨 채 남아 있었습니다. 파일을 만드는 것과
+        # 같은 변수에서 이름을 냅니다.
+        f"[`../../prompts/examples/C_{POSITIVE}_with_addon.txt`]"
+        f"(../../prompts/examples/C_{POSITIVE}_with_addon.txt) 에 있습니다.",
         "",
         "**덧붙임은 clean 과 dirty 양쪽에 똑같이 들어갑니다.** 한쪽만 켜면 두 실행의",
         "차이가 도구 출력 하나로 끝나지 않아 짝비교가 깨집니다. `audit.py` 가 양쪽에",

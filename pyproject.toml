@@ -1,0 +1,29 @@
+[project]
+name = "abstain-dti"
+version = "0.1.0"
+description = "Calibrated abstention benchmark for drug-target interaction prediction"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "pandas",
+]
+
+[project.optional-dependencies]
+# pyyaml 은 track_ml-baselines/src/common_io.py 의 설정 로더만 씁니다. 저장소 전체가
+# 아니라 이 트랙의 의존이므로 base 가 아니라 여기 둡니다 (2026-12-20).
+ml = ["xgboost", "scikit-learn", "mapie", "rdkit", "pyyaml"]
+dev = ["pyarrow"]
+agent = ["google-genai"]
+
+[tool.setuptools]
+packages = [
+    "common",
+    "track_agent",
+    "track_agent.harness",
+    "track_agent.perturb",
+    "track_agent.experiments",
+]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"

@@ -175,6 +175,28 @@ C 와 D 에만 `identified_target` 이 있습니다. 서열만 주고 식별자�
 
 ## 5. 실행 절차
 
+### 0단계 - 데모 쿼리를 큐레이션 트랙에서 가져옵니다
+
+`track_agent/data/bindingdb_kdki_10{.jsonl,_meta.tsv}` 는 **손으로 복사한 사본**입니다.
+원본은 `track_curation/benchmark/09_make_demo.py` 가 만드는
+`track_curation/benchmark/data/bindingdb_kdki_10{.jsonl,_meta.tsv}` 입니다. 자동으로 따라오지
+않으므로 큐레이션 쪽이 다시 돌면 직접 맞춰야 합니다.
+
+```bash
+cp track_curation/benchmark/data/bindingdb_kdki_10.jsonl      track_agent/data/
+cp track_curation/benchmark/data/bindingdb_kdki_10_meta.tsv   track_agent/data/
+```
+
+**지금 두 쪽이 어긋나 있습니다 (2026-12-17).** 07 의 쌍 키를 `inchikey_curated` 로 바꾸면서
+`query_id` 가 다시 발급되었고, 09 가 데모 10 쌍을 새로 골랐습니다. 겹치는 것은 **10 개 중
+2 개**뿐입니다 (`ki_00007c48b2`, `ki_02beea01b1`). 사본을 갱신하면
+`results/range_pilot_silent.csv` 와 `results/range_pilot_announced.csv` 의 10 행 중 8 행이
+가리킬 쿼리를 잃습니다. 그 두 파일은 실제 LLM 호출의 결과이므로 **덮어쓸지 다시 돌릴지는
+사람이 정합니다.** 자동으로 맞추지 않았습니다.
+
+사본을 읽는 곳은 넷입니다. `experiments/range_pilot.py`, `harness/runner.py`,
+`render_examples.py`, `perturb/audit.py`.
+
 ### 1단계 - 하네스 구성 (W08)
 
 ToolUniverse를 그대로 연결하면 도구 호출이 과다해집니다 (문헌 문제점 10번).
