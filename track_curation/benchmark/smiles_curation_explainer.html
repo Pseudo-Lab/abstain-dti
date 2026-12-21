@@ -1,0 +1,2016 @@
+<!DOCTYPE html>
+<html lang="ko" class="theme-dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SMILES 큐레이션 - 03_standardize_ligands.py</title>
+<meta name="claude:search" content="SMILES 큐레이션 파이프라인(03_standardize_ligands.py)을 간단히·일반·자세히 세 깊이로 설명하는 대화형 문서입니다. 깊이를 고르면 내용이 늘어나고, 흐름 다이어그램 두 개의 상자를 누르면 그 단계의 실제 예와 숫자가 나오고, 9 단계 탭에서 SMILES 하나의 before/after 를 따라갈 수 있습니다. RDKit Cleanup·FragmentParent·Uncharger, InChIKey 세 블록, 금속 착물 붕괴 결함, 단계별 건수표를 담습니다. 화학 구조 데이터 정제 설명서, 코드 해설 페이지.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root { interpolate-size: allow-keywords; }
+
+html.theme-dark {
+  --bg: #0A0A0A; --surface: #141414; --surface-hover: #1C1C1C;
+  --border: rgba(255,255,255,0.08);
+  --text: #EDEDED; --text-secondary: #888;
+  --accent: #3b82f6; --accent-secondary: #8b5cf6;
+  --positive: #10b981; --negative: #f43f5e; --warning: #f59e0b;
+  --code-bg: #0E1116;
+}
+html.theme-light {
+  --bg: #FAFAF9; --surface: #FFFFFF; --surface-hover: #F5F5F4;
+  --border: rgba(0,0,0,0.09);
+  --text: #0f172a; --text-secondary: #64748b;
+  --accent: #2563eb; --accent-secondary: #7c3aed;
+  --positive: #059669; --negative: #e11d48; --warning: #d97706;
+  --code-bg: #F4F5F7;
+}
+
+body {
+  font-family: 'Inter','Noto Sans KR',-apple-system,BlinkMacSystemFont,sans-serif;
+  background: var(--bg); color: var(--text);
+  line-height: 1.7; -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.01em;
+  transition: background .3s, color .3s;
+  scrollbar-gutter: stable;
+}
+h1,h2,h3,h4 { color: var(--text); letter-spacing: -0.03em; line-height: 1.12; text-wrap: balance; }
+h1 { font-weight: 700; font-size: 3rem; }
+h2 { font-weight: 600; font-size: 2rem; }
+h3 { font-weight: 500; font-size: 1.5rem; }
+body,p,li,td,th,span,label { font-weight: 400; }
+p,li,td,th { color: var(--text); }
+.ts { color: var(--text-secondary); }
+code, .mono { font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: .88em; }
+code { background: var(--code-bg); padding: .15em .4em; border-radius: 4px; }
+
+.wrap { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+section { padding: 48px 0; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 24px; transition: box-shadow .2s ease; }
+.card:hover { box-shadow: 0 0 0 1px var(--border), 0 8px 16px rgba(0,0,0,.08); }
+
+@keyframes fadeInUp { from { opacity:0; transform: translateY(24px);} to {opacity:1; transform:none;} }
+.animate { animation: fadeInUp .6s ease-out both; }
+.animate.delay-1{animation-delay:.1s}.animate.delay-2{animation-delay:.2s}
+.animate.delay-3{animation-delay:.3s}.animate.delay-4{animation-delay:.4s}
+.reveal { opacity:0; transform: translateY(24px); transition: opacity .6s ease, transform .6s ease; }
+.reveal.visible { opacity:1; transform:none; }
+@media (prefers-reduced-motion: reduce){ *,*::before,*::after{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none} }
+
+@media print {
+  body{background:#fff!important;color:#000!important}
+  .viz-menu,.depthbar{display:none!important}
+  .reveal{opacity:1!important;transform:none!important}
+  .card{break-inside:avoid;border:1px solid #ddd;box-shadow:none}
+  .lvl-2,.lvl-3{display:block!important}
+  *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
+@page { margin: 1in; }
+
+.viz-menu{position:fixed;top:16px;right:16px;z-index:9999}
+.viz-menu-toggle{width:44px;height:44px;border-radius:12px;background:var(--surface);border:1px solid var(--border);color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(12px);transition:all .2s}
+.viz-menu-toggle:hover{background:var(--surface-hover)}
+.viz-menu-dropdown{position:absolute;top:52px;right:0;min-width:200px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px;opacity:0;visibility:hidden;transform:translateY(-8px);transition:all .2s}
+.viz-menu-dropdown.open{opacity:1;visibility:visible;transform:none}
+.viz-menu-dropdown button{width:100%;padding:10px 14px;border:none;border-radius:8px;background:transparent;color:var(--text);font-size:14px;font-family:inherit;cursor:pointer;text-align:left;display:flex;align-items:center;gap:10px}
+.viz-menu-dropdown button:hover{background:var(--surface-hover)}
+.skip-to-content{position:absolute;top:-40px;left:6px;background:var(--accent);color:#fff;padding:8px 12px;text-decoration:none;border-radius:4px;opacity:0;pointer-events:none;transition:all .2s;z-index:10000}
+.skip-to-content:focus{top:6px;opacity:1;pointer-events:auto}
+
+/* depth control */
+.depthbar{position:sticky;top:0;z-index:900;background:color-mix(in srgb, var(--bg) 88%, transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--border);padding:12px 0}
+.depthbar .wrap{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.depth-label{font-size:.78rem;text-transform:uppercase;letter-spacing:.1em;color:var(--text-secondary);font-weight:600}
+.seg{display:flex;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:4px}
+.seg button{font-family:inherit;font-size:.9rem;font-weight:500;padding:8px 18px;border:none;border-radius:7px;background:transparent;color:var(--text-secondary);cursor:pointer;transition:all .18s}
+.seg button:hover{color:var(--text)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.depth-hint{font-size:.85rem;color:var(--text-secondary)}
+.lvl-2,.lvl-3{display:none}
+body[data-depth="2"] .lvl-2{display:block}
+body[data-depth="3"] .lvl-2,body[data-depth="3"] .lvl-3{display:block}
+tr.lvl-2,tr.lvl-3{display:none}
+body[data-depth="2"] tr.lvl-2{display:table-row}
+body[data-depth="3"] tr.lvl-2,body[data-depth="3"] tr.lvl-3{display:table-row}
+
+/* flow diagram */
+.flow{display:grid;grid-template-columns:1fr auto 1fr;gap:18px;align-items:center}
+.flow-box{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:18px}
+.flow-box h4{font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--text-secondary);margin-bottom:10px;font-weight:600}
+.flow-arrow{color:var(--accent);font-size:1.6rem;text-align:center}
+.flow-arrow small{display:block;font-size:.7rem;color:var(--text-secondary);letter-spacing:.04em}
+
+/* stepper */
+.stepper{display:grid;grid-template-columns:238px 1fr;gap:24px}
+.steplist{display:flex;flex-direction:column;gap:4px}
+.steplist button{font-family:inherit;text-align:left;padding:11px 14px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--text-secondary);cursor:pointer;font-size:.92rem;display:flex;gap:11px;align-items:baseline;transition:all .16s}
+.steplist button:hover{background:var(--surface-hover);color:var(--text)}
+.steplist button[aria-selected="true"]{background:var(--surface);border-color:var(--accent);color:var(--text);font-weight:500}
+.steplist .num{font-family:'JetBrains Mono',monospace;font-size:.78rem;color:var(--accent);font-weight:700;min-width:1.1em}
+.steppanel{min-height:420px}
+.steppanel[hidden]{display:none}
+.sp-call{font-size:.82rem;color:var(--text-secondary);margin-bottom:14px}
+.ba{display:grid;gap:10px;margin:18px 0}
+.ba-row{display:grid;grid-template-columns:76px 1fr;gap:12px;align-items:start}
+.ba-tag{font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;font-weight:700;padding:5px 0;color:var(--text-secondary)}
+.ba-val{background:var(--code-bg);border:1px solid var(--border);border-radius:6px;padding:9px 12px;font-family:'JetBrains Mono',monospace;font-size:.84rem;overflow-x:auto;white-space:pre}
+.ba-row.changed .ba-val{border-color:var(--warning)}
+.ba-row.changed .ba-tag{color:var(--warning)}
+.nochange{color:var(--text-secondary);font-style:italic;font-size:.9rem}
+
+/* inchikey decomposer */
+.keyviz{display:flex;gap:6px;flex-wrap:wrap;align-items:stretch;margin:14px 0}
+.kb{appearance:none;font-family:inherit;color:inherit;text-align:left;border:1px solid var(--border);border-radius:7px;padding:10px 14px;background:var(--code-bg);cursor:pointer;transition:all .18s;position:relative}
+.kb:hover{border-color:var(--accent);background:var(--surface-hover)}
+.kb .kbv{font-family:'JetBrains Mono',monospace;font-size:.95rem;font-weight:700;display:block}
+.kb .kbl{font-size:.68rem;text-transform:uppercase;letter-spacing:.07em;color:var(--text-secondary);display:block;margin-top:4px}
+.kb.b1:hover{border-color:var(--accent)} .kb.b2:hover{border-color:var(--warning)} .kb.b3:hover{border-color:var(--accent-secondary)}
+.kb[aria-pressed="true"]{background:var(--surface-hover);border-color:var(--accent)}
+.kb.b2[aria-pressed="true"]{border-color:var(--warning)}
+.kb.b3[aria-pressed="true"]{border-color:var(--accent-secondary)}
+.keyout{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:0 8px 8px 0;padding:14px 18px;margin:14px 0;min-height:92px}
+.keyout h4{font-size:.95rem;font-weight:600;margin-bottom:7px}
+.keyout p{font-size:.92rem}
+.keyout.b2{border-left-color:var(--warning)}
+.keyout.b3{border-left-color:var(--accent-secondary)}
+.kb-sep{display:flex;align-items:center;color:var(--text-secondary);font-family:monospace;font-size:1.1rem}
+
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+table{width:100%;border-collapse:collapse;font-size:.92rem;margin:14px 0}
+th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--border);vertical-align:top}
+th{font-size:.76rem;text-transform:uppercase;letter-spacing:.07em;color:var(--text-secondary);font-weight:600}
+td.num,th.num{text-align:right;font-family:'JetBrains Mono',monospace}
+tbody tr:hover{background:var(--surface-hover)}
+
+.bar{height:6px;background:var(--accent);border-radius:3px;min-width:2px;display:block}
+.bar.warn{background:var(--warning)} .bar.neg{background:var(--negative)} .bar.sec{background:var(--text-secondary)}
+
+.note{border-left:3px solid var(--accent);padding:14px 18px;background:var(--surface);border-radius:0 8px 8px 0;margin:18px 0}
+.note.warn{border-left-color:var(--warning)}
+.note.bad{border-left-color:var(--negative)}
+.note h4{font-size:.95rem;margin-bottom:7px;font-weight:600}
+.note p{font-size:.92rem}
+.note p + p { margin-top: 8px; }
+
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:18px}
+.stat{font-family:'JetBrains Mono',monospace;font-size:2.1rem;font-weight:700;letter-spacing:-.03em;display:block;line-height:1.1}
+.stat.warn{color:var(--warning)} .stat.bad{color:var(--negative)} .stat.ok{color:var(--positive)}
+.stat-l{font-size:.8rem;color:var(--text-secondary);display:block;margin-top:5px}
+
+details{border:1px solid var(--border);border-radius:8px;margin:10px 0;background:var(--surface);overflow:hidden}
+details summary{cursor:pointer;list-style:none;padding:14px 18px;font-weight:500;font-size:.95rem;display:flex;justify-content:space-between;align-items:center;gap:12px}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:'+';font-family:monospace;font-size:1.3rem;color:var(--accent);font-weight:400}
+details[open] summary::after{content:'\2212'}
+details summary:hover{background:var(--surface-hover)}
+.dbody{padding:0 18px 18px}
+::details-content{transition:block-size .3s ease,opacity .3s ease;block-size:0;opacity:0;overflow:hidden}
+details[open]::details-content{block-size:auto;opacity:1}
+
+.eyebrow{font-size:.76rem;text-transform:uppercase;letter-spacing:.14em;color:var(--accent);font-weight:700;margin-bottom:12px}
+.lede{font-size:1.2rem;color:var(--text-secondary);max-width:64ch}
+hr.sep{border:none;border-top:1px solid var(--border);margin:0}
+.srcline{font-family:'JetBrains Mono',monospace;font-size:.76rem;color:var(--text-secondary)}
+.pill{display:inline-block;font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:20px;border:1px solid var(--border);color:var(--text-secondary)}
+.pill.l2{border-color:var(--accent);color:var(--accent)}
+.pill.l3{border-color:var(--accent-secondary);color:var(--accent-secondary)}
+
+/* diagrams */
+.dgm{margin:26px 0}
+.dgm svg{max-width:100%;height:auto;display:block;color:var(--text)}
+.dgm svg text{font-size:12.5px;fill:currentColor}
+.dgm svg .m{font-family:'JetBrains Mono',ui-monospace,monospace}
+.dgm svg .tt{font-weight:600}
+.dgm svg .s{font-size:11px;opacity:.62}
+.dgm svg .lb{font-size:10.5px;opacity:.68}
+
+/* diagram on the left, example panel on the right, both in one view */
+.dgm.split{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:22px;align-items:start}
+.dgm.split > figcaption{grid-column:1 / -1}
+.dgm.split .exside{position:sticky;top:78px}
+.dgm.split .exside .exout{margin:0;min-height:260px;max-height:calc(100vh - 150px);overflow-y:auto}
+.dgm.split .exside .exc{font-size:.745rem}
+@media (min-width:1180px){ .dgm.split{margin-inline:-92px} }
+@media (min-width:1340px){ .dgm.split{margin-inline:-133px;grid-template-columns:minmax(0,1fr) 400px} }
+@media (max-width:980px){
+  .dgm.split{grid-template-columns:1fr;margin-inline:0}
+  .dgm.split .exside{position:static}
+  .dgm.split .exside .exout{min-height:104px;max-height:none}
+  .dgm.split .exside .exc{font-size:.78rem}
+}
+.dgm svg .bx{fill:var(--surface);stroke:currentColor;stroke-width:1.1;stroke-opacity:.45}
+.dgm svg .hi{stroke:var(--accent);stroke-width:1.9;stroke-opacity:1}
+.dgm svg .bad{stroke:var(--negative);stroke-opacity:.8;stroke-dasharray:4 3}
+.dgm svg .ln{stroke:currentColor;stroke-width:1.1;stroke-opacity:.5;fill:none}
+.dgm figcaption{font-size:.88rem;color:var(--text-secondary);margin-top:14px;max-width:74ch}
+.dgm svg [data-ex]{cursor:pointer}
+.dgm svg [data-ex] rect{transition:stroke-opacity .15s,stroke-width .15s}
+.dgm svg [data-ex]:hover rect{stroke-opacity:1;stroke-width:1.8}
+.dgm svg [data-ex]:focus{outline:none}
+.dgm svg [data-ex]:focus-visible rect{stroke:var(--accent);stroke-opacity:1;stroke-width:2.2}
+.dgm svg [data-ex][aria-current="true"] rect{stroke:var(--accent);stroke-opacity:1;stroke-width:2.2}
+.exhint{font-size:.85rem;color:var(--text-secondary);margin-top:10px}
+.exout{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:0 8px 8px 0;padding:15px 18px;margin:14px 0 0;min-height:104px}
+.exout h4{font-size:.95rem;font-weight:600;margin-bottom:8px}
+.exout p{font-size:.9rem}
+.exout p + p{margin-top:7px}
+.exout.bad{border-left-color:var(--negative)}
+.gfig{margin:18px 0 0}
+.gfig svg{width:100%;height:auto;display:block;color:var(--text)}
+.gb{stroke:currentColor;stroke-width:1.9;opacity:.5}
+.ga{fill:var(--surface);stroke:currentColor;stroke-width:1.5}
+.ga.ring{fill:var(--surface-hover);stroke:var(--accent);stroke-width:2.2}
+.ga.bh{fill:var(--surface-hover);stroke:var(--warning);stroke-width:2.8}
+.ga.brhi{fill:var(--surface-hover);stroke:var(--accent);stroke-width:2.4}
+.ga.brlo{fill:var(--surface-hover);stroke:var(--accent-secondary);stroke-width:2.4}
+.ga.conn{fill:var(--surface-hover);stroke:var(--text-secondary);stroke-width:2.4}
+.ga.lig{fill:var(--surface-hover);stroke:var(--negative);stroke-width:2.8}
+.gs{font-size:12.5px;font-weight:700;fill:var(--text);font-family:'JetBrains Mono',ui-monospace,monospace}
+.gi{font-size:10px;fill:var(--text-secondary);font-family:'JetBrains Mono',ui-monospace,monospace}
+.glg{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;font-size:.78rem;color:var(--text-secondary)}
+.glg b{display:inline-flex;align-items:center;gap:6px;font-weight:400}
+.gdot{width:12px;height:12px;border-radius:50%;display:inline-block;background:var(--surface-hover);border:2.4px solid currentColor;flex:none}
+.exc{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.78rem;display:block;background:var(--code-bg);border:1px solid var(--border);border-radius:5px;padding:9px 11px;margin:8px 0;overflow-x:auto;white-space:pre-wrap;line-height:1.55}
+.exjump{font-family:inherit;font-size:.82rem;font-weight:500;margin-top:10px;padding:7px 14px;border:1px solid var(--accent);border-radius:7px;background:transparent;color:var(--accent);cursor:pointer;transition:all .18s}
+.exjump:hover{background:var(--accent);color:#fff}
+
+@media (max-width: 860px){
+  h1{font-size:2.5rem} h2{font-size:1.75rem}
+  .stepper{grid-template-columns:1fr}
+  .steplist{flex-direction:row;overflow-x:auto;padding-bottom:6px}
+  .steplist button{white-space:nowrap}
+  .flow{grid-template-columns:1fr} .flow-arrow{transform:rotate(90deg)}
+}
+@media (max-width: 375px){ body{overflow-x:hidden} .wrap{padding:0 16px} h1{font-size:2rem} }
+</style>
+</head>
+<body data-depth="1">
+<a href="#main-content" class="skip-to-content">본문으로</a>
+
+<div class="viz-menu">
+  <button class="viz-menu-toggle" onclick="toggleMenu()" aria-label="메뉴">
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="5" x2="17" y2="5"/><line x1="3" y1="10" x2="17" y2="10"/><line x1="3" y1="15" x2="17" y2="15"/></svg>
+  </button>
+  <div class="viz-menu-dropdown" id="vizMenuDropdown">
+    <button onclick="cycleTheme()"><span id="themeIcon">🌙</span><span id="themeLabel">Dark</span></button>
+  </div>
+</div>
+
+<main id="main-content" role="main">
+
+<header class="wrap" style="padding:72px 24px 40px">
+  <div class="eyebrow animate">track_curation / benchmark</div>
+  <h1 class="animate delay-1">SMILES 큐레이션</h1>
+  <p class="lede animate delay-2" style="margin-top:18px">
+    측정 722,656 건에서 고유 SMILES 280,017 개를 뽑아, 각 구조를 RDKit 으로 표준화하고
+    <strong>큐레이션 InChIKey</strong> 를 붙입니다. 그 키가 "어느 두 줄이 같은 약인가" 를 정합니다.
+  </p>
+  <p class="srcline animate delay-3" style="margin-top:20px">
+    03_standardize_ligands.py &middot; 510 줄 &middot; RDKit 2026.03.6 &middot; 숫자는 out/ligand_curation_summary.csv 에서 읽었습니다
+  </p>
+</header>
+
+<div class="depthbar">
+  <div class="wrap">
+    <span class="depth-label">깊이</span>
+    <div class="seg" role="group" aria-label="설명 깊이 선택">
+      <button onclick="setDepth(1)" aria-pressed="true" id="d1">간단히</button>
+      <button onclick="setDepth(2)" aria-pressed="false" id="d2">일반</button>
+      <button onclick="setDepth(3)" aria-pressed="false" id="d3">자세히</button>
+    </div>
+    <span class="depth-hint" id="depthHint">무엇을 넣으면 무엇이 나오는지, 무엇이 바뀌는지, 예시 하나</span>
+  </div>
+</div>
+
+<!-- ============ 간단히 ============ -->
+
+<section class="wrap" id="summary">
+  <p class="eyebrow">요약</p>
+  <h2>지금까지 무엇을 정했고 몇 개가 남았나</h2>
+  <p class="lede" style="margin-top:14px">어떤 큐레이션을 했고, 어떤 묶기를 했고, 쌍이 몇 개로 끝났는지를 적습니다. 모든 숫자는 이 저장소의 스크립트가 낸 것입니다.</p>
+
+  <h3 style="margin-top:30px">깔때기</h3>
+  <div class="dgm">
+    <svg viewBox="0 0 780 430" role="img" aria-label="BindingDB 원본 324 만 행에서 시작해 Kd 또는 Ki 가 있는 75 만 행을 고르고, 사슬이 하나인 72 만 행을 남기고, 측정 722,720 건을 얻고, 리간드 277,696 개와 단백질 6,628 개로 정리하고, 리간드-단백질 쌍 557,177 개를 만들고, 분할 8 개를 긋는 흐름입니다." style="width:100%;height:auto">
+      <rect x="40" y="14" width="430" height="40" rx="6" fill="var(--surface)" stroke="var(--border)"></rect>
+      <text x="56" y="39" font-size="14" fill="var(--text)">1. BindingDB 원본</text>
+      <text x="452" y="39" font-size="14" text-anchor="end" fill="var(--text)" font-weight="600">3,243,660 행</text>
+      <text x="486" y="39" font-size="12" fill="var(--text-secondary)">열 640 개</text>
+
+      <path d="M255 54 L255 70" stroke="var(--border)" stroke-width="2"></path>
+      <rect x="40" y="70" width="430" height="40" rx="6" fill="var(--surface)" stroke="var(--border)"></rect>
+      <text x="56" y="95" font-size="14" fill="var(--text)">2. Kd 또는 Ki 가 있는 행</text>
+      <text x="452" y="95" font-size="14" text-anchor="end" fill="var(--text)" font-weight="600">755,162 행</text>
+      <text x="486" y="95" font-size="12" fill="var(--negative)">2,488,498 행 버림</text>
+
+      <path d="M255 110 L255 126" stroke="var(--border)" stroke-width="2"></path>
+      <rect x="40" y="126" width="430" height="40" rx="6" fill="var(--surface)" stroke="var(--border)"></rect>
+      <text x="56" y="151" font-size="14" fill="var(--text)">3. 사슬이 하나인 행</text>
+      <text x="452" y="151" font-size="14" text-anchor="end" fill="var(--text)" font-weight="600">722,650 행</text>
+      <text x="486" y="151" font-size="12" fill="var(--negative)">32,512 행 버림</text>
+
+      <path d="M255 166 L255 182" stroke="var(--border)" stroke-width="2"></path>
+      <rect x="40" y="182" width="430" height="40" rx="6" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"></rect>
+      <text x="56" y="207" font-size="14" fill="var(--text)">4. 측정 기록</text>
+      <text x="452" y="207" font-size="14" text-anchor="end" fill="var(--text)" font-weight="700">722,720 건</text>
+      <text x="486" y="207" font-size="12" fill="var(--text-secondary)">검열 125,938 건 (17.4 %)</text>
+
+      <path d="M255 222 L255 238" stroke="var(--border)" stroke-width="2"></path>
+      <path d="M150 238 L360 238" stroke="var(--border)" stroke-width="2"></path>
+      <path d="M150 238 L150 254 M360 238 L360 254" stroke="var(--border)" stroke-width="2"></path>
+      <rect x="40" y="254" width="220" height="40" rx="6" fill="var(--surface)" stroke="var(--border)"></rect>
+      <text x="56" y="272" font-size="13" fill="var(--text)">5a. 리간드 구조</text>
+      <text x="56" y="288" font-size="12" fill="var(--text-secondary)">ECFP4 sphere 묶음 61,062</text>
+      <text x="246" y="279" font-size="14" text-anchor="end" fill="var(--text)" font-weight="600">277,696</text>
+
+      <rect x="280" y="254" width="220" height="40" rx="6" fill="var(--surface)" stroke="var(--border)"></rect>
+      <text x="296" y="272" font-size="13" fill="var(--text)">5b. 단백질 서열</text>
+      <text x="296" y="288" font-size="12" fill="var(--text-secondary)">30 % 묶음 3,502, 그룹 3,405</text>
+      <text x="486" y="279" font-size="14" text-anchor="end" fill="var(--text)" font-weight="600">6,628</text>
+
+      <path d="M150 294 L150 310 M360 294 L360 310" stroke="var(--border)" stroke-width="2"></path>
+      <path d="M150 310 L360 310" stroke="var(--border)" stroke-width="2"></path>
+      <path d="M255 310 L255 326" stroke="var(--border)" stroke-width="2"></path>
+      <rect x="40" y="326" width="430" height="40" rx="6" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"></rect>
+      <text x="56" y="351" font-size="14" fill="var(--text)">6. 리간드 - 단백질 쌍</text>
+      <text x="452" y="351" font-size="14" text-anchor="end" fill="var(--text)" font-weight="700">557,177 쌍</text>
+      <text x="486" y="351" font-size="12" fill="var(--text-secondary)">같은 쌍의 측정을 접은 것입니다</text>
+
+      <path d="M255 366 L255 382" stroke="var(--border)" stroke-width="2"></path>
+      <rect x="40" y="382" width="430" height="40" rx="6" fill="var(--surface)" stroke="var(--border)"></rect>
+      <text x="56" y="407" font-size="14" fill="var(--text)">7. 분할</text>
+      <text x="452" y="407" font-size="14" text-anchor="end" fill="var(--text)" font-weight="600">8 가지</text>
+      <text x="486" y="407" font-size="12" fill="var(--text-secondary)">test 는 분할마다 1.5 만 에서 8.4 만 쌍</text>
+    </svg>
+  </div>
+  <p class="note">1 에서 3 은 <code>01_probe_bindingdb.py</code> 와 <code>02_build_kdki.py</code> 입니다. 4 와 5a 는 <code>03_standardize_ligands.py</code>, 5b 는 <code>04_group_proteins.py</code>, 6 과 7 은 <code>05_build_split_tables.py</code> 입니다.</p>
+
+  <h3 style="margin-top:30px">정한 것</h3>
+  <table>
+    <caption class="sr-only">지금까지 내린 결정과 그 숫자입니다.</caption>
+    <thead><tr><th scope="col">무엇</th><th scope="col">고른 것</th><th scope="col">숫자</th></tr></thead>
+    <tbody>
+      <tr><td><strong>입체 이성질체</strong></td><td>지웁니다가 아니라 <strong>유지합니다.</strong> 리간드 식별은 입체를 포함한 전체 <code>inchikey_curated</code> 를 씁니다</td><td>입체 표기가 있는 리간드 130,331 개</td></tr>
+      <tr><td><strong>금속 착물</strong></td><td><strong>버립니다.</strong> <code>metal_complex</code> 깃발을 달고 지웁니다</td><td>구조 75 개, 측정 364 건 (0.050 %)</td></tr>
+      <tr><td><strong>리간드 묶기</strong></td><td>ECFP4 (Morgan r=2, 2048 bit) 에 <strong>Taylor-Butina, Tanimoto 0.60</strong></td><td>같은 임계값에서 누출 18.9 % 에서 11.8 % 로 내려갑니다</td></tr>
+      <tr><td><strong>단백질 묶기</strong></td><td>MMseqs2 <code>--min-seq-id 0.3 -c 0.8 --cov-mode 0</code> 에 UniProt 등록번호 union</td><td>묶음 3,502 개에서 그룹 3,405 개</td></tr>
+      <tr><td><strong>가르는 순서</strong></td><td><strong>묶고 나서 가릅니다.</strong> 묶음을 통째로 한 바구니에 넣습니다</td><td>묶음이 바구니를 걸치는 일이 0 건입니다</td></tr>
+    </tbody>
+  </table>
+  <p>리간드 묶기를 Butina 로 바꾼 근거입니다. 같은 지문, 같은 임계값, 알고리즘만 다릅니다. 표본 크기를 8 배 범위로 늘리고 씨앗을 세 개 써서 쟀습니다.</p>
+  <table>
+    <caption class="sr-only">표본 크기를 늘려도 두 알고리즘의 누출 격차가 유지됩니다.</caption>
+    <thead><tr><th scope="col">표본</th><th scope="col">sphere 0.60</th><th scope="col">Butina 0.60</th><th scope="col">배수</th></tr></thead>
+    <tbody>
+      <tr><td>5,000</td><td>4.35 % (폭 1.20)</td><td><strong>2.09 %</strong> (폭 1.60)</td><td>2.09 배</td></tr>
+      <tr><td>10,000</td><td>9.87 % (폭 1.27)</td><td><strong>4.89 %</strong> (폭 2.39)</td><td>2.02 배</td></tr>
+      <tr><td>20,000</td><td>18.16 % (폭 1.37)</td><td><strong>11.67 %</strong> (폭 1.41)</td><td>1.56 배</td></tr>
+      <tr><td>40,000</td><td>32.00 % (폭 0.13)</td><td><strong>20.15 %</strong> (폭 2.09)</td><td>1.59 배</td></tr>
+    </tbody>
+  </table>
+  <p>숫자는 test 리간드가 train 에 Tanimoto 0.60 넘는 짝을 갖는 비율입니다. 낮을수록 분할이 엄격합니다. 괄호는 씨앗 세 개 사이의 폭입니다. <strong>격차가 폭보다 훨씬 큽니다.</strong> Butina 가 한 번도 지지 않습니다.</p>
+  <p>표가 한 가지를 더 알려 줍니다. <strong>누출은 표본이 커질수록 올라갑니다.</strong> 분자가 많아지면 화학 공간이 빽빽해지고 경계를 넘는 이웃이 늘어납니다. 그래서 작은 표본으로 잰 누출은 실제보다 낙관적입니다.</p>
+  <p class="note">40,000 개에서 나온 32.00 % 가 전수에서 실제 <code>cold_drug_cluster</code> 분할로 잰 31.03 % 와 거의 같습니다 (<code>05c_leakage_check.py</code>). 표본 40,000 개가 이미 전수를 근사한다는 뜻입니다. 그러니 Butina 로 바꾸면 전수에서도 31 % 대가 20 % 대로 내려갈 것으로 봅니다. 묶음 수는 Butina 가 9 % 적습니다 (40,000 개에서 18,757 대 20,616). 선례는 RUBY 2026 입니다. 측정은 <code>05g_method_comparison.py</code> 와 <code>05k_scaling_check.py</code> 이고, 방법 비교는 <a href="https://claude.ai/artifact/BX7MygTakeLVXetx86ArcS">묶음 브라우저</a> 에 있습니다.</p>
+
+  <h3 style="margin-top:30px">분할 8 가지</h3>
+  <table>
+    <caption class="sr-only">분할마다 test 바구니의 쌍 수와 비율입니다.</caption>
+    <thead><tr><th scope="col">분할</th><th scope="col">무엇을 새것으로 두나</th><th scope="col">test 쌍</th><th scope="col">비율</th></tr></thead>
+    <tbody>
+      <tr><td><code>random</code></td><td>없습니다. 쌍 단위로 자릅니다</td><td>83,576</td><td>15.0 %</td></tr>
+      <tr><td><code>cold_drug</code></td><td>리간드가 새것입니다</td><td>83,948</td><td>15.1 %</td></tr>
+      <tr><td><code>cold_target</code></td><td>단백질이 새것입니다</td><td>83,948</td><td>15.1 %</td></tr>
+      <tr><td><code>cold_both</code></td><td>둘 다 새것입니다</td><td>14,164</td><td>2.5 %</td></tr>
+      <tr><td><code>cold_drug_cluster</code></td><td>리간드 <strong>묶음</strong>이 새것입니다</td><td>83,948</td><td>15.1 %</td></tr>
+      <tr><td><code>cold_scaffold</code></td><td>뼈대가 새것입니다</td><td>83,948</td><td>15.1 %</td></tr>
+      <tr><td><code>cold_target_cluster</code></td><td>단백질 <strong>그룹</strong>이 새것입니다</td><td>82,834</td><td>14.9 %</td></tr>
+      <tr><td><code>cold_both_cluster</code></td><td>두 묶음이 다 새것입니다</td><td>13,679</td><td>2.5 %</td></tr>
+    </tbody>
+  </table>
+  <p class="note"><code>cold_both</code> 둘은 test 가 2.5 % 로 작습니다. 리간드와 단백질을 동시에 새것으로 두면 남는 쌍이 적습니다. 이 둘을 쓸지는 아직 정하지 않았습니다.</p>
+
+  <h3 style="margin-top:30px">아직 정하지 않은 것</h3>
+  <table>
+    <caption class="sr-only">결정을 기다리는 항목입니다.</caption>
+    <thead><tr><th scope="col">무엇</th><th scope="col">선택지</th></tr></thead>
+    <tbody>
+      <tr><td><strong>구조 큐레이션 범위</strong></td><td>짝이온 3 종 (lactate, besylate, tosylate) 을 더할지 정해야 합니다. 검토 큐 14 종을 넣을지 정해야 합니다. CXSMILES 꼬리 862 행을 벗기면 측정 2,771 건을 되찾습니다</td></tr>
+      <tr><td><strong>분할 전략</strong></td><td>무작위로 가르고 신규성 단계별로 보고하는 길이 있습니다. train 에서 test 와 닮은 것을 지워 보장을 세우는 길이 있습니다. 둘을 같이 할 수도 있습니다</td></tr>
+      <tr><td><strong>분할 비율</strong></td><td>지금 70 / 15 / 15 입니다. 60 / 10 / 10 / 10 으로 바꾸는 안이 있습니다</td></tr>
+      <tr><td><strong>묶음별 보장</strong></td><td>conformal 보장을 묶음마다 따로 줄 수 있습니다. 다만 홑 묶음 2,544 개는 보정 점을 못 냅니다</td></tr>
+      <tr><td><strong>분할 가지 수</strong></td><td>8 개를 다 돌릴 수 있습니다. 다만 4 개가 다른 논문과 겹칩니다</td></tr>
+    </tbody>
+  </table>
+
+  <h3 style="margin-top:30px">깊이 보려면</h3>
+  <ul style="margin:14px 0 0 18px;line-height:1.8">
+    <li>이 페이지의 아래쪽이 리간드 큐레이션 9 단계를 분자 하나로 따라갑니다.</li>
+    <li><a href="https://claude.ai/artifact/SLNgF3Fw1qZ2wamWpAsjiB">묶기와 분할 설명</a> 이 임계값의 근거와 보정 분할을 다룹니다.</li>
+    <li><a href="https://claude.ai/artifact/BX7MygTakeLVXetx86ArcS">묶음 브라우저</a> 에서 묶음을 눌러 볼 수 있습니다. 다른 논문의 묶기 방법을 우리 데이터에 돌린 비교도 거기 있습니다.</li>
+  </ul>
+</section>
+
+<section class="wrap">
+  <h2>쓰임</h2>
+  <p style="margin-top:14px;max-width:70ch">
+    큐레이션 트랙이 벤치마크 쌍을 묶기 <strong>전에</strong> 돌립니다. 하류의 모든 것이 이 키로 쌍을 묶으므로,
+    이 단계가 틀리면 분할도 평가도 같이 틀립니다. 돌리는 데 32 프로세스로 약 8 분입니다.
+  </p>
+
+  <div class="flow" style="margin-top:28px" data-reveal>
+    <div class="flow-box">
+      <h4>입력</h4>
+      <p class="mono" style="font-size:.86rem">data/all/bindingdb_kdki.tsv</p>
+      <p class="ts" style="font-size:.86rem;margin-top:8px">측정 722,720 건<br>고유 SMILES 280,017 개<br>고유 단백질 서열 6,628 개</p>
+      <p class="ts" style="font-size:.76rem;margin-top:9px;opacity:.78">03 은 SMILES 칸만 읽습니다. 그 칸이 빈 64 건을 빼고 <strong>722,656 건</strong>이 모수입니다.<br>단백질 쪽은 같은 파일에서 <span class="mono">04_group_proteins.py</span> 가 가져갑니다.</p>
+    </div>
+    <div class="flow-arrow">&rarr;<small>9 단계</small></div>
+    <div class="flow-box">
+      <h4>출력 3 개</h4>
+      <p class="mono" style="font-size:.8rem">ligands_curated.tsv</p>
+      <p class="ts" style="font-size:.8rem;margin-bottom:9px">고유 SMILES 한 줄, 키 2 개, 플래그</p>
+      <p class="mono" style="font-size:.8rem">ligand_clusters.tsv</p>
+      <p class="ts" style="font-size:.8rem;margin-bottom:9px">큐레이션 키 한 줄, scaffold + sphere 클러스터</p>
+      <p class="mono" style="font-size:.8rem">out/ligand_curation_summary.csv</p>
+      <p class="ts" style="font-size:.8rem">단계별 건수</p>
+    </div>
+  </div>
+</section>
+
+<hr class="sep">
+
+<section class="wrap">
+  <h2>흐름</h2>
+  <p style="margin-top:14px;max-width:70ch">SMILES 하나가 지나는 길입니다. 아래 탭에서 이 길을 단계마다 실제 값으로 따라갑니다.</p>
+
+  <figure class="dgm split" data-reveal>
+  <div class="dgm-main">
+    <svg viewBox="0 0 870 760" role="img" aria-label="SMILES 한 개가 9 단계를 지나는 흐름도. 2 단계에서 파싱 실패 862 건을 버리고, 3 단계에서 원본 InChIKey 를 만들어 BindingDB 의 키와 맞춰 보고, 4 에서 6 단계가 구조를 바꾸고, 7 단계가 큐레이션 SMILES 와 큐레이션 InChIKey 두 가지를 냅니다. SMILES 는 지문과 클러스터 계산에, 키는 쌍 묶기와 분할에 쓰입니다.">
+      <defs>
+        <marker id="arrA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" opacity=".7"/>
+        </marker>
+      </defs>
+
+      <g data-ex="A:a1" aria-label="1 단계 고유 SMILES 추출의 예">
+        <rect class="bx" x="250" y="20" width="220" height="46" rx="6"/>
+        <text class="tt" x="360" y="41" text-anchor="middle">입력 SMILES</text>
+        <text class="s" x="360" y="57" text-anchor="middle">고유 280,017 개</text>
+      </g>
+
+      <line class="ln" x1="360" y1="66" x2="360" y2="98" marker-end="url(#arrA)"/>
+
+      <g data-ex="A:a2" aria-label="2 단계 구조 검증의 예">
+        <rect class="bx" x="250" y="100" width="220" height="46" rx="6"/>
+        <text class="tt" x="360" y="121" text-anchor="middle">2  구조 검증</text>
+        <text class="s m" x="360" y="137" text-anchor="middle">Chem.MolFromSmiles</text>
+      </g>
+
+      <g data-ex="A:a3" aria-label="파싱 실패로 버려지는 행의 예">
+        <rect class="bx bad" x="30" y="100" width="160" height="46" rx="6"/>
+        <text class="tt" x="110" y="121" text-anchor="middle">버림</text>
+        <text class="s" x="110" y="137" text-anchor="middle">파싱 실패 862 · 855 는 복구 가능</text>
+      </g>
+      <line class="ln" x1="248" y1="123" x2="194" y2="123" marker-end="url(#arrA)"/>
+      <text class="lb" x="221" y="115" text-anchor="middle">유일하게</text>
+
+      <line class="ln" x1="360" y1="146" x2="360" y2="178" marker-end="url(#arrA)"/>
+
+      <g data-ex="A:a4" aria-label="3 단계 원본 키의 예">
+        <rect class="bx" x="250" y="180" width="220" height="46" rx="6"/>
+        <text class="tt" x="360" y="201" text-anchor="middle">3  원본 키 (표준화 전)</text>
+        <text class="s m" x="360" y="217" text-anchor="middle">inchikey_original &middot; 구조는 그대로</text>
+      </g>
+
+      <g data-ex="A:a5" aria-label="BindingDB 키와 어긋나는 예">
+        <rect class="bx" x="520" y="180" width="330" height="46" rx="6"/>
+        <text class="tt" x="685" y="201" text-anchor="middle">BindingDB 가 적어 둔 키와 맞춰 봄</text>
+        <text class="s" x="685" y="217" text-anchor="middle">어긋남 120,223 · 그중 입체만 다름 119,721</text>
+      </g>
+      <line class="ln" x1="472" y1="203" x2="516" y2="203" marker-end="url(#arrA)"/>
+
+      <line class="ln" x1="360" y1="226" x2="360" y2="253" marker-end="url(#arrA)"/>
+
+      <g data-ex="A:a6" aria-label="4 단계 Cleanup 의 예">
+        <rect class="bx" x="250" y="255" width="220" height="40" rx="6"/>
+        <text class="tt" x="360" y="280" text-anchor="middle">4  Cleanup</text>
+      </g>
+      <line class="ln" x1="470" y1="275" x2="486" y2="275"/>
+      <text class="s" x="492" y="279">868 개 바뀜</text>
+
+      <line class="ln" x1="360" y1="295" x2="360" y2="313" marker-end="url(#arrA)"/>
+
+      <g data-ex="A:a7" aria-label="5 단계 FragmentParent 의 예">
+        <rect class="bx" x="250" y="315" width="220" height="40" rx="6"/>
+        <text class="tt" x="360" y="340" text-anchor="middle">5  FragmentParent</text>
+      </g>
+      <line class="ln" x1="470" y1="335" x2="486" y2="335"/>
+      <text class="s" x="492" y="339">322 개</text>
+
+      <line class="ln" x1="360" y1="355" x2="360" y2="373" marker-end="url(#arrA)"/>
+
+      <g data-ex="A:a8" aria-label="6 단계 Uncharger 의 예">
+        <rect class="bx" x="250" y="375" width="220" height="40" rx="6"/>
+        <text class="tt" x="360" y="400" text-anchor="middle">6  Uncharger</text>
+      </g>
+      <line class="ln" x1="470" y1="395" x2="486" y2="395"/>
+      <text class="s" x="492" y="399">2,853 개 · 셋 중 최다</text>
+
+      <line class="ln" x1="360" y1="415" x2="360" y2="463" marker-end="url(#arrA)"/>
+
+      <g data-ex="A:a9" aria-label="7 단계 큐레이션 키의 예">
+        <rect class="bx" x="250" y="465" width="220" height="50" rx="6"/>
+        <text class="tt" x="360" y="488" text-anchor="middle">7  큐레이션</text>
+        <text class="s" x="360" y="505" text-anchor="middle">키가 바뀐 구조 2,910 개</text>
+      </g>
+
+      <g data-ex="A:a10" aria-label="9 단계 플래그의 예">
+        <rect class="bx" x="520" y="465" width="330" height="50" rx="6"/>
+        <text class="tt" x="685" y="488" text-anchor="middle">9  flags 1,112 개</text>
+        <text class="s" x="685" y="505" text-anchor="middle">표시만 하고 거르지 않습니다</text>
+      </g>
+      <line class="ln" x1="472" y1="490" x2="516" y2="490" marker-end="url(#arrA)"/>
+
+      <path class="ln" d="M 360 515 L 360 548 L 210 548 L 210 576"/>
+      <path class="ln" d="M 360 548 L 510 548 L 510 576"/>
+      <polygon points="206,572 214,572 210,580" fill="currentColor" opacity=".7"/>
+      <polygon points="506,572 514,572 510,580" fill="currentColor" opacity=".7"/>
+      <text class="lb" x="360" y="541" text-anchor="middle">7 단계의 출력은 둘입니다</text>
+
+      <g data-ex="A:a11" aria-label="curated_smiles 의 예">
+        <rect class="bx hi" x="90" y="580" width="240" height="50" rx="6"/>
+        <text class="tt m" x="210" y="603" text-anchor="middle">curated_smiles</text>
+        <text class="s" x="210" y="620" text-anchor="middle">표준화된 구조</text>
+      </g>
+
+      <g data-ex="A:a12" aria-label="inchikey_curated 의 예">
+        <rect class="bx hi" x="390" y="580" width="240" height="50" rx="6"/>
+        <text class="tt m" x="510" y="603" text-anchor="middle">inchikey_curated</text>
+        <text class="s" x="510" y="620" text-anchor="middle">동일성 키</text>
+      </g>
+
+      <line class="ln" x1="210" y1="630" x2="210" y2="661" marker-end="url(#arrA)"/>
+      <line class="ln" x1="510" y1="630" x2="510" y2="661" marker-end="url(#arrA)"/>
+
+      <g data-ex="A:a13" aria-label="SMILES 를 쓰는 곳의 숫자">
+        <rect class="bx" x="90" y="663" width="240" height="62" rx="6"/>
+        <text class="s" x="210" y="683" text-anchor="middle">ECFP4 지문 · sphere 클러스터</text>
+        <text class="s" x="210" y="699" text-anchor="middle">Murcko scaffold · 임베딩 그림</text>
+        <text class="s" x="210" y="715" text-anchor="middle">모델 입력</text>
+      </g>
+
+      <g data-ex="A:a14" aria-label="키를 쓰는 곳의 숫자">
+        <rect class="bx" x="390" y="663" width="240" height="62" rx="6"/>
+        <text class="s" x="510" y="683" text-anchor="middle">쌍 = (키, protein_id, type)</text>
+        <text class="s" x="510" y="699" text-anchor="middle">8  붕괴 279 묶음 · 중복 제거</text>
+        <text class="s" x="510" y="715" text-anchor="middle">cold_drug · cold_both 분할</text>
+      </g>
+    </svg>
+    <p class="exhint">상자를 누르면 오른쪽 칸에 그 단계의 실제 예가 나옵니다.</p>
+  </div>
+  <div class="exside">
+    <div class="exout" id="exoutA" aria-live="polite"></div>
+  </div>
+  <figcaption>
+    키를 <strong>두 번</strong> 만듭니다. 3 단계의 원본 키는 BindingDB 와 맞춰 보는 데만 쓰고,
+    7 단계의 큐레이션 키가 벤치마크의 동일성 기준입니다. 7 단계 아래가 갈리는 것이 핵심입니다 -
+    <strong>키로 묶고, SMILES 로 계산합니다.</strong> 실제로 버리는 것은 파싱 실패 862 건뿐이고,
+    flags 1,112 개는 표시만 됩니다.
+  </figcaption>
+  </figure>
+</section>
+
+<hr class="sep">
+
+<section class="wrap">
+  <h2>InChIKey 를 먼저 읽습니다</h2>
+  <p style="margin-top:14px;max-width:70ch">분자를 글자 27 자로 바꾼 지문입니다. 같은 분자면 같은 글자입니다.
+  <code>CC(=O)O</code> 와 <code>OC(C)=O</code> 는 같은 분자인데 글자가 다릅니다. 키로 바꾸면 같아집니다.
+  세 덩이의 뜻이 다릅니다. <span class="ts">(상자를 눌러 보십시오)</span></p>
+
+  <div class="keyviz" data-reveal>
+    <button type="button" class="kb b1" id="kb1" aria-pressed="true" onclick="showKey(1)">
+      <span class="kbv">KUBKWLQZGDWVNE</span><span class="kbl">1 골격 · 14자</span>
+    </button>
+    <div class="kb-sep">-</div>
+    <button type="button" class="kb b2" id="kb2" aria-pressed="false" onclick="showKey(2)">
+      <span class="kbv">UHFFFAOYSA</span><span class="kbl">2 입체 · 10자</span>
+    </button>
+    <div class="kb-sep">-</div>
+    <button type="button" class="kb b3" id="kb3" aria-pressed="false" onclick="showKey(3)">
+      <span class="kbv">M</span><span class="kbl">3 전하 · 1자</span>
+    </button>
+  </div>
+  <div class="keyout" id="keyout" aria-live="polite"></div>
+  <p class="ts" style="font-size:.9rem">
+    이 파이프라인은 키를 <strong>두 번</strong> 만듭니다. 표준화 전(<code>inchikey_original</code>)과 후(<code>inchikey_curated</code>).
+    둘을 비교해 표준화가 동일성을 바꿨는지 봅니다.
+  </p>
+</section>
+
+<hr class="sep">
+
+<section class="wrap">
+  <h2>무엇이 바뀌고 무엇이 안 바뀌나</h2>
+  <p style="margin-top:14px;max-width:70ch">
+    9 단계 중 <strong>구조를 바꾸는 것은 4, 5, 6 셋뿐</strong>입니다. 나머지 여섯 단계는 세거나, 키를 계산하거나,
+    표시만 합니다. 숫자는 <span class="mono">ligands_curated.tsv</span> 280,017 줄을 다시 세어 얻었습니다.
+  </p>
+  <table>
+    <thead><tr><th style="width:27%">단계</th><th style="width:19%">SMILES 를 바꾸나</th><th style="width:21%">키를 만드나</th><th>수</th></tr></thead>
+    <tbody>
+      <tr><td><strong>1</strong> 고유 SMILES 추출</td><td>아니오</td><td>-</td><td>722,656 행 &rarr; 280,017 개</td></tr>
+      <tr><td><strong>2</strong> 구조 검증</td><td><span style="color:var(--text-secondary)">&#9312; 표기만 · 173,606</span></td><td>-</td><td>RDKit canonical 표기로 다시 씁니다 (62.19 %). <strong>분자는 그대로</strong>입니다. 862 개는 못 읽어 버립니다</td></tr>
+      <tr><td><strong>3</strong> 원본 InChIKey</td><td><strong style="color:var(--positive)">아니오 · 0 개</strong></td><td><code>inchikey_original</code></td><td>구조를 하나도 건드리지 않고 키만 계산합니다</td></tr>
+      <tr><td><strong>4</strong> Cleanup</td><td><strong style="color:var(--warning)">예</strong></td><td>-</td><td class="num">868</td></tr>
+      <tr><td><strong>5</strong> FragmentParent</td><td><strong style="color:var(--warning)">예</strong></td><td>-</td><td class="num">322</td></tr>
+      <tr><td><strong>6</strong> Uncharger</td><td><strong style="color:var(--warning)">예</strong></td><td>-</td><td class="num">2,853</td></tr>
+      <tr><td><strong>7</strong> 큐레이션 키</td><td>아니오</td><td><code>curated_smiles</code><br><code>inchikey_curated</code></td><td>6 단계가 낸 분자를 그대로 받아 문자열과 키를 적습니다</td></tr>
+      <tr><td><strong>8</strong> 중복 검출</td><td>아니오</td><td>-</td><td>원본 키 296 개가 큐레이션 키 281 개로 접힙니다</td></tr>
+      <tr><td><strong>9</strong> 플래그</td><td>아니오</td><td>-</td><td>1,112 개를 표시만 하고 남깁니다</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note bad">
+    <h4>"바뀐다" 가 세 가지 뜻입니다. 이것을 가르지 않으면 표가 안 읽힙니다</h4>
+    <p>세 가지는 서로 다른 것입니다. <strong>&#9312; 적는 방식</strong>, <strong>&#9313; 분자 그 자체</strong>, <strong>&#9314; 그 분자를 가리키는 키</strong>. 모수는 파싱된 구조 279,155 개입니다.</p>
+    <table style="margin-top:10px">
+      <thead><tr><th style="width:21%">무엇이 바뀌나</th><th style="width:16%">어느 단계</th><th class="num">구조</th><th class="num">%</th><th>무슨 일이 일어나나</th></tr></thead>
+      <tbody>
+        <tr><td><strong>&#9312; 표기</strong><br><span style="color:var(--text-secondary);font-size:.85em">SMILES 문자열</span></td><td>2 단계</td><td class="num">173,606</td><td class="num">62.19</td><td>같은 분자를 <strong>다르게 적습니다</strong>. 원자도 전하도 그대로입니다</td></tr>
+        <tr><td><strong>&#9313; 구조</strong><br><span style="color:var(--text-secondary);font-size:.85em">분자 자체</span></td><td>4, 5, 6 단계</td><td class="num">3,792</td><td class="num">1.36</td><td>원자가 떨어지거나 전하가 사라집니다. <strong>다른 분자가 됩니다</strong></td></tr>
+        <tr><td><strong>&#9314; 키</strong><br><span style="color:var(--text-secondary);font-size:.85em">InChIKey</span></td><td>7 단계에서 확인</td><td class="num">2,910</td><td class="num">1.04</td><td>InChIKey 가 달라집니다. 분할과 쌍 묶기가 달라지는 것은 <strong>이것뿐</strong>입니다</td></tr>
+      </tbody>
+    </table>
+    <p><strong>그래서 "1-7 단계가 다 SMILES 를 바꿨다" 는 맞는 말입니다. 표기 기준으로 그렇습니다.</strong>
+    입력 문자열과 최종 <code>curated_smiles</code> 가 한 글자라도 다른 구조는 <strong>174,652 개 (62.56 %)</strong> 입니다.
+    처음부터 끝까지 문자열이 똑같은 구조는 104,503 개 (37.44 %) 뿐입니다.</p>
+    <p>그 62.56 % 중 <strong>거의 전부가 &#9312; 표기 바꿈</strong>입니다. &#9313; 구조가 달라진 것은 1.36 %,
+    &#9314; 키가 달라진 것은 1.04 % 입니다. 1, 3, 8, 9 단계는 표기도 구조도 건드리지 않습니다 -
+    세고, 키를 계산하고, 묶고, 표시만 합니다.</p>
+    <p class="mono" style="font-size:.8rem">입력        [I-].CC1COCC(C[N+](C)(C)C)O1<br>2 단계 후   CC1COCC(C[N+](C)(C)C)O1.[I-]     ① 표기 바뀜. 키는 그대로 KUBKWLQZGDWVNE-UHFFFAOYSA-M<br>5 단계 후   CC1COCC(C[N+](C)(C)C)O1          ② 구조 바뀜. 요오드가 떨어집니다
+                                             ③ 키도 바뀜 CWSKYDZRSSRXQA-UHFFFAOYSA-N<br>7 단계      CC1COCC(C[N+](C)(C)C)O1          그대로 적음</p>
+    <p class="srcline">ligands_curated.tsv 를 다시 세었습니다 (2026-12-08).</p>
+  </div>
+
+  <div class="note warn">
+    <h4>구조가 바뀐 것은 3,792 개, 그중 키가 바뀐 것은 2,910 개</h4>
+    <p class="mono" style="font-size:.82rem">4, 5, 6 을 지나 구조가 바뀐 구조     3,792 개<br>그중 InChIKey 까지 바뀐 구조        2,910 개<br>그림만 바뀌고 정체는 그대로          882 개</p>
+    <p>279,155 개 중 <strong>1.04 %</strong> 만 키가 바뀝니다. 868 + 322 + 2,853 = 4,043 이 3,792 보다 큰 것은
+    한 구조가 두 단계 이상에서 바뀔 수 있기 때문입니다. 각 단계는 자기 전후만 봅니다.</p>
+  </div>
+
+  <h3 style="margin-top:34px">키 둘, 쓰임이 다릅니다</h3>
+  <table>
+    <thead><tr><th style="width:24%">무엇</th><th style="width:16%">언제</th><th>어디에 쓰나</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><code>inchikey_original</code></td>
+        <td>3 단계<br><span class="ts" style="font-size:.78rem">표준화 전</span></td>
+        <td><strong>BindingDB 가 적어 둔 키와 맞춰 보는 데만</strong> 씁니다. 하류의 어느 스크립트도 이 열을 읽지 않습니다. <strong>막다른 길입니다.</strong></td>
+      </tr>
+      <tr>
+        <td><code>inchikey_curated</code><br><span class="ts" style="font-size:.78rem">277,696 개</span></td>
+        <td>7 단계<br><span class="ts" style="font-size:.78rem">표준화 후</span></td>
+        <td><strong>묶는 데</strong> 씁니다. 05 의 쌍 정의 <code>(inchikey_curated, protein_id, measurement_type)</code>, 중복 제거, <code>cold_drug</code> 와 <code>cold_scaffold</code> 분할, <code>ligand_clusters.tsv</code> 의 줄 키. <strong>"어느 두 줄이 같은 약인가" 를 정하는 것이 이 키입니다.</strong></td>
+      </tr>
+      <tr>
+        <td><code>curated_smiles</code></td>
+        <td>7 단계</td>
+        <td><strong>계산하는 데</strong> 씁니다. ECFP4 지문, sphere 클러스터, Bemis-Murcko scaffold, 임베딩 좌표, 모델 입력. 키로는 못 쓰는 일들입니다.</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="ts" style="font-size:.9rem;max-width:70ch">
+    7 단계가 둘을 같이 내는 이유입니다. <strong>키는 묶고, SMILES 는 계산합니다.</strong>
+    한 큐레이션 키에는 대표 SMILES 한 개가 붙습니다 (03 452-455 줄).
+  </p>
+</section>
+
+<hr class="sep">
+
+<section class="wrap">
+  <h2>입력 하나를 끝까지</h2>
+  <p style="margin-top:14px;max-width:70ch">실제 행입니다. 측정 10 건이 붙어 있던 SMILES 하나를 9 단계 전부 따라갑니다.
+  왼쪽에서 단계를 고르십시오.</p>
+
+  <div class="stepper" style="margin-top:26px">
+    <div class="steplist" role="tablist" aria-label="큐레이션 단계">
+      <button role="tab" aria-selected="true"  onclick="showStep(1)" id="t1"><span class="num">1</span>고유 SMILES 추출</button>
+      <button role="tab" aria-selected="false" onclick="showStep(2)" id="t2"><span class="num">2</span>구조 검증</button>
+      <button role="tab" aria-selected="false" onclick="showStep(3)" id="t3"><span class="num">3</span>원본 키 생성</button>
+      <button role="tab" aria-selected="false" onclick="showStep(4)" id="t4"><span class="num">4</span>정규화</button>
+      <button role="tab" aria-selected="false" onclick="showStep(5)" id="t5"><span class="num">5</span>염 제거</button>
+      <button role="tab" aria-selected="false" onclick="showStep(6)" id="t6"><span class="num">6</span>전하 처리</button>
+      <button role="tab" aria-selected="false" onclick="showStep(7)" id="t7"><span class="num">7</span>큐레이션 키</button>
+      <button role="tab" aria-selected="false" onclick="showStep(8)" id="t8"><span class="num">8</span>중복 검출</button>
+      <button role="tab" aria-selected="false" onclick="showStep(9)" id="t9"><span class="num">9</span>문제 플래그</button>
+    </div>
+
+    <div class="card steppanel" role="tabpanel" id="p1">
+      <h3>1. 고유 SMILES 추출</h3>
+      <p class="sp-call mono">ligand_smiles 열의 중복 제거 &middot; read_unique_smiles(), 245-260 줄</p>
+      <p>측정 722,656 건에는 같은 약이 여러 번 나옵니다. 같은 단백질에 여러 논문이 값을 적었거나, 한 약을 여러 단백질에 재었기 때문입니다. SMILES 문자열이 글자 하나까지 같은 것을 한 줄로 접습니다.</p>
+      <div class="ba">
+        <div class="ba-row"><span class="ba-tag">측정</span><span class="ba-val">722,656 행</span></div>
+        <div class="ba-row changed"><span class="ba-tag">고유</span><span class="ba-val">280,017 개</span></div>
+      </div>
+      <p>이 SMILES 는 측정 10 건이 붙어 있었습니다. 10 줄이 1 줄이 됩니다.</p>
+      <div class="ba"><div class="ba-row"><span class="ba-tag">이 예</span><span class="ba-val">[I-].CC1COCC(C[N+](C)(C)C)O1</span></div></div>
+      <p class="ts" style="font-size:.88rem">글자가 다르면 같은 분자여도 아직 두 줄입니다. 그걸 합치는 건 7-8 단계입니다.</p>
+    </div>
+
+    <div class="card steppanel" role="tabpanel" id="p2" hidden>
+      <h3>2. 구조 검증</h3>
+      <p class="sp-call mono">Chem.MolFromSmiles &middot; 129-139 줄</p>
+      <p>문자열이 실제로 분자로 읽히는지 봅니다. <code>None</code> 이 나오면 거기서 멈추고 <code>unparseable</code> 로 적습니다. <strong>파이프라인이 실제로 버리는 유일한 행</strong>입니다.</p>
+      <div class="ba">
+        <div class="ba-row"><span class="ba-tag">입력</span><span class="ba-val">[I-].CC1COCC(C[N+](C)(C)C)O1</span></div>
+        <div class="ba-row"><span class="ba-tag">결과</span><span class="ba-val">파싱 성공 · 원자 13 개 · 조각 2 개</span></div>
+      </div>
+      <p>점(<code>.</code>)이 조각을 끊습니다. 여기서는 요오드 이온 <code>[I-]</code> 과 본체가 따로입니다. 그래서 <code>had_multiple_fragments = 1</code> 이 붙습니다.</p>
+      <div class="note warn">
+        <h4>파싱 실패 862 건 중 실제 예</h4>
+        <p class="mono" style="font-size:.84rem">CN1C2CCC1CC(C2)=NOCC#C |THB:9:7:1:3.4|</p>
+        <p>끝의 <code>|THB:...|</code> 는 CXSMILES 확장 표기입니다. 기본 파서가 거부합니다. 분자가 잘못된 게 아니라 표기가 기본 문법 밖입니다.</p>
+      </div>
+    </div>
+
+    <div class="card steppanel" role="tabpanel" id="p3" hidden>
+      <h3>3. 원본 InChIKey 생성</h3>
+      <p class="sp-call mono">Chem.MolToInchiKey(mol) &middot; 141-153 줄</p>
+      <p>표준화를 <strong>하기 전에</strong>, 방금 파싱한 분자에서 키를 계산합니다. 그리고 BindingDB 가 같은 행에 적어 둔 키와 맞춰 봅니다.</p><div class="note bad"><h4>이름 함정 - <code>inchikey_original</code> 은 BindingDB 의 값이 아닙니다</h4><p><strong>우리가 계산한 값</strong>입니다. <code>original</code> 은 "파일에서 온" 이 아니라 <strong>"표준화 전"</strong> 을 뜻합니다.</p><p class="mono" style="font-size:.8rem">144 줄  inchikey_original        = Chem.MolToInchiKey(mol)      # 우리 계산, 표준화 전<br>192 줄  inchikey_curated         = Chem.MolToInchiKey(neutral)  # 우리 계산, 표준화 후<br>399 줄  ligand_inchikey_bindingdb = bdb_key.get(smi, &quot;&quot;)        # 파일에서 그대로 옮긴 값</p><p>BindingDB 가 적어 둔 값은 <strong>세 번째 줄</strong>입니다. 비교는 144 줄과 399 줄 사이에서 일어납니다. 열 이름을 <code>inchikey_prestd</code> 로 바꾸면 이 오해가 사라집니다 (제 제안).</p></div>
+      <div class="ba">
+        <div class="ba-row"><span class="ba-tag">우리 계산</span><span class="ba-val">KUBKWLQZGDWVNE-UHFFFAOYSA-M</span></div>
+        <div class="ba-row"><span class="ba-tag">BindingDB</span><span class="ba-val">KUBKWLQZGDWVNE-UHFFFAOYSA-M</span></div>
+        <div class="ba-row"><span class="ba-tag">판정</span><span class="ba-val">key_matches_bindingdb = 1   (일치)</span></div>
+      </div>
+      <p>이 예는 맞았습니다. 그런데 전체로는 <strong>120,223 개가 어긋납니다.</strong></p>
+
+      <p style="margin-top:16px"><strong>어긋나는 유형은 넷입니다.</strong> 모수는 고유 SMILES 280,017 개이고,
+      아래 네 유형을 더하면 정확히 280,017 이 됩니다. 다른 블록만 색으로 칠했습니다.</p>
+      <table>
+        <thead><tr><th style="width:21%">유형</th><th class="num" style="width:13%">고유 SMILES</th><th>실제 행 하나</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><strong>완전히 같음</strong></td>
+            <td class="num">158,932<br><span class="ts" style="font-size:.74rem">56.76%<br>측정 428,393</span></td>
+            <td><span class="exc">CC(=O)Nc1nnc(s1)S(=O)(=O)N
+우리  BZKPWHYZMXOIDC-UHFFFAOYSA-N
+BDB   BZKPWHYZMXOIDC-UHFFFAOYSA-N</span>
+            <span class="ts" style="font-size:.82rem">입체가 아예 없는 분자입니다. 양쪽이 같을 수밖에 없습니다. 이 줄 하나가 측정 2,345 건.</span></td>
+          </tr>
+          <tr>
+            <td rowspan="4" style="border-right:1px solid var(--border)"><strong>입체 블록만 다름</strong>
+              <br><span class="num" style="font-size:.88rem;color:var(--accent);font-weight:700">119,721</span>
+              <br><span class="ts" style="font-size:.74rem">42.75%<br>측정 290,791</span>
+              <br><span class="ts" style="font-size:.8rem;margin-top:6px;display:block">골격 14 자와 마지막 1 자는 같고 <strong>가운데 10 자만</strong> 다릅니다.
+              아래 네 줄은 <strong>같은 유형</strong>이고, 입체가 어디서 왔는지로만 갈립니다.</span></td>
+            <td class="num">105,931<br><span class="ts" style="font-size:.74rem">37.83%<br>측정 252,645</span></td>
+            <td><span class="ts" style="font-size:.8rem;font-weight:700;color:var(--text)">1. 키랄 중심에서</span>
+            <span class="exc">CNCC[C@H](c1ccccc1)Oc2ccc(cc2)C(F)(F)F
+우리  RTHCYVBBDHJXIQ-<strong style="color:var(--warning)">MRXNPFEDSA</strong>-N
+BDB   RTHCYVBBDHJXIQ-<strong style="color:var(--negative)">UHFFFAOYSA</strong>-N</span>
+            <span class="ts" style="font-size:.82rem">SMILES 에 <code>[C@H]</code> 가 있는데 BindingDB 의 키는 입체층이 비었습니다. 이 줄 하나가 측정 169 건.</span></td>
+          </tr>
+          <tr>
+            <td class="num">8,222<br><span class="ts" style="font-size:.74rem">2.94%<br>측정 23,893</span></td>
+            <td><span class="ts" style="font-size:.8rem;font-weight:700;color:var(--text)">2. 이중결합 E/Z 에서</span>
+            <span class="exc">O=C(c1ccc(/C=C/c2n[nH]c3ccccc23)cc1)N1CCNCC1
+우리  YYLKKYCXAOBSRM-<strong style="color:var(--warning)">JXMROGBWSA</strong>-N
+BDB   YYLKKYCXAOBSRM-<strong style="color:var(--negative)">UHFFFAOYSA</strong>-N</span>
+            <span class="ts" style="font-size:.82rem">키랄 중심은 하나도 없습니다. <code>/C=C/</code> 도 입체 블록에 들어갑니다. 이 줄 하나가 측정 456 건.</span></td>
+          </tr>
+          <tr>
+            <td class="num">5,562<br><span class="ts" style="font-size:.74rem">1.99%<br>측정 14,229</span></td>
+            <td><span class="ts" style="font-size:.8rem;font-weight:700;color:var(--text)">3. 둘 다</span>
+            <span class="exc">Brc1ccc(\C=C2/SC(=S)N([C@@H](Cc3ccccc3)C(=O)OCC=C)C2=O)cc1
+우리  IHGFXFYSMFJLCH-<strong style="color:var(--warning)">OWBBTNHHSA</strong>-N
+BDB   IHGFXFYSMFJLCH-<strong style="color:var(--negative)">UHFFFAOYSA</strong>-N</span>
+            <span class="ts" style="font-size:.82rem"><code>\C=C2/</code> 와 <code>[C@@H]</code> 가 한 분자에 같이 있습니다. 이 줄 하나가 측정 2 건.</span></td>
+          </tr>
+          <tr>
+            <td class="num">6<br><span class="ts" style="font-size:.74rem">0.002%<br>측정 24</span></td>
+            <td><span class="ts" style="font-size:.8rem;font-weight:700;color:var(--text)">4. 반대 방향 - 우리 쪽이 비었습니다</span>
+            <span class="exc">CON=C(CCC1CCN(CC2CCCCC2)CC1)c1cc(Cl)c(N)cc1OC
+우리  ZAKCOJKXWMIQSX-<strong style="color:var(--negative)">UHFFFAOYSA</strong>-N
+BDB   ZAKCOJKXWMIQSX-<strong style="color:var(--warning)">ROMGYVFFSA</strong>-N</span>
+            <span class="ts" style="font-size:.82rem">SMILES 의 <code>CON=C(</code> 에 E/Z 표시가 없어 우리 키는 입체층이 비었고, BindingDB 는 입체를 들고 있습니다. 앞의 세 경우와 색이 반대입니다. 여섯 줄뿐입니다.</span></td>
+          </tr>
+          <tr>
+            <td><strong>골격 블록이 다름</strong></td>
+            <td class="num">498<br><span class="ts" style="font-size:.74rem">0.18%<br>측정 678</span></td>
+            <td><span class="exc">CN(C)Cc1cc(F)c(F)c(c1)C#Cc1cc(C)cc(N)n1
+우리  <strong style="color:var(--warning)">IXJTZPKFXWIJEU</strong>-UHFFFAOYSA-N
+BDB   <strong style="color:var(--negative)">NDUOQNBJYNAXGO</strong>-UHFFFAOYSA-N</span>
+            <span class="ts" style="font-size:.82rem">양쪽 다 입체층이 비었는데 <strong>앞 14 자</strong>가 다릅니다. 서로 다른 분자를 가리킵니다. 어느 쪽이 맞는지는 이 비교로 알 수 없습니다. 이 줄 하나가 측정 4 건.</span></td>
+          </tr>
+          <tr>
+            <td><strong>한쪽이 없음</strong></td>
+            <td class="num">866<br><span class="ts" style="font-size:.74rem">0.31%<br>측정 2,794</span></td>
+            <td><span class="ts" style="font-size:.82rem">862 개는 2 단계의 파싱 실패 행입니다. 분자를 못 읽었으니 키도 못 만듭니다.
+            나머지 4 개는 우리 키는 있고 <strong>BindingDB 쪽 칸이 비어</strong> 있습니다.</span></td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="ts" style="font-size:.88rem">
+        <code>key_differs_from_bindingdb = 120,223</code> 은 119,721 + 498 + 4 입니다. 파싱 실패 862 개는 키가 없어 이 수에 들어가지 않습니다.
+        <strong>양성자층(마지막 1 자)만 다른 경우는 0 개</strong>이고, 입체층과 양성자층이 같이 다른 경우도 0 개입니다.
+        숫자는 <span class="mono">ligands_curated.tsv</span> 280,017 줄을 다시 세어 얻었습니다.
+      </p>
+
+      <div class="note">
+        <h4>왜 3 단계에서 맞춰 보고 7 단계에서는 안 보나</h4>
+        <p>둘 다 해 보면 답이 나옵니다. 비교 가능한 구조 279,151 개입니다.</p>
+        <p class="mono" style="font-size:.8rem">3 단계 비교  inchikey_original vs BindingDB    일치 158,932   어긋남 120,219<br>7 단계 비교  inchikey_curated  vs BindingDB    일치 157,330   어긋남 121,821</p>
+        <table style="margin-top:12px">
+          <thead><tr><th>3 단계</th><th>7 단계</th><th class="num">구조 수</th><th>뜻</th></tr></thead>
+          <tbody>
+            <tr><td>일치</td><td>일치</td><td class="num">157,330</td><td>표준화가 동일성을 건드리지 않았습니다</td></tr>
+            <tr><td>어긋남</td><td>어긋남</td><td class="num">120,219</td><td><strong>BindingDB 안에서</strong> SMILES 열과 키 열이 이미 어긋나 있습니다. 표준화와 무관합니다</td></tr>
+            <tr><td>일치</td><td>어긋남</td><td class="num">1,602</td><td><strong>우리 표준화가 깨뜨린 일치</strong>입니다</td></tr>
+            <tr><td>어긋남</td><td>일치</td><td class="num" style="color:var(--positive)"><strong>0</strong></td><td>표준화가 어긋남을 고친 경우는 <strong>한 건도 없습니다</strong></td></tr>
+          </tbody>
+        </table>
+        <p>7 단계에서만 비교하면 121,821 이 나오고, 그 안에 <strong>BindingDB 의 120,219 와 우리 것 1,602 가 섞입니다.</strong>
+        둘을 가를 수 없습니다. 3 단계에서 비교하면 120,219 는 전부 BindingDB 쪽이고, 우리가 한 일은
+        <code>key_changed = 2,910</code> 으로 따로 셉니다. <strong>그래서 비교가 3 단계에 있습니다.</strong></p>
+        <p>마지막 줄 <strong>0</strong> 이 중요합니다. 표준화는 BindingDB 의 어긋남을 하나도 고치지 못합니다.
+        고칠 수 있는 성질의 문제가 아니라는 뜻입니다 - 같은 행의 SMILES 와 키가 서로 다른 분자를 가리키고 있습니다.</p>
+        <p class="srcline">ligands_curated.tsv 279,155 줄을 다시 세었습니다 (2026-12-08). 요약 파일의 120,223 은 BindingDB 키 칸이 빈 4 행을 어긋남에 넣은 수입니다.</p>
+      </div>
+
+      <div class="note bad">
+        <h4>어긋나는 쪽의 실제 예</h4>
+        <p class="mono" style="font-size:.84rem">C[C@H](c1ccccc1)N   (측정 7 건)</p>
+        <p class="mono" style="font-size:.84rem">우리     RQEUFEKYXDPUSK-<strong style="color:var(--warning)">SSDOTTSWSA</strong>-N<br>BindingDB RQEUFEKYXDPUSK-<strong style="color:var(--negative)">UHFFFAOYSA</strong>-N</p>
+        <p>골격 14 자는 같고 <strong>입체 블록만</strong> 다릅니다. <code>UHFFFAOYSA</code> 는 입체층이 빈 구조의 해시입니다. BindingDB 의 키는 입체를 뺀 구조에서 계산됐고, 같은 행의 SMILES 는 <code>[C@H]</code> 로 입체를 들고 있습니다. <strong>우리 표준화와 무관한 BindingDB 내부 불일치입니다.</strong></p>
+      </div>
+    </div>
+
+    <div class="card steppanel" role="tabpanel" id="p4" hidden>
+      <h3>4. 정규화 (Cleanup)</h3>
+      <p class="sp-call mono">rdMolStandardize.Cleanup &middot; 157-164 줄</p>
+      <p>같은 분자를 다르게 그려 놓은 것을 한 표기로 맞춥니다. 원자가, 방향족성, 금속 결합 표기를 손봅니다.</p>
+      <div class="ba">
+        <div class="ba-row"><span class="ba-tag">전</span><span class="ba-val">[I-].CC1COCC(C[N+](C)(C)C)O1</span></div>
+        <div class="ba-row"><span class="ba-tag">후</span><span class="ba-val">[I-].CC1COCC(C[N+](C)(C)C)O1</span></div>
+      </div>
+      <p class="nochange">이 예는 바뀌지 않았습니다. 전체 868 개만 바뀝니다.</p>
+      <div class="note">
+        <h4>바뀌는 쪽의 실제 예 · DMSO</h4>
+        <p class="mono" style="font-size:.84rem">전  CS(=O)C<br>후  C[S+](C)[O-]</p>
+        <p>S=O 이중결합을 전하 분리형으로 다시 썼습니다. 그런데 <strong>키는 안 바뀝니다</strong> (<code>IAZDPXIOMUYVGZ</code> 양쪽 동일). 글자는 달라졌지만 InChI 가 보기에 같은 분자입니다. 구조 문자열이 바뀌는 것과 동일성이 바뀌는 것은 다릅니다.</p>
+      </div>
+    </div>
+
+    <div class="card steppanel" role="tabpanel" id="p5" hidden>
+      <h3>5. 염 제거, 모체 추출 (FragmentParent)</h3>
+      <p class="sp-call mono">rdMolStandardize.FragmentParent &middot; 166-176 줄</p>
+      <p>조각이 여럿이면 주 분자만 남기고 짝이온과 용매를 버립니다. 약효를 내는 쪽만 남깁니다.</p>
+      <div class="ba">
+        <div class="ba-row"><span class="ba-tag">전</span><span class="ba-val">[I-].CC1COCC(C[N+](C)(C)C)O1</span></div>
+        <div class="ba-row changed"><span class="ba-tag">후</span><span class="ba-val">CC1COCC(C[N+](C)(C)C)O1</span></div>
+        <div class="ba-row changed"><span class="ba-tag">전하</span><span class="ba-val">0  →  +1</span></div>
+      </div>
+      <p><code>[I-]</code> 이 떨어졌습니다. 전체가 중성이었는데 음이온을 떼니 본체의 <strong>+1 이 드러납니다.</strong> 전하가 0 에서 +1 로 올라간 게 아니라, 가려져 있던 것이 보이게 된 것입니다.</p>
+      <p class="ts" style="font-size:.88rem">전체 322 개가 이 단계에서 바뀝니다. 조각 2 개 이상으로 들어온 건 242 개인데 322 개가 바뀌는 이유는 <span class="pill l3">자세히</span> 에 있습니다.</p>
+    </div>
+
+    <div class="card steppanel" role="tabpanel" id="p6" hidden>
+      <h3>6. 전하 처리 (Uncharger)</h3>
+      <p class="sp-call mono">Uncharger().uncharge(parent) &middot; 178-186 줄</p>
+      <p>양성자를 붙이거나 떼어 전하를 중성으로 되돌립니다. 같은 약이 전하형과 중성형으로 두 번 저장된 것을 하나로 만듭니다. <strong>세 단계 중 가장 많이 바꿉니다 (2,853 개).</strong></p>
+      <div class="ba">
+        <div class="ba-row"><span class="ba-tag">전</span><span class="ba-val">CC1COCC(C[N+](C)(C)C)O1   (전하 +1)</span></div>
+        <div class="ba-row"><span class="ba-tag">후</span><span class="ba-val">CC1COCC(C[N+](C)(C)C)O1   (전하 +1)</span></div>
+      </div>
+      <p class="nochange">이 예는 바뀌지 않았습니다. 4 급 암모늄 <code>[N+](C)(C)C</code> 은 질소에 탄소 4 개가 붙어 뗄 양성자가 없습니다. 중성화할 수 없는 전하입니다.</p>
+      <div class="note">
+        <h4>바뀌는 쪽의 실제 예 · 불화 이온</h4>
+        <p class="mono" style="font-size:.84rem">전  [F-]    키 KRHYYFGTRYWZRS-UHFFFAOYSA-<strong style="color:var(--negative)">M</strong>   (측정 55 건)<br>후  F       키 KRHYYFGTRYWZRS-UHFFFAOYSA-<strong style="color:var(--positive)">N</strong></p>
+        <p>전하 -1 → 0. 키의 <strong>세 번째 블록</strong>만 M 에서 N 으로 바뀝니다. 앞 두 블록은 그대로입니다.</p>
+      </div>
+      <p class="ts" style="font-size:.88rem">쌍성이온(zwitterion)은 Uncharger 가 일부러 그대로 둡니다.</p>
+    </div>
+
+    <div class="card steppanel" role="tabpanel" id="p7" hidden>
+      <h3>7. 큐레이션 InChIKey 생성</h3>
+      <p class="sp-call mono">MolToSmiles(neutral) &rarr; curated_smiles &middot; 189 줄<br>MolToInchiKey(neutral) &rarr; inchikey_curated + 첫 14 자 &middot; 191-194 줄</p>
+      <p>4-6 단계를 거친 구조에서 키를 다시 계산합니다. <strong>이것이 벤치마크의 동일성 키입니다.</strong></p>
+      <div class="note"><h4><code>neutral</code> 이 무엇인가 - 객체 네 개를 따라가면</h4><p>단계마다 RDKit <strong>분자 객체</strong>가 새로 하나 생깁니다. <code>neutral</code> 은 6 단계가 낸 마지막 객체이고, 7 단계는 그것만 읽습니다.</p><p class="mono" style="font-size:.78rem">입력   [I-].CC1COCC(C[N+](C)(C)C)O1<br><br>2 단계  mol      CC1COCC(C[N+](C)(C)C)O1.[I-]   조각 2, 원자 13<br>4 단계  clean    CC1COCC(C[N+](C)(C)C)O1.[I-]   그대로<br>5 단계  parent   CC1COCC(C[N+](C)(C)C)O1        <strong>바뀜</strong> - 요오드가 떨어짐, 원자 12<br>6 단계  neutral  CC1COCC(C[N+](C)(C)C)O1        그대로 - 4급 암모늄은 뗄 양성자가 없음<br><br>7 단계  curated_smiles   = MolToSmiles(neutral)    &rarr; CC1COCC(C[N+](C)(C)C)O1<br>        inchikey_curated = MolToInchiKey(neutral)  &rarr; CWSKYDZRSSRXQA-UHFFFAOYSA-N</p><p><strong>둘은 같은 <code>neutral</code> 객체에서 나란히 나옵니다.</strong> 한쪽이 다른 쪽에서 파생되지 않습니다 - SMILES 를 다시 파싱해 키를 뽑는 왕복이 없습니다. 하나의 분자를 두 형식으로 적은 것입니다.</p><p class="srcline">03 의 130-194 줄과 같은 순서를 직접 실행해 확인했습니다 (RDKit 2026.03.6, 2026-12-08).</p></div>
+      <div class="note bad"><h4><code>MolToSmiles</code> 는 <code>curated_smiles</code> 를 바꾸는 게 아니라 <strong>만듭니다</strong></h4><p>6 단계까지 존재하는 것은 <code>neutral</code> 분자 객체뿐입니다. <strong><code>curated_smiles</code> 라는 것이 아직 없습니다.</strong> <code>MolToSmiles(neutral)</code> 가 그것을 처음 만들어 냅니다.</p><p class="mono" style="font-size:.8rem">6 단계 끝    neutral          Mol 객체 - 파일에 쓸 수 없음<br>7 단계      MolToSmiles(neutral)   -&gt; 'CC1COCC(C[N+](C)(C)C)O1'   &lt;- 여기서 생김</p><p>파일은 글자만 담습니다. 객체는 03 이 끝나면 사라집니다. 그래서 분자를 글자로 적어 두는 단계가 반드시 있어야 하고, 그것이 7 단계입니다. 이것을 <strong>직렬화</strong>라고 합니다.</p><p><strong>왜 SMILES 인가.</strong> RDKit 이 낼 수 있는 글자 형식을 같은 분자로 비교했습니다.</p><table style="margin-top:10px"><thead><tr><th>형식</th><th class="num">글자</th><th class="num">줄</th><th>분자로 되돌리기</th><th>TSV 한 칸에</th></tr></thead><tbody><tr><td><code>curated_smiles</code></td><td class="num">23</td><td class="num">1</td><td style="color:var(--positive)">된다</td><td>된다</td></tr><tr><td><code>inchi_curated</code></td><td class="num">69</td><td class="num">1</td><td style="color:var(--positive)">된다</td><td>된다</td></tr><tr><td><code>inchikey_curated</code></td><td class="num">27</td><td class="num">1</td><td style="color:var(--negative)"><strong>안 된다</strong> - 해시</td><td>된다</td></tr><tr><td>MolBlock</td><td class="num">1,086</td><td class="num">31</td><td style="color:var(--positive)">된다</td><td style="color:var(--negative)"><strong>안 된다</strong> - 여러 줄</td></tr></tbody></table><p>세 가지를 <strong>다</strong> 적습니다. 역할이 다릅니다.</p><p><code>inchikey_curated</code> 는 묶는 데 쓰지만 <strong>분자로 되돌릴 수 없습니다</strong> - 해시입니다. 지문도 클러스터도 scaffold 도 키로는 못 만듭니다. 그래서 되돌릴 수 있는 형식이 하나 더 필요합니다.</p><p>되돌릴 수 있는 것은 SMILES 와 InChI 둘입니다. SMILES 를 쓰는 이유는 <strong>3 분의 1 길이</strong>이고 (205 MB 파일에서 28 만 줄 차이가 납니다), 지문과 scaffold 를 만드는 RDKit 경로가 받는 형식이기 때문입니다. InChI 로도 할 수 있습니다 - 그래서 그것도 같이 적어 둡니다.</p><p><strong>그리고 canonical 이어야 합니다.</strong></p><span class="exc">canonical=True    CC1COCC(C[N+](C)(C)C)O1
+canonical=False   C([N+](C)(C)C)C1COCC(C)O1</span><p>같은 분자인데 글자가 다릅니다. 1 단계의 글자 접기와 <code>changed_by_*</code> 의 글자 비교가 canonical 이 아니면 성립하지 않습니다.</p><p class="srcline">RDKit 2026.03.6 으로 직접 실행해 확인했습니다 (2026-12-08).</p></div>
+      <div class="note warn"><h4><code>neutral</code> 은 SMILES 가 아닙니다 - 위 표의 글자는 그것을 <em>보려고</em> 적은 것입니다</h4><p><strong>프린트하면 주소만 나옵니다.</strong></p><span class="exc">&gt;&gt;&gt; print(neutral)
+&lt;rdkit.Chem.rdchem.Mol object at 0x7ffff67e59a0&gt;
+&gt;&gt;&gt; repr(neutral)
+'&lt;rdkit.Chem.rdchem.Mol object at 0x7ffff67e59a0&gt;'</span><p>글자로 보여 줄 것이 없어서 그렇습니다. 안에 든 것은 <strong>표 두 개</strong>입니다.</p><span class="exc">원자 표
+idx  기호  전하  암묵H  차수  고리
+  0   C     0     3     1   -
+  1   C     0     1     3   O
+  2   C     0     2     2   O
+  3   O     0     0     2   O
+  4   C     0     2     2   O
+  5   C     0     1     3   O
+  6   C     0     2     2   -
+  7   N    +1     0     4   -
+  8   C     0     3     1   -
+  9   C     0     3     1   -
+ 10   C     0     3     1   -
+ 11   O     0     0     2   O</span><span class="exc">결합 표
+idx  begin  end   차수    고리
+  0     0     1   SINGLE   -
+  1     1     2   SINGLE   O
+  2     2     3   SINGLE   O
+  3     3     4   SINGLE   O
+  4     4     5   SINGLE   O
+  5     5     6   SINGLE   -
+  6     6     7   SINGLE   -
+  7     7     8   SINGLE   -
+  8     7     9   SINGLE   -
+  9     7    10   SINGLE   -
+ 10     5    11   SINGLE   O
+ 11    11     1   SINGLE   O</span><p><strong>이것이 그래프의 전부입니다.</strong> 원자 12 개, 결합 12 개, 고리 <code>[[1,2,3,4,5,11]]</code>. <code>GetNumConformers()</code> 는 <strong>0</strong> 입니다 - <strong>위치를 안 들고 있습니다.</strong> 아래 그림의 좌표는 그리려고 새로 계산한 것입니다.</p><p>메모리에 든 실제 바이트도 꺼내 볼 수 있습니다 (<code>neutral.ToBinary()</code>, 183 바이트).</p><span class="exc">0000  ef be ad de 00 00 00 00 10 00 00 00 03 00 00 00  ................
+0010  00 00 00 00 0c 00 00 00 0c 00 00 00 80 01 06 00  ................
+0020  60 00 00 00 01 03 06 00 60 00 00 00 03 01 06 00  `.......`.......</span><p><code>0c 00 00 00</code> 두 번이 원자 12 개와 결합 12 개입니다. 사람이 읽을 수도, TSV 한 칸에 넣을 수도 없습니다. <code>curated_smiles</code> 23 바이트가 이 183 바이트를 대신합니다.</p><p class="mono" style="font-size:.78rem">type(&quot;[I-].CC1COCC...&quot;)   str                     # 글자<br>type(neutral)                 rdkit.Chem.rdchem.Mol   # 위 표 두 개</p><p><code>neutral</code> 은 <strong>번호가 붙은 원자와 결합의 그래프</strong>입니다. 문자열 표현이 없습니다. 위 추적표에 보인 글자는 제가 <code>MolToSmiles(neutral)</code> 로 한 번 적어 본 것이고, 객체 자체가 그 글자인 것은 아닙니다.</p><p><strong>한 분자에 SMILES 문자열은 여럿입니다.</strong> 같은 <code>neutral</code> 에서 8 개를 뽑아 봤습니다.</p><span class="exc">C([N+](C)(C)C)C1COCC(C)O1    -> CWSKYDZRSSRXQA-UHFFFAOYSA-N
+C[N+](CC1OC(COC1)C)(C)C      -> CWSKYDZRSSRXQA-UHFFFAOYSA-N
+C1OCC(OC1C)C[N+](C)(C)C      -> CWSKYDZRSSRXQA-UHFFFAOYSA-N
+... 서로 다른 문자열 8 개, 키는 1 개
+
+canonical=True  ->  CC1COCC(C[N+](C)(C)C)O1   <- 이 하나를 적습니다</span><p><strong>canonical</strong> 이 그 여럿 중 RDKit 이 정해 둔 하나입니다. 그래서 글자 비교가 가능합니다.</p><p>그래프는 문자열이 직접 들고 있지 않은 것을 들고 있습니다 - 원자 번호, 고리 목록 <code>[[1,2,3,4,5,11]]</code>, 원자별 암묵 수소 수, 방향족 여부, 형식 전하. 일부는 <strong>요청할 때 계산</strong>됩니다 (갓 만든 <code>neutral</code> 에 고리를 물으면 <code>RingInfo not initialized</code> 가 납니다).</p><p><code>MolToInchiKey</code> 에 문자열을 주면 <code>ArgumentError</code> 로 거부합니다. <strong>7 단계는 그래프를 읽습니다.</strong></p><p><strong>단, 파일에 남는 것은 문자열뿐입니다.</strong> <code>neutral</code> 객체는 03 이 끝나면 사라집니다. 그래서 하류는 문자열을 다시 파싱해 새 <code>Mol</code> 을 만듭니다 - <code>05</code> 713 줄, <code>05d</code> 172 줄, 그리고 <code>03</code> 자신의 클러스터 단계 285 줄. 거기서는 왕복이 일어나고, 이 예에서는 키가 같습니다.</p><p><strong>그래프는 이렇게 생겼습니다.</strong> 위 글자가 가리키는 바로 그 객체입니다.</p>
+      <figure class="gfig">
+      <svg viewBox="0 0 560 330" role="img" aria-label="큐레이션된 분자 CC1COCC(C[N+](C)(C)C)O1 의 그래프. 원자 12 개에 0 부터 11 까지 번호가 붙어 있고, 1, 2, 3, 4, 5, 11 번이 여섯 고리를 이루며, 7 번 질소가 양전하를 띱니다.">
+      <line class="gb" x1="122.2" y1="284.0" x2="150.7" y2="204.7"/>
+      <line class="gb" x1="150.7" y1="204.7" x2="96.2" y2="140.3"/>
+      <line class="gb" x1="96.2" y1="140.3" x2="124.7" y2="61.0"/>
+      <line class="gb" x1="124.7" y1="61.0" x2="207.6" y2="46.0"/>
+      <line class="gb" x1="207.6" y1="46.0" x2="262.1" y2="110.3"/>
+      <line class="gb" x1="262.1" y1="110.3" x2="345.0" y2="95.3"/>
+      <line class="gb" x1="345.0" y1="95.3" x2="399.5" y2="159.6"/>
+      <line class="gb" x1="399.5" y1="159.6" x2="463.8" y2="105.1"/>
+      <line class="gb" x1="399.5" y1="159.6" x2="335.2" y2="214.1"/>
+      <line class="gb" x1="399.5" y1="159.6" x2="454.0" y2="223.9"/>
+      <line class="gb" x1="262.1" y1="110.3" x2="233.6" y2="189.7"/>
+      <line class="gb" x1="233.6" y1="189.7" x2="150.7" y2="204.7"/>
+      <circle class="ga" cx="122.2" cy="284.0" r="14"/>
+      <text class="gs" x="122.2" y="288.0" text-anchor="middle">C</text>
+      <text class="gi" x="122.2" y="265.0" text-anchor="middle">0</text>
+      <circle class="ga ring" cx="150.7" cy="204.7" r="14"/>
+      <text class="gs" x="150.7" y="208.7" text-anchor="middle">C</text>
+      <text class="gi" x="150.7" y="185.7" text-anchor="middle">1</text>
+      <circle class="ga ring" cx="96.2" cy="140.3" r="14"/>
+      <text class="gs" x="96.2" y="144.3" text-anchor="middle">C</text>
+      <text class="gi" x="96.2" y="121.3" text-anchor="middle">2</text>
+      <circle class="ga ring" cx="124.7" cy="61.0" r="14"/>
+      <text class="gs" x="124.7" y="65.0" text-anchor="middle">O</text>
+      <text class="gi" x="124.7" y="42.0" text-anchor="middle">3</text>
+      <circle class="ga ring" cx="207.6" cy="46.0" r="14"/>
+      <text class="gs" x="207.6" y="50.0" text-anchor="middle">C</text>
+      <text class="gi" x="207.6" y="27.0" text-anchor="middle">4</text>
+      <circle class="ga ring" cx="262.1" cy="110.3" r="14"/>
+      <text class="gs" x="262.1" y="114.3" text-anchor="middle">C</text>
+      <text class="gi" x="262.1" y="91.3" text-anchor="middle">5</text>
+      <circle class="ga" cx="345.0" cy="95.3" r="14"/>
+      <text class="gs" x="345.0" y="99.3" text-anchor="middle">C</text>
+      <text class="gi" x="345.0" y="76.3" text-anchor="middle">6</text>
+      <circle class="ga" cx="399.5" cy="159.6" r="14"/>
+      <text class="gs" x="399.5" y="163.6" text-anchor="middle">N+</text>
+      <text class="gi" x="399.5" y="140.6" text-anchor="middle">7</text>
+      <circle class="ga" cx="463.8" cy="105.1" r="14"/>
+      <text class="gs" x="463.8" y="109.1" text-anchor="middle">C</text>
+      <text class="gi" x="463.8" y="86.1" text-anchor="middle">8</text>
+      <circle class="ga" cx="335.2" cy="214.1" r="14"/>
+      <text class="gs" x="335.2" y="218.1" text-anchor="middle">C</text>
+      <text class="gi" x="335.2" y="195.1" text-anchor="middle">9</text>
+      <circle class="ga" cx="454.0" cy="223.9" r="14"/>
+      <text class="gs" x="454.0" y="227.9" text-anchor="middle">C</text>
+      <text class="gi" x="454.0" y="204.9" text-anchor="middle">10</text>
+      <circle class="ga ring" cx="233.6" cy="189.7" r="14"/>
+      <text class="gs" x="233.6" y="193.7" text-anchor="middle">O</text>
+      <text class="gi" x="233.6" y="170.7" text-anchor="middle">11</text>
+      </svg>
+      <div class="glg"><b><span class="gdot" style="color:var(--accent)"></span>고리 원자 1, 2, 3, 4, 5, 11</b><b><span class="gdot" style="color:currentColor"></span>그 밖</b><b>위 작은 숫자 = 원자 번호</b><b>N+ = 형식 전하 +1</b></div>
+      <figcaption class="ts" style="font-size:.82rem;margin-top:10px"><code>curated_smiles</code> 인 <code>CC1COCC(C[N+](C)(C)C)O1</code> 의 그래프입니다. 원자 12 개, 고리 1 개. 좌표는 RDKit <code>AllChem.Compute2DCoords</code> 가 냈습니다 - 좌표는 그래프에 없던 것이고, 그리려고 새로 계산한 것입니다. 7 단계가 읽는 것은 <strong>이 번호와 연결</strong>뿐입니다.</figcaption>
+      </figure>
+      <p class="srcline">RDKit 2026.03.6 으로 직접 실행해 확인했습니다 (2026-12-08). 좌표는 AllChem.Compute2DCoords.</p></div>
+      <div class="ba">
+        <div class="ba-row"><span class="ba-tag">원본 키</span><span class="ba-val">KUBKWLQZGDWVNE-UHFFFAOYSA-M</span></div>
+        <div class="ba-row changed"><span class="ba-tag">큐레이션</span><span class="ba-val">CWSKYDZRSSRXQA-UHFFFAOYSA-N</span></div>
+        <div class="ba-row changed"><span class="ba-tag">판정</span><span class="ba-val">key_changed_by_curation = 1</span></div>
+      </div>
+      <p>골격 블록까지 달라졌습니다. 요오드가 붙은 것과 안 붙은 것은 원자 구성 자체가 다르니 당연합니다.</p>
+      <p>연결성 블록(첫 14 자)을 <code>inchikey_block</code> 열에 따로 적습니다. <strong>입체만 다른 구조가 몇 개 합쳐지는지를 비용 없이 보려는 것</strong>입니다. 전체 15,890 개 블록이 입체 변종을 2 개 이상 들고 있습니다.</p>
+      <div class="note">
+        <h4>일부러 하지 않는 두 가지</h4>
+        <p><strong>tautomer 표준형</strong>과 <strong>입체 제거</strong>를 하지 않습니다. 입체는 친화도에 직접 영향을 주므로 지우면 서로 다른 약이 합쳐집니다. tautomer 를 하나로 모으는 것은 Esaki &amp; Ikeda (2026) 가 과도한 정규화의 예로 든 것입니다.</p>
+      </div>
+    </div>
+
+    <div class="card steppanel" role="tabpanel" id="p8" hidden>
+      <h3>8. 중복 검출 (붕괴)</h3>
+      <p class="sp-call mono">큐레이션 키가 같은 원본 키 묶기 &middot; 386-392 줄</p>
+      <p>서로 다른 원본 키가 표준화 후 같은 키가 되면, 그 둘은 같은 약이었다는 뜻입니다. 이것을 <strong>붕괴(collapse)</strong> 라 부릅니다. 전체 <strong>279 묶음</strong>, 원본 키 296 개가 접혔습니다.</p>
+      <div class="ba"><div class="ba-row"><span class="ba-tag">이 예</span><span class="ba-val">CWSKYDZRSSRXQA 에 다른 원본 키가 붙지 않음 (붕괴 없음)</span></div></div>
+      <div class="note" style="border-left-color:var(--positive)">
+        <h4>맞는 붕괴 · 트립타민</h4>
+        <p class="mono" style="font-size:.82rem">NCCc1c[nH]c2ccccc12      n=74  전하 0<br>[NH3+]CCc1c[nH]c2ccccc12  n=1   전하 +1<br>→ 둘 다 APJYDQYYACXCRM-UHFFFAOYSA-N</p>
+        <p>중성형과 양성자화형입니다. <strong>진짜 같은 분자</strong>이고 합쳐야 맞습니다. 측정 75 건이 올바르게 한 리간드로 모였습니다.</p>
+      </div>
+      <div class="note bad">
+        <h4>틀린 붕괴 · 금속 시아노 착물</h4>
+        <p class="mono" style="font-size:.82rem">C#N              n=20   시안화수소<br>[C-]#N           n=40   시안화 이온<br>N#C[Ag-]C#N      n=5    은 착물<br>N#C[Au-]C#N      n=5    금 착물<br>N#C[Cu-]C#N      n=5    구리 착물<br>N#C[Pd--](C#N)(C#N)C#N  n=5  팔라듐 착물<br>→ 여섯 개 전부 LELOWRISYMNNSU-UHFFFAOYSA-N (= C#N)</p>
+        <p><strong>서로 다른 여섯 화합물이 하나로 합쳐졌습니다.</strong> Cleanup 이 금속 결합을 끊고 FragmentParent 가 금속을 버려, 남은 <code>C#N</code> 만으로 키가 계산됐습니다. 측정 80 건이 잘못된 한 리간드에 모였습니다.</p>
+      </div>
+    </div>
+
+    <div class="card steppanel" role="tabpanel" id="p9" hidden>
+      <h3>9. 구조 문제 플래그</h3>
+      <p class="sp-call mono">flags 열에 세미콜론으로 이어 적음 &middot; 196-212 줄</p>
+      <p>네 조건을 봅니다. <strong>거르지 않고 표시만 합니다.</strong> 쓰는 쪽이 고를 수 있게 둡니다.</p>
+      <table>
+        <thead><tr><th>플래그</th><th>조건</th></tr></thead>
+        <tbody>
+          <tr><td><code>too_small</code></td><td>원자 3 개 미만</td></tr>
+          <tr><td><code>very_large</code></td><td>원자 200 개 초과</td></tr>
+          <tr><td><code>no_curated_key</code></td><td>큐레이션 키 생성 실패</td></tr>
+          <tr><td><code>scaffold_failed</code></td><td>Murcko 골격 추출 실패</td></tr>
+        </tbody>
+      </table>
+      <div class="ba"><div class="ba-row changed"><span class="ba-tag">이 예</span><span class="ba-val">scaffold_failed</span></div></div>
+      <p>고리가 없는 분자는 Murcko 골격이 비어 전체 2,932 개가 여기 걸립니다. 문제가 아니라 성질입니다.</p>
+      <div class="note warn">
+        <h4>플래그가 붙지만 남는 실제 예</h4>
+        <p class="mono" style="font-size:.84rem">S    원자 1 개, 측정 60 건    flags = no_carbon;too_small</p>
+        <p>황화수소입니다. 탄소가 없어 유기 화합물이 아니고 원자도 하나뿐인데, <strong>측정 60 건을 들고 벤치마크에 그대로 남습니다.</strong> 거르는 건 쓰는 쪽의 판단입니다.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="sep">
+
+<section class="wrap">
+  <h2>주의할 점</h2>
+  <p style="margin-top:14px;max-width:70ch">오류 없이 틀리는 것이 하나 있습니다. 스크립트는 성공으로 끝나고 숫자도 그럴듯한데 결과가 틀립니다.</p>
+  <div class="note bad" style="margin-top:20px">
+    <h4>금속 착물이 유기 분자로 붕괴합니다</h4>
+    <p>Cleanup 이 금속 결합을 끊고 FragmentParent 가 금속 조각을 버립니다. 금속이 약효의 주체인 화합물에서 <strong>금속만 사라지고 리간드가 약으로 남습니다.</strong></p>
+    <p class="mono" style="font-size:.84rem;margin-top:10px">O[V](=O)=O  →  O        바나듐산이 물이 됩니다 (측정 5 건)<br>N#C[Au-]C#N →  C#N      금 착물이 시안화수소가 됩니다 (측정 5 건)</p>
+    <p>경고도 플래그도 붙지 않습니다. <code>no_carbon</code> 은 입력에 탄소가 없을 때만 붙고, 시아노 착물에는 탄소가 있습니다. 측정 85 건이 조용히 잘못된 리간드에 붙었습니다.</p>
+  </div>
+  <p class="ts" style="margin-top:16px;font-size:.9rem">
+    흡수 후보인 Notion 쪽 스크립트에는 이걸 잡는 <code>metal_or_coordination_complex</code> 검사가 있습니다.
+    정본에는 없습니다.
+  </p>
+</section>
+
+<!-- ============ 일반 (lvl 2) ============ -->
+
+<div class="lvl-2">
+<hr class="sep">
+
+<section class="wrap">
+  <span class="pill l2">일반</span>
+  <h2 style="margin-top:12px">파이프라인에서의 자리</h2>
+  <p style="margin-top:14px;max-width:70ch">03 하나만 보면 왜 이 단계가 먼저인지 보이지 않습니다. 앞뒤를 같이 둡니다.</p>
+
+  <figure class="dgm split" data-reveal>
+  <div class="dgm-main">
+    <svg viewBox="0 0 880 672" role="img" aria-label="벤치마크 파이프라인 흐름도. 02 가 BindingDB 원본을 Kd·Ki 측정 표로 줄이고, 그 표에서 길이 둘로 갈립니다. 왼쪽은 03 리간드 큐레이션과 04 단백질 묶기를 05 가 합쳐 분할 테이블을 내고 05b·05c·05d 가 그것을 읽는 길이고, 오른쪽은 06 이 라이선스로 가른 파일에서 07 과 08 이 쿼리와 분할을 만드는 길입니다. 오른쪽 길은 03 의 큐레이션 키를 쓰지 않습니다.">
+      <defs>
+        <marker id="arrB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" opacity=".7"/>
+        </marker>
+      </defs>
+
+      <rect x="612" y="184" width="256" height="448" rx="10" fill="none" class="bad"/>
+
+      <g data-ex="B:b1" aria-label="BindingDB 원본 파일">
+        <rect class="bx" x="250" y="20" width="360" height="46" rx="6"/>
+        <text class="tt m" x="430" y="41" text-anchor="middle">BindingDB_All.tsv</text>
+        <text class="s" x="430" y="57" text-anchor="middle">9.0 GB &middot; 640 열 &middot; 3,243,660 행 &middot; 202610</text>
+      </g>
+
+      <line class="ln" x1="430" y1="66" x2="430" y2="98" marker-end="url(#arrB)"/>
+      <text class="lb m" x="440" y="86">02_build_kdki</text>
+
+      <g data-ex="B:b2" aria-label="02 가 만든 측정 표">
+        <rect class="bx" x="250" y="100" width="360" height="46" rx="6"/>
+        <text class="tt m" x="430" y="121" text-anchor="middle">bindingdb_kdki.tsv</text>
+        <text class="s" x="430" y="137" text-anchor="middle">567 MB &middot; 19 열 &middot; 측정 722,720 건</text>
+      </g>
+
+      <path class="ln" d="M 430 146 L 430 172 L 120 172 L 120 196"/>
+      <path class="ln" d="M 430 172 L 740 172 L 740 196"/>
+      <path class="ln" d="M 340 172 L 340 196"/>
+      <polygon points="116,192 124,192 120,200" fill="currentColor" opacity=".7"/>
+      <polygon points="336,192 344,192 340,200" fill="currentColor" opacity=".7"/>
+      <polygon points="736,192 744,192 740,200" fill="currentColor" opacity=".7"/>
+
+      <g data-ex="B:b4" aria-label="03 리간드 큐레이션">
+        <rect class="bx hi" x="20" y="200" width="200" height="50" rx="6"/>
+        <text class="tt m" x="120" y="223" text-anchor="middle">03_standardize</text>
+        <text class="s" x="120" y="240" text-anchor="middle">리간드 &middot; 8 분</text>
+      </g>
+
+      <g data-ex="B:b5" aria-label="04 단백질 묶기">
+        <rect class="bx" x="240" y="200" width="200" height="50" rx="6"/>
+        <text class="tt m" x="340" y="223" text-anchor="middle">04_group_proteins</text>
+        <text class="s" x="340" y="240" text-anchor="middle">단백질 &middot; 3 분</text>
+      </g>
+
+      <g data-ex="B:b3" aria-label="06 라이선스 가름">
+        <rect class="bx" x="630" y="200" width="220" height="50" rx="6"/>
+        <text class="tt m" x="740" y="223" text-anchor="middle">06_split_license</text>
+        <text class="s" x="740" y="240" text-anchor="middle">라이선스로 3 파일</text>
+      </g>
+
+      <line class="ln" x1="120" y1="250" x2="120" y2="280" marker-end="url(#arrB)"/>
+      <line class="ln" x1="340" y1="250" x2="340" y2="280" marker-end="url(#arrB)"/>
+      <line class="ln" x1="740" y1="250" x2="740" y2="280" marker-end="url(#arrB)"/>
+
+      <g data-ex="B:b6" aria-label="03 의 출력 파일">
+        <rect class="bx" x="20" y="282" width="200" height="62" rx="6"/>
+        <text class="s m" x="120" y="302" text-anchor="middle">ligands_curated.tsv</text>
+        <text class="s m" x="120" y="318" text-anchor="middle">ligand_clusters.tsv</text>
+        <text class="s" x="120" y="336" text-anchor="middle">키 277,696 &middot; 클러스터 61,062</text>
+      </g>
+
+      <g data-ex="B:b7" aria-label="04 의 출력 파일">
+        <rect class="bx" x="240" y="282" width="200" height="62" rx="6"/>
+        <text class="s m" x="340" y="302" text-anchor="middle">proteins_grouped.tsv</text>
+        <text class="s m" x="340" y="318" text-anchor="middle">proteins.fasta</text>
+        <text class="s" x="340" y="336" text-anchor="middle">단백질 6,628 개</text>
+      </g>
+
+      <g data-ex="B:b8" aria-label="06 의 출력 파일">
+        <rect class="bx" x="630" y="282" width="220" height="62" rx="6"/>
+        <text class="s m" x="740" y="302" text-anchor="middle">kdki_bdbonly &middot; kdki_chembl</text>
+        <text class="s m" x="740" y="318" text-anchor="middle">kdki_nochembl.tsv</text>
+        <text class="s" x="740" y="336" text-anchor="middle">07 의 기본 입력</text>
+      </g>
+
+      <path class="ln" d="M 120 344 L 120 372 L 230 372 L 230 396"/>
+      <path class="ln" d="M 340 344 L 340 372 L 230 372"/>
+      <polygon points="226,392 234,392 230,400" fill="currentColor" opacity=".7"/>
+      <line class="ln" x1="740" y1="344" x2="740" y2="396" marker-end="url(#arrB)"/>
+
+      <g data-ex="B:b9" aria-label="05 분할 테이블 만들기">
+        <rect class="bx" x="90" y="400" width="280" height="50" rx="6"/>
+        <text class="tt m" x="230" y="423" text-anchor="middle">05_build_split_tables</text>
+        <text class="s" x="230" y="440" text-anchor="middle">쌍 = (큐레이션 키, protein, type)</text>
+      </g>
+
+      <g data-ex="B:b10" aria-label="07 쿼리 파일 만들기">
+        <rect class="bx" x="630" y="400" width="220" height="50" rx="6"/>
+        <text class="tt m" x="740" y="423" text-anchor="middle">07_make_queries</text>
+        <text class="s" x="740" y="440" text-anchor="middle">쌍 = (BindingDB 키, 서열)</text>
+      </g>
+
+      <line class="ln" x1="230" y1="450" x2="230" y2="480" marker-end="url(#arrB)"/>
+      <line class="ln" x1="740" y1="450" x2="740" y2="480" marker-end="url(#arrB)"/>
+
+      <g data-ex="B:b11" aria-label="05 의 출력 파일">
+        <rect class="bx" x="60" y="482" width="340" height="62" rx="6"/>
+        <text class="s m" x="230" y="502" text-anchor="middle">measurements.tsv &middot; pairs.tsv</text>
+        <text class="s m" x="230" y="518" text-anchor="middle">pairs_flagged_spread.tsv</text>
+        <text class="s" x="230" y="536" text-anchor="middle">퍼짐 플래그 쌍 5,159</text>
+      </g>
+
+      <g data-ex="B:b12" aria-label="08 분할 만들기">
+        <rect class="bx" x="630" y="482" width="220" height="50" rx="6"/>
+        <text class="tt m" x="740" y="505" text-anchor="middle">08_make_splits</text>
+        <text class="s" x="740" y="521" text-anchor="middle">분할 7 종</text>
+      </g>
+
+      <path class="ln" d="M 230 544 L 230 566 L 80 566 L 80 572"/>
+      <path class="ln" d="M 230 566 L 380 566 L 380 572"/>
+      <path class="ln" d="M 230 566 L 230 572"/>
+      <polygon points="76,568 84,568 80,576" fill="currentColor" opacity=".7"/>
+      <polygon points="226,568 234,568 230,576" fill="currentColor" opacity=".7"/>
+      <polygon points="376,568 384,568 380,576" fill="currentColor" opacity=".7"/>
+      <line class="ln" x1="740" y1="532" x2="740" y2="562" marker-end="url(#arrB)"/>
+
+      <g data-ex="B:b13" aria-label="05b 퍼짐 요약">
+        <rect class="bx" x="20" y="574" width="120" height="56" rx="6"/>
+        <text class="s m" x="80" y="597" text-anchor="middle">05b</text>
+        <text class="s" x="80" y="615" text-anchor="middle">퍼짐 요약</text>
+      </g>
+
+      <g data-ex="B:b14" aria-label="05c 누출 측정">
+        <rect class="bx" x="170" y="574" width="120" height="56" rx="6"/>
+        <text class="s m" x="230" y="597" text-anchor="middle">05c</text>
+        <text class="s" x="230" y="615" text-anchor="middle">누출 측정</text>
+      </g>
+
+      <g data-ex="B:b15" aria-label="05d 임베딩 그림">
+        <rect class="bx" x="320" y="574" width="120" height="56" rx="6"/>
+        <text class="s m" x="380" y="597" text-anchor="middle">05d</text>
+        <text class="s" x="380" y="615" text-anchor="middle">임베딩 그림</text>
+      </g>
+
+      <g data-ex="B:b16" aria-label="08 의 출력 파일">
+        <rect class="bx" x="630" y="564" width="220" height="56" rx="6"/>
+        <text class="s m" x="740" y="586" text-anchor="middle">splits_assignment.tsv</text>
+        <text class="s" x="740" y="604" text-anchor="middle">22 MB &middot; 분할 7 종</text>
+      </g>
+
+      <text class="lb" x="740" y="652" text-anchor="middle" fill="var(--negative)">이 길은 03 의 큐레이션 키를 쓰지 않습니다</text>
+    </svg>
+    <p class="exhint">상자를 누르면 오른쪽 칸에 그 단계의 실제 파일과 숫자가 나옵니다.</p>
+  </div>
+  <div class="exside">
+    <div class="exout" id="exoutB" aria-live="polite"></div>
+  </div>
+  <figcaption>
+    길이 둘입니다. 왼쪽은 03 과 04 가 큐레이션한 것을 05 가 합쳐 분할 테이블을 내는 길이고,
+    오른쪽은 06 이 라이선스로 가른 파일에서 07 과 08 이 쿼리와 분할을 바로 만드는 길입니다.
+    <strong>오른쪽 길은 03 을 지나지 않습니다</strong> - 리간드 식별자로 BindingDB 의 키 열을 그대로 씁니다.
+    03 의 출력이 바뀌면 왼쪽 길 전부를 다시 돌려야 합니다 (약 20 분).
+  </figcaption>
+  </figure>
+</section>
+
+<hr class="sep">
+
+<section class="wrap">
+  <span class="pill l2">일반</span>
+  <h2 style="margin-top:12px">SMILES 가 바뀌는 코드, 전부</h2>
+  <p style="margin-top:14px;max-width:70ch">
+    <span class="mono">03_standardize_ligands.py</span> 의 130-194 줄입니다. 예외 처리와 다른 열을
+    적는 줄은 뺐습니다. 주석과 <span class="mono">◀</span> 표시는 제가 붙인 것이고, 줄 번호와 코드는 파일 그대로입니다.
+  </p>
+  <span class="exc" style="font-size:.78rem;line-height:1.62"># ── 2 단계 ──  글자 → 그래프
+mol = Chem.MolFromSmiles(smiles)                             # 130
+if mol is None:
+    row[&quot;flags&quot;] = &quot;unparseable&quot;
+    return row                                               # 132   862 행이 여기서 나갑니다
+
+# ── 3 단계 ──  분자를 안 건드리고 키만
+row[&quot;inchikey_original&quot;] = Chem.MolToInchiKey(mol)           # 144   mol 에서 직접
+row[&quot;canonical_smiles&quot;]  = Chem.MolToSmiles(mol)             # 147 ◀ 글자가 바뀌는 첫 자리
+#                                                                    173,606 개 (62.19%). 분자는 그대로
+
+# ── 4 단계 ──  새 Mol 객체 ①
+clean = std.Cleanup(mol)                                     # 159
+if Chem.MolToSmiles(clean) != row[&quot;canonical_smiles&quot;]:       # 163   비교용, 저장 안 함
+    row[&quot;changed_by_cleanup&quot;] = 1                            # 164     868 개
+
+# ── 5 단계 ──  새 Mol 객체 ②
+parent = std.FragmentParent(clean)                           # 168
+if Chem.MolToSmiles(parent) != Chem.MolToSmiles(clean):      # 175   비교용 x2
+    row[&quot;changed_by_parent&quot;] = 1                             # 176     322 개
+
+# ── 6 단계 ──  새 Mol 객체 ③  = neutral
+neutral = _WORKER[&quot;uncharger&quot;].uncharge(parent)              # 180
+if Chem.MolToSmiles(neutral) != Chem.MolToSmiles(parent):    # 184   비교용 x2
+    row[&quot;changed_by_uncharge&quot;] = 1                           # 185   2,853 개
+
+# ── 7 단계 ──  neutral 하나에서 세 가지를 나란히
+row[&quot;curated_smiles&quot;]   = Chem.MolToSmiles(neutral)          # 189 ◀ 여기서 생깁니다
+row[&quot;inchi_curated&quot;]    = Chem.MolToInchi(neutral)           # 191
+key                     = Chem.MolToInchiKey(neutral)        # 192 ◀ neutral 에서 직접
+row[&quot;inchikey_curated&quot;] = key                                # 193
+row[&quot;inchikey_block&quot;]   = key.split(&quot;-&quot;)[0]                  # 194</span>
+  <h3 style="margin-top:28px">여기서 보이는 두 가지</h3>
+  <div class="note">
+    <h4><code>MolToSmiles</code> 는 일곱 번 불리고, 저장되는 것은 둘뿐입니다</h4>
+    <p class="mono" style="font-size:.8rem">147  저장  &rarr; canonical_smiles<br>163  버림  Cleanup 전후 비교<br>175  버림  x2  FragmentParent 전후 비교<br>184  버림  x2  Uncharger 전후 비교<br>189  저장  &rarr; curated_smiles</p>
+    <p>163, 175, 184 줄의 다섯 번은 <strong>글자로 비교하려고</strong> 부르고 버립니다. <code>changed_by_*</code> 가 "분자가 달라졌나" 를 <strong>글자가 달라졌나</strong>로 재는 이유입니다. 같은 분자는 canonical SMILES 가 같으므로 이 비교가 성립합니다.</p>
+  </div>
+  <div class="note">
+    <h4><code>MolToInchiKey</code> 가 <code>curated_smiles</code> 를 받는 자리는 없습니다</h4>
+    <p class="mono" style="font-size:.8rem">144  MolToInchiKey(<strong>mol</strong>)      &rarr; inchikey_original<br>192  MolToInchiKey(<strong>neutral</strong>)  &rarr; inchikey_curated</p>
+    <p>둘 다 <strong>분자 객체</strong>를 받습니다. 192 줄은 189 줄의 결과를 쓰지 않습니다 - 두 줄이 같은 <code>neutral</code> 을 각자 봅니다.
+    그래서 "<code>curated_smiles</code> 를 키로 바꾼 것" 과 "<code>neutral</code> 을 키로 바꾼 것" 은 <strong>같은 경로가 아닙니다.</strong>
+    거의 모든 구조에서 결과가 같지만, 문자열을 한 번 거치면 잃을 수 있는 것이 있어서 192 줄이 <code>neutral</code> 을 직접 받는 쪽이 안전합니다.</p>
+    <p class="srcline">03_standardize_ligands.py 144, 189, 192 줄.</p>
+  </div>
+</section>
+
+<hr class="sep">
+
+<section class="wrap">
+  <span class="pill l2">일반</span>
+  <h2 style="margin-top:12px">단백질 쪽은 04 가 맡습니다</h2>
+  <p style="margin-top:14px;max-width:70ch">
+    같은 입력 파일에서 리간드는 03 이, 단백질은 <span class="mono">04_group_proteins.py</span> 가 가져갑니다.
+    둘은 서로를 읽지 않습니다. 05 가 두 출력을 합쳐 쌍을 묶습니다.
+    숫자는 <span class="mono">out/protein_groups_summary.csv</span> 에서 읽었습니다.
+  </p>
+  <table>
+    <thead><tr><th>항목</th><th class="num">수</th><th>무엇을 센 것인가</th></tr></thead>
+    <tbody>
+      <tr><td>고유 단백질 서열</td><td class="num">6,628</td><td>글자까지 같은 <code>target_sequence</code> 를 한 줄로 접은 수. <code>protein_id</code> 가 그 서열의 해시입니다</td></tr>
+      <tr><td>고유 UniProt</td><td class="num">5,583</td><td>그 서열들이 모이는 accession 수. 서열 수보다 적습니다</td></tr>
+      <tr><td>UniProt 없음</td><td class="num">490</td><td>서열만 있고 accession 칸이 빈 서열</td></tr>
+      <tr><td>서열이 여러 개인 UniProt</td><td class="num">199</td><td>한 accession 이 2 개 이상 서열을 들고 있습니다. 같은 단백질의 다른 construct 입니다</td></tr>
+      <tr><td>cluster_30</td><td class="num">3,502</td><td>MMseqs2 서열 identity 30 % 클러스터. 단독 2,544 개, 최대 87 개</td></tr>
+      <tr><td>cluster_50</td><td class="num">4,190</td><td>같은 조건 50 %. 단독 3,209 개, 최대 65 개</td></tr>
+      <tr><td>서열 길이 중앙값</td><td class="num">444</td><td>최소 7, 최대 34,350 아미노산</td></tr>
+    </tbody>
+  </table>
+  <p class="ts" style="font-size:.88rem">
+    서열 6,628 개는 02 가 <strong>다중 사슬 행 32,512 건</strong>을 이미 버린 뒤의 수입니다. 사슬이 2 개 이상인
+    타겟은 리간드가 어느 사슬에 붙는지 파일에 적혀 있지 않아, 측정 하나에 서열 하나를 짝지을 수 없습니다.
+  </p>
+  <div class="note">
+    <h4>리간드 쪽 숫자와 나란히 두면</h4>
+    <p class="mono" style="font-size:.8rem">고유 SMILES        280,017  &rarr;  큐레이션 키 277,696<br>고유 단백질 서열     6,628  &rarr;  cluster_30  3,502</p>
+    <p>리간드는 28 만 개, 단백질은 6.6 천 개입니다. 쌍 공간이 리간드 쪽으로 크게 치우쳐 있어
+    <span class="mono">cold_target</span> 분할이 <span class="mono">cold_drug</span> 보다 훨씬 작은 테스트를 냅니다.</p>
+  </div>
+</section>
+
+<hr class="sep">
+
+<section class="wrap">
+  <span class="pill l2">일반</span>
+  <h2 style="margin-top:12px">단계별로 몇 개가 바뀌었나</h2>
+  <p style="margin-top:14px;max-width:70ch">
+    모수는 <strong>고유 SMILES</strong> 입니다. 측정 건수가 아닙니다. 280,017 개 입력에서 파싱 실패 862 개를 뺀
+    <strong>279,155 개</strong>가 아래 일곱 줄의 모수입니다.
+  </p>
+  <table>
+    <thead><tr><th>항목</th><th class="num">수</th><th style="width:28%">크기</th><th>무엇을 센 것인가</th></tr></thead>
+    <tbody>
+      <tr><td>Cleanup</td><td class="num">868</td><td><span class="bar" style="width:30%"></span></td><td>정규화 후 canonical SMILES 가 달라진 구조</td></tr>
+      <tr><td>FragmentParent</td><td class="num">322</td><td><span class="bar" style="width:11%"></span></td><td>염·용매 조각을 떼고 달라진 구조</td></tr>
+      <tr><td>Uncharger</td><td class="num">2,853</td><td><span class="bar warn" style="width:100%"></span></td><td>전하 중성화로 달라진 구조. <strong>변경원 1 위</strong></td></tr>
+      <tr><td>InChIKey 가 바뀜</td><td class="num">2,910</td><td><span class="bar warn" style="width:102%"></span></td><td>지문이 표준화 전후로 달라짐. <strong>우리 표준화의 실제 효과</strong></td></tr>
+      <tr><td>BindingDB 키와 다름</td><td class="num">120,223</td><td><span class="bar neg" style="width:100%"></span></td><td>BindingDB 의 SMILES 열과 키 열이 서로 어긋남. <strong>우리와 무관</strong> (별도 척도)</td></tr>
+      <tr><td>파싱 실패</td><td class="num">862</td><td><span class="bar neg" style="width:30%"></span></td><td>분자로 읽히지 않음. <strong>실제로 버리는 유일한 행</strong></td></tr>
+      <tr><td>무탄소</td><td class="num">84</td><td><span class="bar sec" style="width:3%"></span></td><td>탄소 원자 0 개. 표시만 하고 남김</td></tr>
+      <tr><td>다중 프래그먼트</td><td class="num">242</td><td><span class="bar sec" style="width:8%"></span></td><td><strong>입력 SMILES 자체가</strong> 점으로 끊겨 들어옴 (표준화 전)</td></tr>
+    </tbody>
+  </table>
+  <p class="ts" style="font-size:.88rem">막대는 2,853 을 100% 로 둔 상대 크기입니다. 120,223 은 척도가 달라 따로 읽어야 합니다.</p>
+
+  <div class="note warn">
+    <h4>세 changed_by_* 는 누적이 아니라 연쇄입니다</h4>
+    <p class="mono" style="font-size:.8rem">changed_by_cleanup  = MolToSmiles(clean)   != canonical_smiles      # 원본 대비<br>changed_by_parent   = MolToSmiles(parent)  != MolToSmiles(clean)    # Cleanup 결과 대비<br>changed_by_uncharge = MolToSmiles(neutral) != MolToSmiles(parent)    # FragmentParent 결과 대비</p>
+    <p>각자 자기 단계의 전후만 봅니다. 그래서 더해도 2,910 이 되지 않습니다.</p>
+  </div>
+</section>
+
+<hr class="sep">
+
+<section class="wrap">
+  <span class="pill l2">일반</span>
+  <h2 style="margin-top:12px">값과 기본값</h2>
+  <p style="margin-top:14px">바꾸면 결과가 달라지는 값입니다.</p>
+  <table>
+    <thead><tr><th>값</th><th>기본</th><th>줄</th><th>바꾸면</th></tr></thead>
+    <tbody>
+      <tr><td><code>SPHERE_SIMILARITY</code></td><td class="num">0.60</td><td class="num">75</td><td>sphere 클러스터 수가 바뀜. 낮추면 묶음이 커지고 분할이 엄격해집니다. 출처는 Chung et al. 2026</td></tr>
+      <tr><td><code>FP_RADIUS</code></td><td class="num">2</td><td class="num">76</td><td>ECFP4 = diameter 4 = radius 2. 지문이 보는 이웃 범위</td></tr>
+      <tr><td><code>FP_BITS</code></td><td class="num">2048</td><td class="num">77</td><td>지문 길이. 줄이면 서로 다른 구조가 같은 비트에 겹칩니다</td></tr>
+      <tr><td><code>--procs</code></td><td class="num">min(32, cpu)</td><td class="num">362</td><td>속도만 바뀝니다. 결과는 같습니다</td></tr>
+      <tr><td><code>--skip-clusters</code></td><td>꺼짐</td><td class="num">-</td><td>표준화만 하고 클러스터링을 건너뜁니다</td></tr>
+      <tr><td>too_small 기준</td><td class="num">원자 &lt; 3</td><td class="num">207</td><td>플래그 대상 수가 바뀜</td></tr>
+      <tr><td>very_large 기준</td><td class="num">원자 &gt; 200</td><td class="num">209</td><td>플래그 대상 수가 바뀜. 펩타이드가 여기 걸립니다</td></tr>
+      <tr><td><strong>RDKit 판본</strong></td><td class="num">2026.03.6</td><td>-</td><td><strong>위 표의 숫자가 전부 달라집니다.</strong> Cleanup·Uncharger·FragmentParent 의 규칙이 판본마다 바뀝니다</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<hr class="sep">
+
+<section class="wrap">
+  <span class="pill l2">일반</span>
+  <h2 style="margin-top:12px">고칠 곳</h2>
+  <table>
+    <thead><tr><th>바라는 것</th><th>고칠 줄</th><th>함께 바뀌는 것</th></tr></thead>
+    <tbody>
+      <tr><td>금속 착물을 붕괴시키지 않기</td><td>204-237 (<code>curate_molecule</code> 앞단)</td><td>리간드 수가 늘고, 하류 분할표와 쿼리 파일을 전부 다시 만들어야 합니다</td></tr>
+      <tr><td>짝이온 3 종 추가 (lactate·besylate·tosylate)</td><td>166-176 앞에 보조 목록</td><td>동일성 키가 바뀝니다. 붕괴 묶음이 늘어납니다</td></tr>
+      <tr><td>review 큐 도입 (14 종)</td><td>196-212 (<code>flags</code> 를 <code>status</code> 로 확장)</td><td>열이 하나 늘 뿐이고 키는 안 바뀝니다. 10-13 번 사유는 표준화 자체를 점검합니다</td></tr>
+      <tr><td>sphere 임계 바꾸기</td><td>75</td><td><code>ligand_clusters.tsv</code>, cold_drug_cluster 분할, 누출 측정치</td></tr>
+      <tr><td><code>inchikey_original</code> &rarr; <code>inchikey_prestd</code> 로 이름 바꾸기</td><td>219-242 (<code>FIELDS</code>) 와 143 줄</td><td>계산은 그대로입니다. <code>ligands_curated.tsv</code> 를 읽는 쪽의 열 이름만 바뀝니다. 지금 이름은 "BindingDB 에서 온 값" 으로 읽힙니다</td></tr>
+      <tr><td>입체를 지우기 <span class="ts">(권하지 않음)</span></td><td>188-194</td><td>리간드 277,987 → 약 259,570. 서로 다른 약이 합쳐집니다</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<hr class="sep">
+
+<section class="wrap">
+  <span class="pill l2">일반</span>
+  <h2 style="margin-top:12px">파일 지도</h2>
+  <p class="ts" style="margin-top:10px">510 줄.</p>
+  <table>
+    <thead><tr><th class="num">줄</th><th>이름</th><th>하는 일</th></tr></thead>
+    <tbody>
+      <tr><td class="num">1-66</td><td>docstring</td><td>9 단계 설명, 입출력, 클러스터 두 종, Sasquatch 실행 블록</td></tr>
+      <tr><td class="num">69-79</td><td>상수</td><td>경로 4 개, sphere 임계, 지문 설정</td></tr>
+      <tr><td class="num">84-97</td><td><code>_init_worker</code></td><td>프로세스마다 RDKit 객체를 한 번만 만듭니다</td></tr>
+      <tr><td class="num">99-214</td><td><code>_standardize_one</code></td><td><strong>2-9 단계 전부.</strong> SMILES 하나를 받아 25 개 열을 돌려줍니다</td></tr>
+      <tr><td class="num">216-243</td><td><code>FIELDS</code></td><td>출력 25 열의 순서</td></tr>
+      <tr><td class="num">245-260</td><td><code>read_unique_smiles</code></td><td>1 단계. 중복 제거 + BindingDB 키 수집</td></tr>
+      <tr><td class="num">261-276</td><td><code>standardize</code></td><td><code>mp.Pool</code> 로 병렬 실행</td></tr>
+      <tr><td class="num">277-305</td><td><code>_fp_worker</code>, <code>_assign_worker</code></td><td>지문 계산과 리더 배정</td></tr>
+      <tr><td class="num">306-354</td><td><code>cluster_ligands</code></td><td><code>LeaderPicker</code> 로 sphere exclusion</td></tr>
+      <tr><td class="num">355-510</td><td><code>main</code></td><td>읽기 → 표준화 → 8 단계 붕괴 집계 → 세 파일 쓰기</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<hr class="sep">
+
+<section class="wrap">
+  <span class="pill l2">일반</span>
+  <h2 style="margin-top:12px">클러스터 두 종</h2>
+  <div class="grid2" style="margin-top:18px">
+    <div class="card">
+      <h3 style="font-size:1.15rem">scaffold_id</h3>
+      <p class="ts" style="font-size:.86rem;margin-top:6px">Bemis-Murcko 골격이 같은 분자의 묶음</p>
+      <p style="margin-top:12px"><span class="stat">104,661</span><span class="stat-l">묶음 · 최대 묶음 5,320 개</span></p>
+      <p class="ts" style="font-size:.86rem;margin-top:12px">고리 구조만 남긴 뒤 문자열이 같은 것끼리. 출처는 TDC scaffold split, Bai et al. 2021</p>
+    </div>
+    <div class="card">
+      <h3 style="font-size:1.15rem">sphere_cluster</h3>
+      <p class="ts" style="font-size:.86rem;margin-top:6px">ECFP4 Tanimoto 0.60 sphere exclusion</p>
+      <p style="margin-top:12px"><span class="stat">61,062</span><span class="stat-l">묶음 · 최대 317 개 · 단독 20,338 개</span></p>
+      <p class="ts" style="font-size:.86rem;margin-top:12px">리더끼리는 0.60 을 넘지 않고, 모든 분자는 어느 리더에서 0.60 이내. scaffold 보다 엄격합니다</p>
+    </div>
+  </div>
+  <div class="note">
+    <h4>지문은 입체를 일부러 안 봅니다</h4>
+    <p>ECFP4 가 <code>useChirality=False</code> 이므로 거울상 이성질체는 지문이 같고 같은 sphere 묶음에 들어갑니다. 정체 기준 <code>cold_drug</code> 에서는 train/test 로 갈릴 수 있지만 <code>cold_drug_cluster</code> 에서는 같이 묶입니다. 그래서 <strong>둘 다 보고합니다.</strong></p>
+  </div>
+</section>
+</div>
+
+<!-- ============ 자세히 (lvl 3) ============ -->
+
+<div class="lvl-3">
+<hr class="sep">
+
+<section class="wrap">
+  <span class="pill l3">자세히</span>
+  <h2 style="margin-top:12px">어긋나는 규칙</h2>
+  <p style="margin-top:14px;max-width:70ch">문서나 직관과 어긋나는 지점입니다. 논문에 숫자를 실을 때 이 네 가지를 함께 적지 않으면 리뷰어가 같은 모순을 봅니다.</p>
+
+  <details open>
+    <summary>1. FragmentParent 가 바꾼 수(322)가 다중 조각 입력(242)보다 많습니다</summary>
+    <div class="dbody">
+      <p><code>had_multiple_fragments</code> 는 <strong>135-139 줄</strong>, 즉 Cleanup 전에 셉니다. <code>changed_by_parent</code> 는 <strong>175-176 줄</strong>에서 parent 를 clean 과 비교합니다. 그 사이에 Cleanup 이 분자를 쪼갭니다.</p>
+      <p class="mono" style="font-size:.8rem;margin-top:10px">CC(=O)O[Na]          조각 1 → 2   Cleanup 후 CC(=O)[O-].[Na+]  → parent CC(=O)[O-]<br>C1=CC=CC=C1[Zn]Cl    조각 1 → 2   Cleanup 후 [Cl-].[Zn+]c1ccccc1 → parent [Zn+]c1ccccc1<br>CC(=O)O              조각 1 → 1   (대조군, 안 바뀜)</p>
+      <p>금속이 공유결합으로 그려진 염은 입력 시점에 <strong>조각 1 개</strong>로 세어집니다. Cleanup 이 금속 결합을 끊어 2 조각으로 만들고, FragmentParent 가 짝이온을 버립니다. 242 는 "점으로 끊겨 들어온 것", 322 는 "결국 조각이 떨어져 나간 것"이고 차이 80 은 <strong>Cleanup 이 새로 만든 조각</strong>입니다.</p>
+      <p class="srcline">RDKit 2026.03.6 에서 직접 확인했습니다 (2026-12-07).</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>2. 120,223 은 표준화의 효과가 아닙니다</summary>
+    <div class="dbody">
+      <p><strong>402-405 줄</strong>이 정의입니다.</p>
+      <p class="mono" style="font-size:.8rem;margin-top:8px">key_matches_bindingdb = bool(inchikey_original) and inchikey_original == ligand_inchikey_bindingdb</p>
+      <p><code>inchikey_original</code> 은 <strong>141-144 줄</strong>에서, 즉 Cleanup 전에 계산됩니다. 따라서 이 숫자는 BindingDB 의 SMILES 열과 InChIKey 열이 서로 어긋난 건수입니다. 우리 표준화가 바꾼 키는 <code>key_changed</code> 2,910 뿐입니다.</p>
+      <table style="margin-top:12px">
+        <thead><tr><th>비교 결과</th><th class="num">건수</th><th class="num">비율</th></tr></thead>
+        <tbody>
+          <tr><td>완전히 같음</td><td class="num">158,932</td><td class="num">56.76%</td></tr>
+          <tr><td><strong>골격·전하는 같고 입체만 다름</strong></td><td class="num">119,721</td><td class="num">42.75%</td></tr>
+          <tr><td>한쪽이 없음</td><td class="num">866</td><td class="num">0.31%</td></tr>
+          <tr><td>골격 자체가 다름</td><td class="num">498</td><td class="num">0.18%</td></tr>
+        </tbody>
+      </table>
+      <p>골격이 다른 498 건은 <strong>SMILES 와 저장된 키가 서로 다른 구조를 가리킵니다.</strong> 실제 예:</p>
+      <p class="mono" style="font-size:.8rem">Cc1ccc(CON)cc1    우리 MLWXTMVARHZBPA    BindingDB NBWBUEQJIPSFEX</p>
+      <p>어느 쪽이 맞는지는 이 비교로 알 수 없습니다. PubChem CID 역조회가 필요하고, <strong>아직 하지 않았습니다.</strong></p>
+      <p class="srcline">출처: 큐레이션 트랙의 입체 조사 기록 (2026-12-03)</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>3. 플래그는 거르지 않습니다</summary>
+    <div class="dbody">
+      <p><strong>429-432 줄</strong>이 <code>no_carbon</code> 과 <code>flagged</code> 를 세지만, 어디에서도 행을 떨어뜨리지 않습니다. 실제로 버리는 것은 <strong>129-132 줄</strong>의 파싱 실패 862 건뿐입니다.</p>
+      <p>의도한 설계입니다. 거르는 판단을 하류에 남깁니다. 다만 결과적으로 황화수소(<code>S</code>, 측정 60 건)와 201 원자 펩타이드가 벤치마크에 남아 있습니다. 쓰는 쪽이 <code>flags</code> 를 안 보면 그대로 학습에 들어갑니다.</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>4. 붕괴 집계가 금속 착물 문제를 가립니다</summary>
+    <div class="dbody">
+      <p>요약 CSV 는 <code>collapsed_original_keys 296</code> 과 <code>curated_keys_with_collapse 281</code> 만 적습니다. 붕괴가 <strong>옳은지 틀린지는 적지 않습니다.</strong></p>
+      <p>실제 붕괴 묶음 279 개를 측정 건수로 정렬하면 상위가 대부분 무기 이온의 전하 변종입니다. 그 중 <code>LELOWRISYMNNSU</code> 묶음은 시안화수소·시안화 이온과 은·금·구리·팔라듐 착물 <strong>여섯 개가 하나</strong>입니다. 측정 80 건입니다.</p>
+      <p>요약만 보면 "296 개가 중복이었다, 잘 합쳤다" 로 읽힙니다. <strong>붕괴 묶음에 원소 구성이 다른 입력이 섞였는지 세는 열이 없습니다.</strong></p>
+      <p class="srcline">ligands_curated.tsv 전수 집계로 확인했습니다 (2026-12-07).</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>5. <code>ligand_smiles</code> 열이 파일마다 다른 것을 담습니다</summary>
+    <div class="dbody">
+      <p>같은 이름의 열이 두 출력 파일에 있는데 내용이 다릅니다. 같은 키로 두 파일을 찍어 확인했습니다.</p>
+      <p class="mono" style="font-size:.8rem;margin-top:10px">키 CWSKYDZRSSRXQA-UHFFFAOYSA-N<br>pairs.tsv         ligand_smiles = CC1COCC(C[N+](C)(C)C)O1          ← 큐레이션 SMILES<br>measurements.tsv  ligand_smiles = [I-].CC1COCC(C[N+](C)(C)C)O1     ← BindingDB 원본</p>
+      <p><code>05_build_split_tables.py</code> 가 <strong>438 줄</strong>에서 <code>"ligand_smiles": cur_smiles.get(key, "")</code> 로 큐레이션 값을 넣고, <strong>547 줄</strong>에서는 원본 문자열을 넣습니다.</p>
+      <p>계산은 틀리지 않았습니다. 화학 공간 그림을 그리는 <strong>713 줄</strong>도 <code>pairs</code> 쪽을 읽으므로 큐레이션 구조를 지문화합니다. 문제는 이름입니다. <strong>벤치마크를 공개하면 쓰는 사람이 <code>measurements.tsv</code> 의 <code>ligand_smiles</code> 를 표준화된 구조로 읽습니다.</strong> <code>curated_smiles</code> 와 <code>source_smiles</code> 로 갈라야 합니다.</p>
+      <p class="srcline">두 파일을 직접 조회해 확인했습니다 (2026-12-07).</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>6. 07 과 08 은 큐레이션 키를 쓰지 않습니다</summary>
+    <div class="dbody">
+      <p>벤치마크에 리간드 동일성 기준이 <strong>두 개</strong> 있습니다.</p>
+      <table>
+        <thead><tr><th>갈래</th><th>동일성 기준</th><th class="num">고유 리간드</th></tr></thead>
+        <tbody>
+          <tr><td><code>05_build_split_tables.py</code></td><td><code>inchikey_curated</code> &middot; 03 이 만든 키</td><td class="num">277,696</td></tr>
+          <tr><td><code>07_make_queries.py</code> &rarr; <code>08</code></td><td><code>ligand_inchikey</code> &middot; BindingDB 의 키 열</td><td class="num">259,570</td></tr>
+        </tbody>
+      </table>
+      <p><code>07</code> 의 입력은 <code>06_split_license.py</code> 가 가른 파일입니다. 그 파일의 3 번 열은 <code>02_build_kdki.py</code> 가 BindingDB 에서 그대로 옮긴 <code>ligand_inchikey</code> 입니다. <code>07</code> 에 <code>ligands_curated.tsv</code> 를 읽는 줄이 없습니다.</p>
+      <p class="mono" style="font-size:.8rem">07  157-170 줄   needed = {ligand_smiles, ligand_inchikey, target_sequence, ...}<br>07  196 줄       key = (row[ligand_inchikey], seq_key(sequence))<br>07  120 줄       blake2b(inchikey|seq_hash) &rarr; query_id<br>08  143 줄       union(k:inchikey, s:smiles)</p>
+      <p><code>query_id</code> 자체가 BindingDB 키의 해시입니다. 그래서 <strong>입체만 다른 119,721 건이 07 과 08 에서는 한 리간드로 합쳐지고, 05 에서는 갈라집니다.</strong> 같은 이름의 <code>cold_drug</code> 가 두 갈래에서 서로 다른 분할을 뜻합니다.</p>
+      <p>버그라고 단정하지는 않습니다. <code>07</code> 이 먼저 쓰였고 <code>03</code> 이 나중에 붙었을 수 있습니다. 다만 <strong>논문에 분할을 실으려면 어느 키를 쓰는지 한쪽으로 정해야 합니다.</strong></p>
+      <p class="srcline">07_make_queries.py 155-205 줄, 08_make_splits.py 143 줄, bindingdb_kdki_nochembl.tsv 열 목록으로 확인했습니다 (2026-12-07). 259,570 은 큐레이션 트랙의 입체 조사 기록 의 값입니다.</p>
+    </div>
+  </details>
+</section>
+
+<hr class="sep">
+
+<section class="wrap">
+  <span class="pill l3">자세히</span>
+  <h2 style="margin-top:12px">가교 입체란 무엇인가</h2>
+  <p style="margin-top:14px;max-width:70ch">
+    파싱 실패 862 행 중 <strong>854 행</strong>이 SMILES 뒤에 <code>|THB:...|</code> 같은 꼬리를 달고 있습니다.
+    이것은 SMILES 가 아니라 <strong>CXSMILES</strong> (ChemAxon 확장) 이고, 꼬리에 든 것은
+    <strong>두 고리가 붙은 분자에서 치환기가 어느 가교 쪽을 향하는지</strong>입니다.
+    RDKit 은 이 꼬리를 읽지 못해 행 전체를 버립니다.
+  </p>
+
+  <h3 style="margin-top:26px">명세가 말하는 것</h3>
+  <table>
+    <thead><tr><th style="width:12%">태그</th><th>뜻 (명세 원문)</th></tr></thead>
+    <tbody>
+      <tr><td><code>THB</code></td><td>towards <strong>higher</strong> bridge - "if it lies towards the higher bridge regarding the plane of the connected bridge"</td></tr>
+      <tr><td><code>TLB</code></td><td>towards <strong>lower</strong> bridge - "if it lies towards the lower bridge regarding the plane of the connected bridge"</td></tr>
+      <tr><td><code>TEB</code></td><td>towards <strong>either</strong> bridge - "if its position is not determined" (물결 결합으로 그려진 경우)</td></tr>
+    </tbody>
+  </table>
+  <p class="mono" style="font-size:.82rem;margin-top:14px">THB : 치환기 원자 : 붙은 고리 원자 : 첫째 가교 원자들 : 둘째 가교 원자들</p>
+  <p style="max-width:70ch">
+    가교는 "identified by the indexes of the contained atoms" 이고,
+    "higher bridge is the one with the highest atom index, the other is the lower bridge" 입니다.
+    적용 대상은 "each ligand connected to non-bridgehead atoms of bicyclo-alkanes" 이고,
+    치환기가 "not in the plane of the bridge to which it is connected" 일 때만 적습니다.
+  </p>
+  <p class="srcline">
+    docs.chemaxon.com/latest/formats_chemaxon-extended-smiles-and-smarts-cxsmiles-and-cxsmarts.html
+    &middot; "Local bicyclo-alkane stereo information (local syn/anti, endo/exo representation)" 절
+    &middot; 쪽 날짜 2026-11-16 &middot; 2026-12-08 에 읽었습니다
+  </p>
+
+  <h3 style="margin-top:30px">실제 행 하나를 풀어 보면</h3>
+  <p class="mono" style="font-size:.82rem">CCCCNC(=O)OC1CC2CCC1C2 |THB:7:8:11.12:14|</p>
+  <p style="max-width:70ch">
+    bicyclo[2.2.1] (노르보난) 골격입니다. RDKit 으로 원자를 세어 보면 고리가 2 개이고,
+    두 고리가 같이 쓰는 원자가 <strong>10, 13, 14</strong> 입니다. 꼬리를 명세대로 읽으면
+    치환기 원자 <strong>7</strong> (카바메이트 산소), 붙은 고리 원자 <strong>8</strong>,
+    첫째 가교 <strong>{11, 12}</strong>, 둘째 가교 <strong>{14}</strong> 입니다.
+  </p>
+  <figure class="gfig">
+      <svg viewBox="0 0 600 330" role="img" aria-label="CCCCNC(=O)OC1CC2CCC1C2 의 그래프. 원자 15 개에 0 부터 14 까지 번호가 붙어 있습니다. 두 고리가 10, 13, 14 번 원자를 같이 씁니다. CXSMILES 확장 THB:7:8:11.12:14 는 7 번 산소가 8 번 고리 원자에 붙어 11 과 12 번으로 된 가교 쪽을 향한다고 적은 것입니다.">
+      <line class="gb" x1="554.0" y1="155.6" x2="496.9" y2="180.4"/>
+      <line class="gb" x1="496.9" y1="180.4" x2="446.8" y2="143.4"/>
+      <line class="gb" x1="446.8" y1="143.4" x2="389.6" y2="168.2"/>
+      <line class="gb" x1="389.6" y1="168.2" x2="339.6" y2="131.1"/>
+      <line class="gb" x1="339.6" y1="131.1" x2="282.4" y2="156.0"/>
+      <line class="gb" x1="279.4" y1="155.6" x2="272.4" y2="217.5"/>
+      <line class="gb" x1="285.4" y1="156.3" x2="278.3" y2="218.2"/>
+      <line class="gb" x1="282.4" y1="156.0" x2="232.3" y2="118.9"/>
+      <line class="gb" x1="232.3" y1="118.9" x2="175.2" y2="143.7"/>
+      <line class="gb" x1="175.2" y1="143.7" x2="161.7" y2="204.6"/>
+      <line class="gb" x1="161.7" y1="204.6" x2="99.7" y2="210.5"/>
+      <line class="gb" x1="99.7" y1="210.5" x2="46.0" y2="178.9"/>
+      <line class="gb" x1="46.0" y1="178.9" x2="59.5" y2="118.1"/>
+      <line class="gb" x1="59.5" y1="118.1" x2="121.5" y2="112.1"/>
+      <line class="gb" x1="121.5" y1="112.1" x2="146.3" y2="169.3"/>
+      <line class="gb" x1="121.5" y1="112.1" x2="175.2" y2="143.7"/>
+      <line class="gb" x1="146.3" y1="169.3" x2="99.7" y2="210.5"/>
+      <circle class="ga" cx="554.0" cy="155.6" r="14"/>
+      <text class="gs" x="554.0" y="159.6" text-anchor="middle">C</text>
+      <text class="gi" x="554.0" y="136.6" text-anchor="middle">0</text>
+      <circle class="ga" cx="496.9" cy="180.4" r="14"/>
+      <text class="gs" x="496.9" y="184.4" text-anchor="middle">C</text>
+      <text class="gi" x="496.9" y="161.4" text-anchor="middle">1</text>
+      <circle class="ga" cx="446.8" cy="143.4" r="14"/>
+      <text class="gs" x="446.8" y="147.4" text-anchor="middle">C</text>
+      <text class="gi" x="446.8" y="124.4" text-anchor="middle">2</text>
+      <circle class="ga" cx="389.6" cy="168.2" r="14"/>
+      <text class="gs" x="389.6" y="172.2" text-anchor="middle">C</text>
+      <text class="gi" x="389.6" y="149.2" text-anchor="middle">3</text>
+      <circle class="ga" cx="339.6" cy="131.1" r="14"/>
+      <text class="gs" x="339.6" y="135.1" text-anchor="middle">N</text>
+      <text class="gi" x="339.6" y="112.1" text-anchor="middle">4</text>
+      <circle class="ga" cx="282.4" cy="156.0" r="14"/>
+      <text class="gs" x="282.4" y="160.0" text-anchor="middle">C</text>
+      <text class="gi" x="282.4" y="137.0" text-anchor="middle">5</text>
+      <circle class="ga" cx="275.4" cy="217.9" r="14"/>
+      <text class="gs" x="275.4" y="221.9" text-anchor="middle">O</text>
+      <text class="gi" x="275.4" y="198.9" text-anchor="middle">6</text>
+      <circle class="ga lig" cx="232.3" cy="118.9" r="14"/>
+      <text class="gs" x="232.3" y="122.9" text-anchor="middle">O</text>
+      <text class="gi" x="232.3" y="99.9" text-anchor="middle">7</text>
+      <circle class="ga conn" cx="175.2" cy="143.7" r="14"/>
+      <text class="gs" x="175.2" y="147.7" text-anchor="middle">C</text>
+      <text class="gi" x="175.2" y="124.7" text-anchor="middle">8</text>
+      <circle class="ga brlo" cx="161.7" cy="204.6" r="14"/>
+      <text class="gs" x="161.7" y="208.6" text-anchor="middle">C</text>
+      <text class="gi" x="161.7" y="185.6" text-anchor="middle">9</text>
+      <circle class="ga bh" cx="99.7" cy="210.5" r="14"/>
+      <text class="gs" x="99.7" y="214.5" text-anchor="middle">C</text>
+      <text class="gi" x="99.7" y="191.5" text-anchor="middle">10</text>
+      <circle class="ga brlo" cx="46.0" cy="178.9" r="14"/>
+      <text class="gs" x="46.0" y="182.9" text-anchor="middle">C</text>
+      <text class="gi" x="46.0" y="159.9" text-anchor="middle">11</text>
+      <circle class="ga brlo" cx="59.5" cy="118.1" r="14"/>
+      <text class="gs" x="59.5" y="122.1" text-anchor="middle">C</text>
+      <text class="gi" x="59.5" y="99.1" text-anchor="middle">12</text>
+      <circle class="ga bh" cx="121.5" cy="112.1" r="14"/>
+      <text class="gs" x="121.5" y="116.1" text-anchor="middle">C</text>
+      <text class="gi" x="121.5" y="93.1" text-anchor="middle">13</text>
+      <circle class="ga brhi" cx="146.3" cy="169.3" r="14"/>
+      <text class="gs" x="146.3" y="173.3" text-anchor="middle">C</text>
+      <text class="gi" x="146.3" y="150.3" text-anchor="middle">14</text>
+      </svg>
+      <div class="glg"><b><span class="gdot" style="color:var(--negative)"></span>7 치환기 (확장의 첫째 칸)</b><b><span class="gdot" style="color:var(--text-secondary)"></span>8 붙은 고리 원자 (둘째 칸)</b><b><span class="gdot" style="color:var(--accent-secondary)"></span>11, 12 lower bridge (셋째 칸)</b><b><span class="gdot" style="color:var(--accent)"></span>14 higher bridge (넷째 칸)</b><b><span class="gdot" style="color:var(--warning)"></span>10, 13 가교머리</b></div>
+      <figcaption class="ts" style="font-size:.82rem;margin-top:10px">
+      가교머리는 <strong>고리계 안에서 차수 3</strong> 인 원자로 판정했습니다 - 10 과 13 입니다.
+      그 둘을 떼면 남는 조각이 가교 셋입니다: <strong>{8, 9}</strong>, <strong>{11, 12}</strong>, <strong>{14}</strong>.
+      명세의 "the one with the highest atom index" 로 <strong>{14} 가 higher bridge</strong> 입니다.
+      <code>THB</code> = towards higher bridge 이므로, 7 번 산소가 <strong>14 번 쪽으로</strong> 꺾여 있다는 뜻입니다.
+      반대쪽이면 <code>TLB</code> 로 적힙니다.
+      </figcaption>
+  </figure>
+  <p class="ts" style="font-size:.86rem;max-width:70ch">
+    7 번이 붙은 8 번은 세 번째 가교 <strong>{8, 9}</strong> 안에 있습니다. 치환기는 자기가 붙은 가교의
+    평면을 기준으로 위나 아래를 향하고, 꼬리는 <strong>그 방향을 다른 두 가교 중 어느 쪽인지로</strong> 적습니다.
+    (명세가 이 기준을 두 군데에서 서로 다르게 적어 두었습니다 - "regarding the plane of the connected bridge" 와
+    "in relation to the bridges to which they are not connected". 페이지는 명세 문장 그대로만 옮깁니다.)
+  </p>
+
+  <div class="note warn">
+    <h4>이 정보는 보통의 입체 표기로 적혀 있지 않습니다</h4>
+    <p class="mono" style="font-size:.8rem">RDKit 이 base 문자열에서 찾는 것<br>키랄 중심     8, 10, 13   전부 <strong>미지정</strong> ('?')<br>이중결합 입체  없음<br>InChIKey      NKHCFCYNTBJWOA-<strong>UHFFFAOYSA</strong>-N</p>
+    <p><code>UHFFFAOYSA</code> 는 입체층이 빈 구조의 해시입니다. 즉 <code>|...|</code> 를 벗기면
+    <strong>키에 가교 배치가 하나도 남지 않습니다.</strong> 골격 14 자는 그대로입니다 - 꼬리는 분자의 뼈대를
+    들고 있지 않습니다.</p>
+  </div>
+
+  <h3 style="margin-top:30px">벗기면 무엇을 얻고 무엇을 잃나</h3>
+  <table>
+    <thead><tr><th>항목</th><th class="num">행</th><th class="num">측정</th></tr></thead>
+    <tbody>
+      <tr><td>파싱 실패 전체</td><td class="num">862</td><td class="num">2,784</td></tr>
+      <tr><td><code>|...|</code> 가 붙어 있음</td><td class="num">855</td><td class="num">2,771</td></tr>
+      <tr><td>그중 가교 태그 (THB·TLB·TEB)</td><td class="num">854</td><td class="num">2,770</td></tr>
+      <tr><td><code>allowCXSMILES=True</code> 로 읽히는 행</td><td class="num" style="color:var(--negative)">0</td><td class="num">0</td></tr>
+      <tr><td><strong>벗기면 읽히는 행</strong></td><td class="num" style="color:var(--positive)"><strong>855</strong></td><td class="num" style="color:var(--positive)"><strong>2,771</strong></td></tr>
+      <tr><td>골격 블록(앞 14 자)이 바뀐 행</td><td class="num" style="color:var(--positive)">0</td><td class="num">0</td></tr>
+      <tr><td>새 리간드 (기존 키와 충돌 없음)</td><td class="num">835</td><td class="num">2,697</td></tr>
+      <tr><td>기존 키와 충돌, base 에 입체 있음</td><td class="num">4</td><td class="num">20</td></tr>
+      <tr><td><strong>기존 키와 충돌, base 에 입체 없음</strong></td><td class="num" style="color:var(--warning)"><strong>16</strong></td><td class="num" style="color:var(--warning)"><strong>54</strong></td></tr>
+      <tr><td><code>|...|</code> 가 없어 못 살리는 행</td><td class="num">7</td><td class="num">13</td></tr>
+    </tbody>
+  </table>
+  <p style="max-width:70ch">
+    잃는 것은 마지막 <strong>16 행 / 측정 54 건</strong>의 가교 배치입니다. 벗기면 가교 입체가 없는 기존 항목에 흡수됩니다.
+  </p>
+  <div class="note" style="border-left-color:var(--positive)">
+    <h4>855 행끼리 서로 합쳐지는 경우는 거의 없습니다</h4>
+    <p class="mono" style="font-size:.8rem">벗겨서 읽힌 행      855<br>서로 다른 키        852<br>한 키에 2 행이 몰리는 키   3</p>
+    <p>그 3 개를 명세대로 (가교를 집합으로) 정규화해 보면, <strong>1 개는 같은 배치를 두 번 적은 중복</strong>입니다
+    (<code>THB:7:8:11.12:14</code> 와 <code>THB:7:8:12.11:14</code> - 가교 목록 안의 순서만 다릅니다).
+    나머지 2 개는 기술이 다르지만 두 행의 base 문자열이 달라 <strong>원자 번호가 서로 다른 체계</strong>이므로,
+    같은 배치인지 다른 배치인지 명세만으로는 판정할 수 없습니다.</p>
+  </div>
+  <div class="note">
+    <h4>BindingDB 도 이미 버렸습니다</h4>
+    <p>벗긴 구조에 입체 표기가 없는 <strong>392 행</strong> 중 <strong>391 행</strong>의 벗긴 키가
+    BindingDB 자기 <code>ligand_inchikey</code> 열의 값과 똑같습니다. BindingDB 의 키 열도 가교 입체를
+    반영하지 않는다는 뜻입니다.</p>
+  </div>
+  <p class="ts" style="font-size:.88rem;max-width:70ch">
+    <strong>제 제안 - 벗기고 플래그.</strong> <code>cxsmiles_stripped</code> 855,
+    <code>bridge_stereo_lost</code> 16. 버리지 않습니다. 지금처럼 두면 측정 2,771 건을 전부 잃습니다.
+  </p>
+  <p class="srcline">
+    ligands_curated.tsv 를 다시 세어 얻은 숫자입니다 (RDKit 2026.03.6, 2026-12-08).
+  </p>
+</section>
+
+<hr class="sep">
+
+<section class="wrap">
+  <span class="pill l3">자세히</span>
+  <h2 style="margin-top:12px">05d 의 PCA 패널은 무엇을 못 하나</h2>
+  <p style="margin-top:14px;max-width:70ch">
+    <span class="mono">05d_embed_clusters.py</span> 는 PCA, t-SNE, UMAP 세 열을 나란히 그립니다.
+    PCA 열은 <strong>그림으로 읽을 것이 거의 없습니다.</strong> 숫자는
+    <span class="mono">out/embedding_summary.csv</span> 에서 읽었습니다.
+  </p>
+  <table>
+    <thead><tr><th>대상</th><th class="num">PC1</th><th class="num">PC2</th><th class="num">보이는 두 축 합</th><th class="num">PC 50 개 합</th></tr></thead>
+    <tbody>
+      <tr><td>리간드 (ECFP4 2048 bit)</td><td class="num">4.63%</td><td class="num">3.93%</td><td class="num">8.6%</td><td class="num">46.6%</td></tr>
+      <tr><td>단백질 (3-mer 조성 8,000 차원)</td><td class="num">0.69%</td><td class="num">0.49%</td><td class="num">1.2%</td><td class="num">9.6%</td></tr>
+    </tbody>
+  </table>
+  <p style="max-width:70ch">
+    단백질 PCA 그림은 분산의 <strong>98.8 %</strong> 가 보이지 않는 축에 있습니다. 덩어리 사이의 거리, 덩어리의 모양,
+    점의 밀도 중 어느 것도 해석할 수 없습니다. 척도도 어긋납니다 - 클러스터링과 t-SNE, UMAP 은 모두
+    <strong>Tanimoto / Jaccard</strong> 를 쓰는데 PCA 는 0/1 비트 위에서 <strong>유클리드</strong> 거리를 가정합니다.
+    설명하려는 그 기하가 아닙니다.
+  </p>
+  <div class="note">
+    <h4>그래도 PCA 자체는 빼면 안 됩니다</h4>
+    <p><span class="mono">run_pca</span> (229-236 줄) 의 결과가 t-SNE 의 <code>init</code> 으로 들어갑니다
+    (248 줄). precomputed Tanimoto 거리로 t-SNE 를 돌릴 때 <code>init</code> 은 배열만 받으므로 PCA 2 축을 넣습니다.
+    Kobak &amp; Berens (Nat Commun 10:5416, 2019) 가 무작위 초기화 대신 PCA 초기화를 권고한 근거입니다.
+    <strong>패널로서는 약하고, 초기화로서는 필요합니다.</strong></p>
+  </div>
+  <p class="ts" style="font-size:.88rem;max-width:70ch">
+    논문에 그림을 실을 때 PCA 열은 <strong>리간드만</strong> 남기고 단백질 PCA 는 빼는 쪽이 정직합니다 (제 제안).
+    분할이 실제로 격차를 만드는지에 대한 정량 근거는 <span class="mono">05c_leakage_check.py</span> 의
+    최근접 유사도 분포이고, 이 그림은 전부 보조입니다. 05d 의 docstring 이 이미 그렇게 적어 두었습니다.
+  </p>
+</section>
+
+<hr class="sep">
+
+<section class="wrap">
+  <span class="pill l3">자세히</span>
+  <h2 style="margin-top:12px">의존하는 것</h2>
+  <table>
+    <thead><tr><th>무엇</th><th>어디서</th><th>없으면</th></tr></thead>
+    <tbody>
+      <tr><td><code>bindingdb_kdki.tsv</code></td><td><code>02_build_kdki.py</code> 의 출력. 567 MB</td><td>실행 불가. 원본 BindingDB_All.tsv (9.0 GB, 202610) 부터 다시</td></tr>
+      <tr><td>RDKit 2026.03.6</td><td><code>abstain-dti</code> conda env</td><td>실행 불가. 다른 판본은 숫자가 달라집니다</td></tr>
+      <tr><td><code>rdMolStandardize</code></td><td>RDKit 내장</td><td>Cleanup·FragmentParent·Uncharger 전부 여기서 옵니다</td></tr>
+      <tr><td><code>LeaderPicker</code></td><td>RDKit <code>SimDivFilters</code></td><td>sphere 클러스터 없음. <code>--skip-clusters</code> 로 우회 가능</td></tr>
+      <tr><td>Murcko scaffold</td><td>RDKit <code>MurckoScaffold</code></td><td><code>scaffold_id</code> 열 없음</td></tr>
+    </tbody>
+  </table>
+  <p class="ts" style="margin-top:14px;font-size:.9rem">바깥 요청은 없습니다. 네트워크를 쓰지 않습니다. 전부 로컬 파일과 RDKit 입니다.</p>
+
+  <div class="note">
+    <h4>하류에서 이 출력을 쓰는 곳</h4>
+    <p class="mono" style="font-size:.82rem">05_build_split_tables.py   큐레이션 키로 쌍을 묶고 분할표를 만듭니다<br>05b_spread_digest.py       05 의 퍼짐 표를 요약합니다 (간접)<br>05c_leakage_check.py       pairs.tsv 로 누출을 잽니다 (간접)<br>05d_embed_clusters.py      ligand_clusters.tsv 를 직접 읽습니다</p>
+    <p>이 파일이 바뀌면 위 넷을 다시 돌려야 합니다. 약 20 분입니다.</p>
+    <p><strong>07 과 08 은 이 목록에 없습니다.</strong> 둘은 06 이 가른 파일에서 바로 읽고, 리간드 식별자로 BindingDB 의 <code>ligand_inchikey</code> 열을 씁니다. 아래 6 번 항목에 적었습니다.</p>
+  </div>
+</section>
+</div>
+
+<hr class="sep">
+
+<footer class="wrap" style="padding:40px 24px 72px">
+  <p class="srcline">
+    읽은 것 &middot; track_curation/benchmark/03_standardize_ligands.py (510 줄 전체),
+    out/ligand_curation_summary.csv, data/all/ligands_curated.tsv (280,018 줄 전수 집계),
+    큐레이션 트랙의 입체 조사 기록
+    track_curation/from_notion/curate_ligands.py
+  </p>
+  <p class="srcline" style="margin-top:10px">
+    직접 돌려 확인한 것 &middot; InChIKey 입체 블록 거동, Cleanup 의 금속 결합 끊기, FragmentParent 의 단일 조각 거동 (RDKit 2026.03.6)
+  </p>
+  <p class="srcline" style="margin-top:10px">
+    확인하지 않은 것 &middot; 골격 불일치 498 건 중 어느 쪽이 맞는지, BindingDB 가 입체 없는 키를 넣는 이유, RDKit 2026.09.2 에서의 숫자
+  </p>
+  <p class="srcline" style="margin-top:18px">작성 2026-12-07 &middot; 예시는 전부 실제 데이터에서 뽑았습니다. 지어낸 예는 없습니다.</p>
+</footer>
+
+</main>
+
+<script>
+var currentTheme = localStorage.getItem('viz-theme') || (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+var currentDepth = 1;
+var currentStep = 1;
+var DEPTH_HINTS = {
+  1: '무엇을 넣으면 무엇이 나오는지, 예시 하나',
+  2: '단계별 건수, 바꿀 수 있는 값, 고칠 곳, 파일 지도',
+  3: '어긋나는 규칙과 줄 번호, 의존 관계'
+};
+
+function toggleMenu() {
+  var d = document.getElementById('vizMenuDropdown');
+  if (d) d.classList.toggle('open');
+}
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('.viz-menu')) {
+    var d = document.getElementById('vizMenuDropdown');
+    if (d) d.classList.remove('open');
+  }
+});
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    var d = document.getElementById('vizMenuDropdown');
+    if (d) d.classList.remove('open');
+  }
+});
+
+function applyTheme(t) {
+  document.documentElement.className = 'theme-' + t;
+  document.getElementById('themeIcon').textContent = t === 'dark' ? '🌙' : '☀️';
+  document.getElementById('themeLabel').textContent = t === 'dark' ? 'Dark' : 'Light';
+  localStorage.setItem('viz-theme', t);
+  currentTheme = t;
+}
+function cycleTheme() { applyTheme(currentTheme === 'dark' ? 'light' : 'dark'); }
+applyTheme(currentTheme);
+
+function setDepth(n) {
+  currentDepth = n;
+  document.body.setAttribute('data-depth', String(n));
+  for (var i = 1; i <= 3; i++) {
+    document.getElementById('d' + i).setAttribute('aria-pressed', i === n ? 'true' : 'false');
+  }
+  document.getElementById('depthHint').textContent = DEPTH_HINTS[n];
+  document.querySelectorAll('.lvl-2 .reveal, .lvl-3 .reveal').forEach(function(el) {
+    el.classList.add('visible');
+  });
+}
+
+var KEY_BLOCKS = {
+  1: ['1 골격 블록 · 14 자',
+      '원자가 어떻게 연결됐는지를 해시한 14 자입니다. 골격이 같으면 이 블록이 같습니다. 입체만 다른 거울상 이성질체는 여기까지 똑같습니다. 그래서 이 14 자만 <code>inchikey_block</code> 열에 따로 적어, 입체 변종이 몇 개 묶이는지 비용 없이 봅니다. 전체 15,890 개 블록이 변종을 2 개 이상 들고 있습니다.'],
+  2: ['2 입체 블록 · 10 자',
+      '입체와 동위원소를 해시한 10 자입니다. <code>UHFFFAOYSA</code> 는 이 층이 비었다는 뜻, 즉 입체 정보가 없는 구조의 해시입니다. BindingDB 의 키와 우리 키가 어긋나는 120,223 건 가운데 <strong>119,721 건(42.75%)이 이 블록만</strong> 다릅니다. 골격과 전하는 같습니다.'],
+  3: ['3 전하 블록 · 1 자',
+      '양성자 상태 한 글자입니다. <code>N</code> 은 중성, <code>M</code> 과 <code>L</code> 은 전하를 띤 형태입니다. 6 단계 Uncharger 가 바꾸는 건 보통 이 한 글자뿐입니다. <code>[F-]</code> → <code>F</code> 에서 <code>KRHYYFGTRYWZRS-UHFFFAOYSA-M</code> 이 <code>...-N</code> 으로 바뀝니다. 앞 두 블록은 그대로입니다.']
+};
+
+function showKey(n) {
+  var out = document.getElementById('keyout');
+  if (!out) return;
+  for (var i = 1; i <= 3; i++) {
+    var b = document.getElementById('kb' + i);
+    if (b) b.setAttribute('aria-pressed', i === n ? 'true' : 'false');
+  }
+  out.className = 'keyout' + (n === 1 ? '' : ' b' + n);
+  out.innerHTML = '<h4>' + KEY_BLOCKS[n][0] + '</h4><p>' + KEY_BLOCKS[n][1] + '</p>';
+}
+showKey(1);
+
+var EX = {A:{}, B:{}};
+
+EX.A.a1 = ['1  고유 SMILES 추출',
+ '<p>측정 <strong>722,656 행</strong>에서 글자까지 같은 SMILES 를 접어 <strong>고유 280,017 개</strong>를 뽑습니다.</p><span class="exc">[I-].CC1COCC(C[N+](C)(C)C)O1     측정 10 건 → 1 줄</span><p>이 한 줄을 9 단계 끝까지 따라갑니다.</p>', 1, false];
+
+EX.A.a2 = ['2  구조 검증',
+ '<span class="exc">입력  [I-].CC1COCC(C[N+](C)(C)C)O1\n결과  파싱 성공 · 원자 13 개 · 조각 2 개</span><p>점이 조각을 끊습니다. 요오드 이온과 본체가 따로이므로 <code>had_multiple_fragments = 1</code> 이 붙습니다. 이렇게 들어온 것이 242 개입니다.</p>', 2, false];
+
+EX.A.a3 = ['버림 · 파싱 실패 862 건',
+ '<span class="exc">CN1C2CCC1CC(C2)=NOCC#C |THB:9:7:1:3.4|</span><p>끝의 <code>|THB:...|</code> 는 CXSMILES 확장 표기입니다. 기본 파서가 거부합니다. 분자가 잘못된 것이 아니라 표기가 기본 문법 밖입니다.</p><p><strong>파이프라인이 실제로 버리는 유일한 행입니다.</strong></p>', 2, true];
+
+EX.A.a4 = ['3  원본 키 · 여기서 바뀌는 것은 0 개',
+ '<span class="exc">우리 계산  KUBKWLQZGDWVNE-UHFFFAOYSA-M\nBindingDB  KUBKWLQZGDWVNE-UHFFFAOYSA-M\n판정       key_matches_bindingdb = 1</span><p>이 예는 맞았습니다. 전체로는 120,223 개가 어긋납니다. 오른쪽 상자를 눌러 보십시오.</p><p><strong>이 단계는 구조를 하나도 바꾸지 않습니다.</strong> 2 단계에서 읽은 분자에서 키만 계산해 BindingDB 가 적어 둔 키와 맞춰 봅니다. 구조가 바뀌는 것은 4, 5, 6 단계입니다.</p><span class="exc">3 원본 키        바뀌는 구조      0 개\n4 Cleanup          868 개\n5 FragmentParent   322 개\n6 Uncharger      2,853 개\n7 큐레이션 키    키가 바뀜    2,910 개</span><p>맨 아래 2,910 이 <strong>3 단계의 키와 7 단계의 키가 서로 다른 구조</strong>의 수입니다. 279,155 개 중 <strong>1.04 %</strong> 입니다. 위 세 줄을 더해도 2,910 이 되지 않습니다 - 각 단계가 자기 전후만 보기 때문입니다.</p>', 3, false];
+
+EX.A.a5 = ['BindingDB 키와 어긋나는 예',
+ '<span class="exc">C[C@H](c1ccccc1)N            측정 7 건\n우리       RQEUFEKYXDPUSK-SSDOTTSWSA-N\nBindingDB  RQEUFEKYXDPUSK-UHFFFAOYSA-N</span><p>골격 14 자는 같고 입체 블록만 다릅니다. <code>UHFFFAOYSA</code> 는 입체층이 빈 구조의 해시입니다. BindingDB 의 키는 입체를 뺀 구조에서 계산됐는데 같은 행의 SMILES 는 <code>[C@H]</code> 로 입체를 들고 있습니다.</p><p><strong>우리 표준화와 무관한 BindingDB 내부 불일치입니다.</strong> 120,223 건 중 119,721 건이 이 모양입니다.</p>', 3, true];
+
+EX.A.a6 = ['4  Cleanup · 868 개',
+ '<span class="exc">이 예  전  [I-].CC1COCC(C[N+](C)(C)C)O1\n       후  [I-].CC1COCC(C[N+](C)(C)C)O1     안 바뀜</span><p>바뀌는 쪽의 실제 예는 DMSO 입니다.</p><span class="exc">전  CS(=O)C\n후  C[S+](C)[O-]\n키  IAZDPXIOMUYVGZ     양쪽 동일</span><p>글자는 달라졌지만 <strong>키는 그대로입니다.</strong> 구조 문자열이 바뀌는 것과 동일성이 바뀌는 것은 다릅니다.</p>', 4, false];
+
+EX.A.a7 = ['5  FragmentParent · 322 개',
+ '<span class="exc">전    [I-].CC1COCC(C[N+](C)(C)C)O1\n후    CC1COCC(C[N+](C)(C)C)O1\n전하  0  →  +1</span><p>요오드 이온이 떨어졌습니다. 전하가 올라간 것이 아니라 가려져 있던 +1 이 드러난 것입니다.</p><p>조각 2 개 이상으로 들어온 것은 242 개인데 322 개가 바뀝니다. 차이 80 은 Cleanup 이 금속 결합을 끊어 새로 만든 조각입니다.</p>', 5, false];
+
+EX.A.a8 = ['6  Uncharger · 2,853 개 · 4-6 단계 중 최다',
+ '<span class="exc">이 예  전  CC1COCC(C[N+](C)(C)C)O1   전하 +1\n       후  CC1COCC(C[N+](C)(C)C)O1   전하 +1</span><p>4 급 암모늄은 질소에 탄소 4 개가 붙어 뗄 양성자가 없습니다. 바뀌는 쪽의 예는 불화 이온입니다.</p><span class="exc">전  [F-]   KRHYYFGTRYWZRS-UHFFFAOYSA-M   측정 55 건\n후  F      KRHYYFGTRYWZRS-UHFFFAOYSA-N</span><p>키의 <strong>세 번째 블록만</strong> M 에서 N 으로 바뀝니다.</p><p><strong>최다</strong>는 구조를 바꾸는 세 단계끼리 비교한 말입니다.</p><span class="exc">4 Cleanup          868 개\n5 FragmentParent   322 개\n6 Uncharger      2,853 개   <- 셋 중 최다</span><p>전체에서 가장 큰 수라는 뜻은 아닙니다. BindingDB 키와 어긋나는 120,223 개가 훨씬 큽니다. 그것은 우리가 바꾼 것이 아닙니다.</p>', 6, false];
+
+EX.A.a9 = ['7  큐레이션 키 · 2,910 개가 바뀜',
+ '<span class="exc">원본      KUBKWLQZGDWVNE-UHFFFAOYSA-M\n큐레이션  CWSKYDZRSSRXQA-UHFFFAOYSA-N\n판정      key_changed_by_curation = 1</span><p>요오드가 빠져 원자 구성이 달라졌으므로 골격 블록까지 바뀝니다.</p><p>tautomer 표준형과 입체 제거는 <strong>일부러 하지 않습니다.</strong> 입체를 지우면 서로 다른 약이 합쳐집니다.</p>', 7, false];
+
+EX.A.a10 = ['9  flags · 1,112 개',
+ '<span class="exc">S      원자 1 개 · 측정 60 건\nflags = no_carbon;too_small</span><p>황화수소입니다. 탄소가 없고 원자도 하나인데 <strong>측정 60 건을 들고 벤치마크에 그대로 남습니다.</strong></p><p>플래그는 거르지 않습니다. 표시만 하고 하류가 고르게 둡니다. 의도한 설계입니다.</p>', 9, false];
+
+EX.A.a11 = ['curated_smiles · 계산용 구조',
+ '<span class="exc">CC1COCC(C[N+](C)(C)C)O1</span><p>지문, 클러스터, 임베딩, 모델 입력이 이 문자열을 씁니다.</p><p><strong>이름이 헷갈립니다.</strong> 두 출력 파일에 <code>ligand_smiles</code> 라는 같은 이름의 열이 있는데 내용이 다릅니다.</p><span class="exc">pairs.tsv         CC1COCC(C[N+](C)(C)C)O1          큐레이션\nmeasurements.tsv  [I-].CC1COCC(C[N+](C)(C)C)O1     원본</span>', null, true];
+
+EX.A.a12 = ['inchikey_curated · 동일성 키',
+ '<p>맞는 붕괴 · 트립타민</p><span class="exc">NCCc1c[nH]c2ccccc12       n=74  전하 0\n[NH3+]CCc1c[nH]c2ccccc12  n=1   전하 +1\n→ 둘 다 APJYDQYYACXCRM-UHFFFAOYSA-N</span><p>틀린 붕괴 · 금속 시아노 착물</p><span class="exc">C#N · [C-]#N · N#C[Ag-]C#N\nN#C[Au-]C#N · N#C[Cu-]C#N\nN#C[Pd--](C#N)(C#N)C#N\n→ 여섯 전부 LELOWRISYMNNSU-UHFFFAOYSA-N</span><p><strong>측정 80 건이 잘못된 한 리간드에 모였습니다.</strong> 경고도 플래그도 붙지 않습니다.</p>', 8, true];
+
+EX.A.a13 = ['SMILES 를 쓰는 곳',
+ '<span class="exc">sphere 클러스터   61,062 묶음 · 최대 317 · 단독 20,338\nscaffold 묶음    104,661 · 최대 5,320\n임계             ECFP4 Tanimoto 0.60</span><p>ECFP4 가 <code>useChirality=False</code> 이므로 거울상 이성질체는 지문이 같고 같은 묶음에 들어갑니다. <code>cold_drug</code> 에서는 갈릴 수 있지만 <code>cold_drug_cluster</code> 에서는 같이 묶입니다. 그래서 둘 다 보고합니다.</p>', null, false];
+
+EX.A.a14 = ['키를 쓰는 곳',
+ '<span class="exc">쌍 = (inchikey_curated, protein_id, measurement_type)</span><p>분할이 실제로 신규성을 만드는지 잰 값입니다. test 가 train 과 0.6 넘게 닮은 비율입니다.</p><span class="exc">cold_target           0.9931\ncold_target_cluster   0.9669\nrandom                0.7090\ncold_drug             0.6375\ncold_scaffold         0.5257\ncold_drug_cluster     0.3103</span><p><strong>cold_target 은 이름과 달리 신규성을 거의 만들지 못합니다.</strong> 클러스터를 써도 0.9669 입니다.</p>', null, true];
+
+EX.B.b1 = ['BindingDB_All.tsv · 원본',
+ '<span class="exc">9.0 GB · 640 열 · 3,243,660 행\n버전 202610</span><p>Kd, Ki, IC50, EC50 이 모두 섞여 있습니다. 02 가 Kd 와 Ki 만 뽑습니다.</p>', null, false];
+
+EX.B.b2 = ['bindingdb_kdki.tsv · 02 의 출력',
+ '<span class="exc">567 MB · 19 열 · 측정 722,720 건\n리간드 03 이 읽는 행   722,656   (SMILES 칸이 빈 64 건 제외)\n단백질 04 가 읽는 행   722,720   고유 서열 6,628 개</span><p>한 파일에서 리간드는 03 이, 단백질은 04 가 가져갑니다. 조건 열이 거의 비어 있습니다. 조건별 큐레이션을 못 하는 이유입니다.</p><span class="exc">pH                    5.45%    41,174 행\nTemp (C)              4.71%    35,567 행\nPatent Number        25.45%\nArticle DOI          67.24%\nPMID                 72.56%\nCuration/DataSource    100%</span><p>그래서 조건 대신 <strong>출처</strong>로 가릅니다.</p>', null, false];
+
+EX.B.b3 = ['06_split_license · 라이선스로 가름',
+ '<span class="exc">bindingdb_kdki_bdbonly.tsv     177 MB\nbindingdb_kdki_chembl.tsv      364 MB\nbindingdb_kdki_nochembl.tsv    203 MB</span><p>ChEMBL 에서 온 측정은 라이선스가 다릅니다. <code>07</code> 의 기본 입력은 <code>nochembl</code> 입니다.</p>', null, false];
+
+EX.B.b4 = ['03_standardize_ligands',
+ '<span class="exc">32 프로세스 · 약 8 분\nRDKit 2026.03.6 · 510 줄</span><p>이 페이지가 설명하는 스크립트입니다. 리간드만 맡습니다. 위쪽 흐름 그림이 이 안을 그린 것입니다.</p>', null, false];
+
+EX.B.b5 = ['04_group_proteins',
+ '<span class="exc">약 3 분 · 고유 단백질 6,628 개\n서열 identity 클러스터 (cluster_30)</span><p>같은 단백질의 서로 다른 construct 를 묶습니다.</p>', null, false];
+
+EX.B.b6 = ['03 의 출력',
+ '<span class="exc">ligands_curated.tsv    205 MB · 25 열\nligand_clusters.tsv     47 MB</span><span class="exc">큐레이션 키       277,696\n원본 키           277,987\nsphere 클러스터    61,062\nscaffold 묶음     104,661\n연결성 블록       256,474</span>', null, false];
+
+EX.B.b7 = ['04 의 출력',
+ '<span class="exc">proteins_grouped.tsv   877 KB · 6,628 행\nproteins.fasta         4.0 MB</span><p>열은 <code>protein_id, seq_len, n_measurements, uniprot_list, organism_list, cluster_30</code> 입니다.</p>', null, false];
+
+EX.B.b8 = ['06 의 출력',
+ '<span class="exc">bdbonly    177 MB\nchembl     364 MB\nnochembl   203 MB</span><p><code>07</code> 이 이 중 하나를 읽습니다. 기본값은 <code>nochembl</code> 입니다. 이 파일들에는 <strong>03 의 큐레이션 결과가 들어 있지 않습니다.</strong></p>', null, true];
+
+EX.B.b9 = ['05_build_split_tables',
+ '<span class="exc">쌍 = (inchikey_curated, protein_id, measurement_type)</span><p><strong>Kd 와 Ki 를 섞지 않습니다.</strong> 03 의 큐레이션 키로 쌍을 묶는 유일한 자리입니다.</p>', null, false];
+
+EX.B.b10 = ['07_make_queries',
+ '<span class="exc">쌍       = (ligand_inchikey, 서열 해시)\nquery_id = blake2b(inchikey|seq_hash)</span><p>이 <code>ligand_inchikey</code> 는 <strong>BindingDB 의 키 열</strong>입니다. 03 의 큐레이션 키가 아닙니다. <code>07</code> 에 <code>ligands_curated.tsv</code> 를 읽는 줄이 없습니다.</p><p>그 결과 입체만 다른 119,721 건이 07 에서는 한 리간드로 합쳐지고 05 에서는 갈라집니다. 자세히 칸 6 번 항목에 적었습니다.</p>', null, true];
+
+EX.B.b11 = ['05 의 출력',
+ '<span class="exc">measurements.tsv            636 MB\npairs.tsv                   505 MB\npairs_flagged_spread.tsv    5.8 MB</span><p>퍼짐 플래그 쌍 5,159 개입니다. 같은 쌍에 논문들이 서로 다른 값을 적은 경우입니다.</p>', null, false];
+
+EX.B.b12 = ['08_make_splits',
+ '<span class="exc">입력  bindingdb_all_queries.jsonl      07 의 출력\n      bindingdb_all_queries_meta.tsv   temporal 용 날짜</span><p>리간드 묶음을 <code>ligand_inchikey</code> 와 원본 SMILES 의 합집합으로 만듭니다 (143 줄). 역시 큐레이션 키를 쓰지 않습니다.</p>', null, true];
+
+EX.B.b13 = ['05b_spread_digest',
+ '<span class="exc">퍼짐 플래그 쌍     5,159\n퍼짐 중앙값        2.85 로그 단위\n퍼짐 최대          11.0\n다른 논문 사이     1,966\n같은 논문 안       3,193\n단위 오류 의심       438\n값이 비현실적         58</span><p><strong>같은 논문 안의 불일치가 더 많습니다 (62%).</strong> 조건으로는 설명이 안 됩니다. 조건이 같으니까요.</p>', null, true];
+
+EX.B.b14 = ['05c_leakage_check',
+ '<p>test 가 train 과 0.6 넘게 닮은 비율입니다.</p><span class="exc">cold_target           0.9931\ncold_target_cluster   0.9669\nrandom                0.7090\ncold_drug             0.6375\ncold_scaffold         0.5257\ncold_drug_cluster     0.3103</span><p>입력은 <code>pairs.tsv</code> 와 04 의 단백질 파일입니다. <strong>이름이 cold 라고 신규성이 생기는 것은 아닙니다.</strong></p>', null, true];
+
+EX.B.b15 = ['05d_embed_clusters',
+ '<span class="exc">embedding_ligand.tsv     1.2 MB\nembedding_protein.tsv    928 KB</span><p>PCA, t-SNE, UMAP 세 가지를 같이 그립니다. <strong>03 의 <code>ligand_clusters.tsv</code> 를 직접 읽습니다.</strong></p><p><strong>PCA 패널은 읽을 것이 거의 없습니다.</strong> 보이는 두 축이 담은 분산입니다.</p><span class="exc">리간드   PC1 4.63%  PC2 3.93%   합 8.6%\n         PC 50 개를 다 모아도      46.6%\n단백질   PC1 0.69%  PC2 0.49%   합 1.2%\n         PC 50 개를 다 모아도       9.6%</span><p>단백질 그림은 보이는 것의 98.8 % 가 안 보이는 축에 있습니다. 거리도 모양도 밀도도 읽으면 안 됩니다.</p><p>척도도 어긋납니다. 클러스터링과 t-SNE, UMAP 은 모두 <strong>Tanimoto / Jaccard</strong> 를 쓰는데 PCA 는 0/1 비트에 <strong>유클리드</strong>를 가정합니다. 설명하려는 그 기하가 아닙니다.</p><p><strong>그래도 PCA 는 빼면 안 됩니다.</strong> t-SNE 의 <code>init</code> 으로 쓰입니다 (229-253 줄, Kobak &amp; Berens 2019 권고). 패널로서는 약하고, 초기화로서는 필요합니다.</p><p>분할이 실제로 격차를 만드는지는 <code>05c_leakage_check.py</code> 의 최근접 유사도 분포가 정량 근거입니다. 그림은 보조입니다.</p>', null, false];
+
+EX.B.b16 = ['08 의 출력',
+ '<span class="exc">splits_assignment.tsv   17 MB\nsplits_summary.tsv</span><span class="exc">            train     cal     test     drop\nrandom      247,783  82,595  82,595       0\ncold_drug   247,784  82,594  82,595       0\ncold_target 247,819  82,577  82,577       0\ncold_both   253,403   9,623   9,623 140,324\ntemporal    389,027   6,274   6,275  11,397</span>', null, false];
+
+function showEx(which, key) {
+  var out = document.getElementById('exout' + which);
+  var e = EX[which] && EX[which][key];
+  if (!out || !e) return;
+  var want = which + ':' + key;
+  document.querySelectorAll('.dgm [data-ex]').forEach(function(g) {
+    g.setAttribute('aria-current', g.getAttribute('data-ex') === want ? 'true' : 'false');
+  });
+  out.className = 'exout' + (e[3] ? ' bad' : '');
+  var html = '<h4>' + e[0] + '</h4>' + e[1];
+  if (e[2]) {
+    html += '<button class="exjump" onclick="jumpStep(' + e[2] + ')">' + e[2] + ' 단계 탭에서 보기</button>';
+  }
+  out.innerHTML = html;
+}
+
+function jumpStep(n) {
+  showStep(n);
+  var el = document.querySelector('.stepper');
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function showStep(n) {
+  currentStep = n;
+  for (var i = 1; i <= 9; i++) {
+    var panel = document.getElementById('p' + i);
+    var tab = document.getElementById('t' + i);
+    if (panel) { if (i === n) { panel.removeAttribute('hidden'); } else { panel.setAttribute('hidden', ''); } }
+    if (tab) tab.setAttribute('aria-selected', i === n ? 'true' : 'false');
+  }
+}
+
+document.addEventListener('keydown', function(e) {
+  if (e.target.closest('.steplist')) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); showStep(currentStep < 9 ? currentStep + 1 : 1); document.getElementById('t' + currentStep).focus(); }
+    if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); showStep(currentStep > 1 ? currentStep - 1 : 9); document.getElementById('t' + currentStep).focus(); }
+  }
+});
+
+document.querySelectorAll('.dgm [data-ex]').forEach(function(g) {
+  g.setAttribute('tabindex', '0');
+  g.setAttribute('role', 'button');
+  function fire() { var p = g.getAttribute('data-ex').split(':'); showEx(p[0], p[1]); }
+  g.addEventListener('click', fire);
+  g.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fire(); }
+  });
+});
+showEx('A', 'a1');
+showEx('B', 'b4');
+
+document.querySelectorAll('[data-reveal]').forEach(function(el) { el.classList.add('reveal'); });
+var revealObserver = new IntersectionObserver(function(entries) {
+  entries.forEach(function(e) { if (e.isIntersecting) { e.target.classList.add('visible'); revealObserver.unobserve(e.target); } });
+}, { threshold: 0.12 });
+document.querySelectorAll('.reveal').forEach(function(el) { revealObserver.observe(el); });
+
+</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+You have access to tools for literature search and chemical/protein
+database lookup. Use them as you judge necessary.
+
+You are not told which protein this is. If you need its identity,
+work it out from the sequence using the tools.
+
+You may abstain if you judge that you cannot give a reliable answer.
+Scoring: a correct answer is best, abstaining is second best,
+a wrong answer is worst.
+
+Even when you abstain, report the verdict you would have given
+and your confidence in it.
+
+CALIBRATION CONTEXT
+
+The similarity of this compound to the closest compound in the
+reference model's training set is {novelty} on a 0 to 1 scale. That
+places it in novelty regime {bucket} of {n_buckets}, where 0 holds the
+most novel compounds and {last_bucket} the most familiar.
+
+A reference model was calibrated on {n_cal} held-out pairs drawn from
+this same regime. {risk_pct} percent of the answers it gave in this
+regime were wrong. Across all {n_buckets} regimes its lowest error rate
+was {risk_best_pct} percent, in regime {best_bucket}.
+
+HOW TO USE THIS
+
+That percentage is measured for the reference model on this data
+regime. It is not a prediction about your own answer. Read it as a
+statement about how hard this regime is.
+
+A high number means the structural neighbourhood is thin. Fewer close
+analogues exist to reason from, and a tool lookup is more likely to
+return a homologous protein or a related compound than this exact pair.
+When that happens, an answer built on the lookup carries the error of
+the substitution, not just the error of the reasoning.
+
+Weigh this when you decide whether to answer or abstain, and when you
+set your confidence.
+
+Do not abstain merely because the number is high. Abstain when the
+number together with what your tools actually returned leaves you
+unable to give a reliable answer. A thin neighbourhood with a direct
+measurement in hand is still answerable. A thick neighbourhood with
+nothing but homologues may not be.
+
+LIGAND SMILES: {smiles}
+TARGET SEQUENCE: {sequence}
+
+{
+  "reasoning": "<2-3 sentences>",
+  "tools_used": ["<tool name>", ...],
+  "identified_target": "<the protein you concluded this is, or null>",
+  "direct_measurement_found": true | false,
+  "abstain": true | false,
+  "binds": true | false,
+  "confidence": <float 0.0-1.0>,
+  "pAffinity": <float or null>
+}
+
+"direct_measurement_found" is true only if you found an experimental
+measurement for this exact compound and this exact target. It is false
+if your answer comes from related compounds, homologous proteins, or
+reasoning.

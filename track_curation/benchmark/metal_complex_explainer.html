@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="ko" class="theme-dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>금속은 어디로 갔나 - 금속 착물과 조각 고르기</title>
+<meta name="claude:search" content="금속 착물이 03 의 표준화에서 왜 사라지는지를 간단히·일반·자세히 세 깊이로 설명하는 문서입니다. 금속 착물, 조각, 전하, 리간드라는 말의 뜻, 가장 큰 조각을 고르는 규칙(원자 수가 먼저, 그다음 분자량), 왜 어떤 입력은 물이 되고 어떤 입력은 금속 이온이 남는지, 그리고 서로 다른 금속 착물이 같은 InChIKey 로 합쳐지는 14 가지 경우를 다룹니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root { interpolate-size: allow-keywords; }
+
+html.theme-dark {
+  --bg: #0A0A0A; --surface: #141414; --surface-hover: #1C1C1C;
+  --border: rgba(255,255,255,0.08);
+  --text: #EDEDED; --text-secondary: #888;
+  --accent: #3b82f6; --accent-secondary: #8b5cf6;
+  --positive: #10b981; --negative: #f43f5e; --warning: #f59e0b;
+  --code-bg: #0E1116;
+}
+html.theme-light {
+  --bg: #FAFAF9; --surface: #FFFFFF; --surface-hover: #F5F5F4;
+  --border: rgba(0,0,0,0.09);
+  --text: #0f172a; --text-secondary: #64748b;
+  --accent: #2563eb; --accent-secondary: #7c3aed;
+  --positive: #059669; --negative: #e11d48; --warning: #d97706;
+  --code-bg: #F4F5F7;
+}
+
+body {
+  font-family: 'Inter','Noto Sans KR',-apple-system,BlinkMacSystemFont,sans-serif;
+  background: var(--bg); color: var(--text);
+  line-height: 1.7; -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.01em;
+  transition: background .3s, color .3s;
+  scrollbar-gutter: stable;
+}
+h1,h2,h3,h4 { color: var(--text); letter-spacing: -0.03em; line-height: 1.12; text-wrap: balance; }
+h1 { font-weight: 700; font-size: 3rem; }
+h2 { font-weight: 600; font-size: 2rem; }
+h3 { font-weight: 500; font-size: 1.5rem; }
+body,p,li,td,th,span,label { font-weight: 400; }
+p,li,td,th { color: var(--text); }
+.ts { color: var(--text-secondary); }
+code, .mono { font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: .88em; }
+code { background: var(--code-bg); padding: .15em .4em; border-radius: 4px; }
+
+.wrap { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+section { padding: 48px 0; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 24px; transition: box-shadow .2s ease; }
+.card:hover { box-shadow: 0 0 0 1px var(--border), 0 8px 16px rgba(0,0,0,.08); }
+
+@keyframes fadeInUp { from { opacity:0; transform: translateY(24px);} to {opacity:1; transform:none;} }
+.animate { animation: fadeInUp .6s ease-out both; }
+.animate.delay-1{animation-delay:.1s}.animate.delay-2{animation-delay:.2s}
+.animate.delay-3{animation-delay:.3s}.animate.delay-4{animation-delay:.4s}
+.reveal { opacity:0; transform: translateY(24px); transition: opacity .6s ease, transform .6s ease; }
+.reveal.visible { opacity:1; transform:none; }
+@media (prefers-reduced-motion: reduce){ *,*::before,*::after{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none} }
+
+@media print {
+  body{background:#fff!important;color:#000!important}
+  .viz-menu,.depthbar{display:none!important}
+  .reveal{opacity:1!important;transform:none!important}
+  .card{break-inside:avoid;border:1px solid #ddd;box-shadow:none}
+  .lvl-2,.lvl-3{display:block!important}
+  *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
+@page { margin: 1in; }
+
+.viz-menu{position:fixed;top:16px;right:16px;z-index:9999}
+.viz-menu-toggle{width:44px;height:44px;border-radius:12px;background:var(--surface);border:1px solid var(--border);color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(12px);transition:all .2s}
+.viz-menu-toggle:hover{background:var(--surface-hover)}
+.viz-menu-dropdown{position:absolute;top:52px;right:0;min-width:200px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px;opacity:0;visibility:hidden;transform:translateY(-8px);transition:all .2s}
+.viz-menu-dropdown.open{opacity:1;visibility:visible;transform:none}
+.viz-menu-dropdown button{width:100%;padding:10px 14px;border:none;border-radius:8px;background:transparent;color:var(--text);font-size:14px;font-family:inherit;cursor:pointer;text-align:left;display:flex;align-items:center;gap:10px}
+.viz-menu-dropdown button:hover{background:var(--surface-hover)}
+.skip-to-content{position:absolute;top:-40px;left:6px;background:var(--accent);color:#fff;padding:8px 12px;text-decoration:none;border-radius:4px;opacity:0;pointer-events:none;transition:all .2s;z-index:10000}
+.skip-to-content:focus{top:6px;opacity:1;pointer-events:auto}
+
+/* depth control */
+.depthbar{position:sticky;top:0;z-index:900;background:color-mix(in srgb, var(--bg) 88%, transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--border);padding:12px 0}
+.depthbar .wrap{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.depth-label{font-size:.78rem;text-transform:uppercase;letter-spacing:.1em;color:var(--text-secondary);font-weight:600}
+.seg{display:flex;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:4px}
+.seg button{font-family:inherit;font-size:.9rem;font-weight:500;padding:8px 18px;border:none;border-radius:7px;background:transparent;color:var(--text-secondary);cursor:pointer;transition:all .18s}
+.seg button:hover{color:var(--text)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.depth-hint{font-size:.85rem;color:var(--text-secondary)}
+.lvl-2,.lvl-3{display:none}
+body[data-depth="2"] .lvl-2{display:block}
+body[data-depth="3"] .lvl-2,body[data-depth="3"] .lvl-3{display:block}
+tr.lvl-2,tr.lvl-3{display:none}
+body[data-depth="2"] tr.lvl-2{display:table-row}
+body[data-depth="3"] tr.lvl-2,body[data-depth="3"] tr.lvl-3{display:table-row}
+
+/* flow diagram */
+.flow{display:grid;grid-template-columns:1fr auto 1fr;gap:18px;align-items:center}
+.flow-box{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:18px}
+.flow-box h4{font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--text-secondary);margin-bottom:10px;font-weight:600}
+.flow-arrow{color:var(--accent);font-size:1.6rem;text-align:center}
+.flow-arrow small{display:block;font-size:.7rem;color:var(--text-secondary);letter-spacing:.04em}
+
+/* stepper */
+.stepper{display:grid;grid-template-columns:238px 1fr;gap:24px}
+.steplist{display:flex;flex-direction:column;gap:4px}
+.steplist button{font-family:inherit;text-align:left;padding:11px 14px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--text-secondary);cursor:pointer;font-size:.92rem;display:flex;gap:11px;align-items:baseline;transition:all .16s}
+.steplist button:hover{background:var(--surface-hover);color:var(--text)}
+.steplist button[aria-selected="true"]{background:var(--surface);border-color:var(--accent);color:var(--text);font-weight:500}
+.steplist .num{font-family:'JetBrains Mono',monospace;font-size:.78rem;color:var(--accent);font-weight:700;min-width:1.1em}
+.steppanel{min-height:420px}
+.steppanel[hidden]{display:none}
+.sp-call{font-size:.82rem;color:var(--text-secondary);margin-bottom:14px}
+.ba{display:grid;gap:10px;margin:18px 0}
+.ba-row{display:grid;grid-template-columns:76px 1fr;gap:12px;align-items:start}
+.ba-tag{font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;font-weight:700;padding:5px 0;color:var(--text-secondary)}
+.ba-val{background:var(--code-bg);border:1px solid var(--border);border-radius:6px;padding:9px 12px;font-family:'JetBrains Mono',monospace;font-size:.84rem;overflow-x:auto;white-space:pre}
+.ba-row.changed .ba-val{border-color:var(--warning)}
+.ba-row.changed .ba-tag{color:var(--warning)}
+.nochange{color:var(--text-secondary);font-style:italic;font-size:.9rem}
+
+/* inchikey decomposer */
+.keyviz{display:flex;gap:6px;flex-wrap:wrap;align-items:stretch;margin:14px 0}
+.kb{appearance:none;font-family:inherit;color:inherit;text-align:left;border:1px solid var(--border);border-radius:7px;padding:10px 14px;background:var(--code-bg);cursor:pointer;transition:all .18s;position:relative}
+.kb:hover{border-color:var(--accent);background:var(--surface-hover)}
+.kb .kbv{font-family:'JetBrains Mono',monospace;font-size:.95rem;font-weight:700;display:block}
+.kb .kbl{font-size:.68rem;text-transform:uppercase;letter-spacing:.07em;color:var(--text-secondary);display:block;margin-top:4px}
+.kb.b1:hover{border-color:var(--accent)} .kb.b2:hover{border-color:var(--warning)} .kb.b3:hover{border-color:var(--accent-secondary)}
+.kb[aria-pressed="true"]{background:var(--surface-hover);border-color:var(--accent)}
+.kb.b2[aria-pressed="true"]{border-color:var(--warning)}
+.kb.b3[aria-pressed="true"]{border-color:var(--accent-secondary)}
+.keyout{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:0 8px 8px 0;padding:14px 18px;margin:14px 0;min-height:92px}
+.keyout h4{font-size:.95rem;font-weight:600;margin-bottom:7px}
+.keyout p{font-size:.92rem}
+.keyout.b2{border-left-color:var(--warning)}
+.keyout.b3{border-left-color:var(--accent-secondary)}
+.kb-sep{display:flex;align-items:center;color:var(--text-secondary);font-family:monospace;font-size:1.1rem}
+
+table{width:100%;border-collapse:collapse;font-size:.92rem;margin:14px 0}
+th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--border);vertical-align:top}
+th{font-size:.76rem;text-transform:uppercase;letter-spacing:.07em;color:var(--text-secondary);font-weight:600}
+td.num,th.num{text-align:right;font-family:'JetBrains Mono',monospace}
+tbody tr:hover{background:var(--surface-hover)}
+
+.bar{height:6px;background:var(--accent);border-radius:3px;min-width:2px;display:block}
+.bar.warn{background:var(--warning)} .bar.neg{background:var(--negative)} .bar.sec{background:var(--text-secondary)}
+
+.note{border-left:3px solid var(--accent);padding:14px 18px;background:var(--surface);border-radius:0 8px 8px 0;margin:18px 0}
+.note.warn{border-left-color:var(--warning)}
+.note.bad{border-left-color:var(--negative)}
+.note h4{font-size:.95rem;margin-bottom:7px;font-weight:600}
+.note p{font-size:.92rem}
+.note p + p { margin-top: 8px; }
+
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:18px}
+.stat{font-family:'JetBrains Mono',monospace;font-size:2.1rem;font-weight:700;letter-spacing:-.03em;display:block;line-height:1.1}
+.stat.warn{color:var(--warning)} .stat.bad{color:var(--negative)} .stat.ok{color:var(--positive)}
+.stat-l{font-size:.8rem;color:var(--text-secondary);display:block;margin-top:5px}
+
+details{border:1px solid var(--border);border-radius:8px;margin:10px 0;background:var(--surface);overflow:hidden}
+details summary{cursor:pointer;list-style:none;padding:14px 18px;font-weight:500;font-size:.95rem;display:flex;justify-content:space-between;align-items:center;gap:12px}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:'+';font-family:monospace;font-size:1.3rem;color:var(--accent);font-weight:400}
+details[open] summary::after{content:'\2212'}
+details summary:hover{background:var(--surface-hover)}
+.dbody{padding:0 18px 18px}
+::details-content{transition:block-size .3s ease,opacity .3s ease;block-size:0;opacity:0;overflow:hidden}
+details[open]::details-content{block-size:auto;opacity:1}
+
+.eyebrow{font-size:.76rem;text-transform:uppercase;letter-spacing:.14em;color:var(--accent);font-weight:700;margin-bottom:12px}
+.lede{font-size:1.2rem;color:var(--text-secondary);max-width:64ch}
+hr.sep{border:none;border-top:1px solid var(--border);margin:0}
+.srcline{font-family:'JetBrains Mono',monospace;font-size:.76rem;color:var(--text-secondary)}
+.pill{display:inline-block;font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:20px;border:1px solid var(--border);color:var(--text-secondary)}
+.pill.l2{border-color:var(--accent);color:var(--accent)}
+.pill.l3{border-color:var(--accent-secondary);color:var(--accent-secondary)}
+
+/* diagrams */
+.dgm{margin:26px 0}
+.dgm svg{max-width:100%;height:auto;display:block;color:var(--text)}
+.dgm svg text{font-size:12.5px;fill:currentColor}
+.dgm svg .m{font-family:'JetBrains Mono',ui-monospace,monospace}
+.dgm svg .tt{font-weight:600}
+.dgm svg .s{font-size:11px;opacity:.62}
+.dgm svg .lb{font-size:10.5px;opacity:.68}
+
+/* diagram on the left, example panel on the right, both in one view */
+.dgm.split{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:22px;align-items:start}
+.dgm.split > figcaption{grid-column:1 / -1}
+.dgm.split .exside{position:sticky;top:78px}
+.dgm.split .exside .exout{margin:0;min-height:260px;max-height:calc(100vh - 150px);overflow-y:auto}
+.dgm.split .exside .exc{font-size:.745rem}
+@media (min-width:1180px){ .dgm.split{margin-inline:-92px} }
+@media (min-width:1340px){ .dgm.split{margin-inline:-133px;grid-template-columns:minmax(0,1fr) 400px} }
+@media (max-width:980px){
+  .dgm.split{grid-template-columns:1fr;margin-inline:0}
+  .dgm.split .exside{position:static}
+  .dgm.split .exside .exout{min-height:104px;max-height:none}
+  .dgm.split .exside .exc{font-size:.78rem}
+}
+.dgm svg .bx{fill:var(--surface);stroke:currentColor;stroke-width:1.1;stroke-opacity:.45}
+.dgm svg .hi{stroke:var(--accent);stroke-width:1.9;stroke-opacity:1}
+.dgm svg .bad{stroke:var(--negative);stroke-opacity:.8;stroke-dasharray:4 3}
+.dgm svg .ln{stroke:currentColor;stroke-width:1.1;stroke-opacity:.5;fill:none}
+.dgm figcaption{font-size:.88rem;color:var(--text-secondary);margin-top:14px;max-width:74ch}
+.dgm svg [data-ex]{cursor:pointer}
+.dgm svg [data-ex] rect{transition:stroke-opacity .15s,stroke-width .15s}
+.dgm svg [data-ex]:hover rect{stroke-opacity:1;stroke-width:1.8}
+.dgm svg [data-ex]:focus{outline:none}
+.dgm svg [data-ex]:focus-visible rect{stroke:var(--accent);stroke-opacity:1;stroke-width:2.2}
+.dgm svg [data-ex][aria-current="true"] rect{stroke:var(--accent);stroke-opacity:1;stroke-width:2.2}
+.exhint{font-size:.85rem;color:var(--text-secondary);margin-top:10px}
+.exout{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:0 8px 8px 0;padding:15px 18px;margin:14px 0 0;min-height:104px}
+.exout h4{font-size:.95rem;font-weight:600;margin-bottom:8px}
+.exout p{font-size:.9rem}
+.exout p + p{margin-top:7px}
+.exout.bad{border-left-color:var(--negative)}
+.gfig{margin:18px 0 0}
+.gfig svg{width:100%;height:auto;display:block;color:var(--text)}
+.gb{stroke:currentColor;stroke-width:1.9;opacity:.5}
+.ga{fill:var(--surface);stroke:currentColor;stroke-width:1.5}
+.ga.ring{fill:var(--surface-hover);stroke:var(--accent);stroke-width:2.2}
+.ga.bh{fill:var(--surface-hover);stroke:var(--warning);stroke-width:2.8}
+.ga.brhi{fill:var(--surface-hover);stroke:var(--accent);stroke-width:2.4}
+.ga.brlo{fill:var(--surface-hover);stroke:var(--accent-secondary);stroke-width:2.4}
+.ga.conn{fill:var(--surface-hover);stroke:var(--text-secondary);stroke-width:2.4}
+.ga.lig{fill:var(--surface-hover);stroke:var(--negative);stroke-width:2.8}
+.gs{font-size:12.5px;font-weight:700;fill:var(--text);font-family:'JetBrains Mono',ui-monospace,monospace}
+.gi{font-size:10px;fill:var(--text-secondary);font-family:'JetBrains Mono',ui-monospace,monospace}
+.glg{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;font-size:.78rem;color:var(--text-secondary)}
+.glg b{display:inline-flex;align-items:center;gap:6px;font-weight:400}
+.gdot{width:12px;height:12px;border-radius:50%;display:inline-block;background:var(--surface-hover);border:2.4px solid currentColor;flex:none}
+.exc{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.78rem;display:block;background:var(--code-bg);border:1px solid var(--border);border-radius:5px;padding:9px 11px;margin:8px 0;overflow-x:auto;white-space:pre-wrap;line-height:1.55}
+.exjump{font-family:inherit;font-size:.82rem;font-weight:500;margin-top:10px;padding:7px 14px;border:1px solid var(--accent);border-radius:7px;background:transparent;color:var(--accent);cursor:pointer;transition:all .18s}
+.exjump:hover{background:var(--accent);color:#fff}
+
+@media (max-width: 860px){
+  h1{font-size:2.5rem} h2{font-size:1.75rem}
+  .stepper{grid-template-columns:1fr}
+  .steplist{flex-direction:row;overflow-x:auto;padding-bottom:6px}
+  .steplist button{white-space:nowrap}
+  .flow{grid-template-columns:1fr} .flow-arrow{transform:rotate(90deg)}
+}
+@media (max-width: 375px){ body{overflow-x:hidden} .wrap{padding:0 16px} h1{font-size:2rem} }
+</style>
+</head>
+<body data-depth="1">
+<a href="#main-content" class="skip-to-content">본문으로</a>
+
+<div class="viz-menu">
+  <button class="viz-menu-toggle" onclick="toggleMenu()" aria-label="메뉴">
+    <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="5" x2="17" y2="5"/><line x1="3" y1="10" x2="17" y2="10"/><line x1="3" y1="15" x2="17" y2="15"/></svg>
+  </button>
+  <div class="viz-menu-dropdown" id="vizMenuDropdown">
+    <button onclick="cycleTheme()"><span id="themeIcon">🌙</span><span id="themeLabel">Dark</span></button>
+  </div>
+</div>
+
+
+<main id="main-content" role="main">
+
+<header class="wrap" style="padding:72px 24px 40px">
+  <div class="eyebrow animate">track_curation / benchmark</div>
+  <h1 class="animate delay-1">금속은 어디로 갔나</h1>
+  <p class="lede animate delay-2" style="margin-top:18px">
+    금속 착물은 <strong>금속 원자 하나를 여러 분자가 둘러싼 것</strong>입니다. 03 의 표준화는 그 둘러싼 것들을
+    떼어내고 <strong>가장 큰 조각 하나만</strong> 남깁니다. 그래서 금속이 사라집니다.
+  </p>
+  <p class="animate delay-2" style="margin-top:16px;max-width:70ch;font-size:1.02rem">
+    우리 데이터에서 금속이 들어 있는 구조는 <strong>75 개</strong>, 측정 <strong>364 건</strong>입니다.
+    측정 722,656 건의 <strong>0.050 %</strong> 입니다. 전부 <code>scaffold_failed</code> 플래그가 붙어 있어서
+    찾아낼 수 있습니다.
+  </p>
+  <p class="srcline animate delay-3" style="margin-top:20px">
+    RDKit 2026.03.6 &middot; 숫자는 data/all/ligands_curated.tsv 를 직접 세었습니다 (2026-12-08)
+  </p>
+</header>
+
+<div class="depthbar">
+  <div class="wrap">
+    <span class="depth-label">깊이</span>
+    <div class="seg" role="group" aria-label="설명 깊이 선택">
+      <button onclick="setDepth(1)" aria-pressed="true" id="d1">간단히</button>
+      <button onclick="setDepth(2)" aria-pressed="false" id="d2">일반</button>
+      <button onclick="setDepth(3)" aria-pressed="false" id="d3">자세히</button>
+    </div>
+    <span class="depth-hint" id="depthHint">금속 착물이 무엇이고 왜 사라지는지, 예시 하나</span>
+  </div>
+</div>
+
+<!-- ============ 간단히 ============ -->
+
+<section class="wrap">
+  <h2>왜 이게 문제인가</h2>
+  <p style="margin-top:14px;max-width:70ch">
+    금속이 약효의 <strong>주체</strong>인 약이 있습니다. 그런 약에서 금속만 빼면,
+    남은 유기 분자는 <strong>다른 약</strong>입니다. 그런데 파일에는 그 남은 분자가
+    원래 약의 측정값을 그대로 달고 앉아 있습니다.
+  </p>
+  <div class="note bad" style="margin-top:18px">
+    <h4>남은 것이 그럴듯하게 보이는 쪽이 더 위험합니다</h4>
+    <p>금속만 남으면 (<code>[Pt+4]</code> 같은 것) 눈에 바로 띕니다. 버리면 됩니다.
+    문제는 <strong>큰 유기 분자가 멀쩡하게 남는 44 개</strong>입니다. 겉보기에 정상적인 약물
+    SMILES 라서, 보지 않으면 모릅니다.</p>
+  </div>
+</section>
+
+<hr class="sep">
+
+<section class="wrap">
+  <h2>전체 구조</h2>
+  <figure class="dgm">
+  <svg viewBox="0 0 960 300" role="img" aria-label="금속 착물이 입력 SMILES 에서 큐레이션 SMILES 로 가는 다섯 단계. 금속 분리 단계에서 조각 세 개로 갈라지고, 가장 큰 조각 하나만 다음 단계로 넘어갑니다.">
+    <defs>
+      <marker id="mArr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M 0 1 L 9 5 L 0 9 z" fill="currentColor" fill-opacity=".55"/>
+      </marker>
+    </defs>
+
+    <g>
+      <rect class="bx" x="8" y="118" width="128" height="56" rx="7"/>
+      <text class="m tt" x="72" y="142" text-anchor="middle">N#C[Au-]C#N</text>
+      <text class="s" x="72" y="160" text-anchor="middle">입력 SMILES</text>
+    </g>
+    <line class="ln" x1="140" y1="146" x2="188" y2="146" marker-end="url(#mArr)"/>
+    <text class="lb" x="164" y="138" text-anchor="middle">읽기</text>
+
+    <g>
+      <rect class="bx" x="192" y="118" width="120" height="56" rx="7"/>
+      <text class="tt" x="252" y="142" text-anchor="middle">Mol 그래프</text>
+      <text class="s" x="252" y="160" text-anchor="middle">원자 5 개</text>
+    </g>
+    <line class="ln" x1="316" y1="146" x2="392" y2="80" marker-end="url(#mArr)"/>
+    <line class="ln" x1="316" y1="146" x2="392" y2="146" marker-end="url(#mArr)"/>
+    <line class="ln" x1="316" y1="146" x2="392" y2="212" marker-end="url(#mArr)"/>
+    <text class="lb" x="354" y="258" text-anchor="middle">MetalDisconnector</text>
+    <text class="lb" x="354" y="272" text-anchor="middle">금속-탄소 결합을 끊습니다</text>
+
+    <g>
+      <rect class="bx hi" x="396" y="54" width="118" height="50" rx="7"/>
+      <text class="m tt" x="455" y="76" text-anchor="middle">[C-]#N</text>
+      <text class="s" x="455" y="93" text-anchor="middle">원자 2 개</text>
+    </g>
+    <g>
+      <rect class="bx bad" x="396" y="121" width="118" height="50" rx="7"/>
+      <text class="m" x="455" y="143" text-anchor="middle">[Au]</text>
+      <text class="s" x="455" y="160" text-anchor="middle">원자 1 개</text>
+    </g>
+    <g>
+      <rect class="bx bad" x="396" y="188" width="118" height="50" rx="7"/>
+      <text class="m" x="455" y="210" text-anchor="middle">[C-]#N</text>
+      <text class="s" x="455" y="227" text-anchor="middle">원자 1 개 중복</text>
+    </g>
+
+    <line class="ln" x1="518" y1="79" x2="600" y2="140" marker-end="url(#mArr)"/>
+    <text class="lb" x="566" y="258" text-anchor="middle">LargestFragmentChooser</text>
+    <text class="lb" x="566" y="272" text-anchor="middle">원자 수가 먼저, 그다음 분자량</text>
+
+    <g>
+      <rect class="bx hi" x="604" y="118" width="118" height="56" rx="7"/>
+      <text class="m tt" x="663" y="142" text-anchor="middle">[C-]#N</text>
+      <text class="s" x="663" y="160" text-anchor="middle">남은 조각 하나</text>
+    </g>
+    <line class="ln" x1="726" y1="146" x2="792" y2="146" marker-end="url(#mArr)"/>
+    <text class="lb" x="759" y="138" text-anchor="middle">Uncharger</text>
+    <text class="lb" x="759" y="166" text-anchor="middle">전하를 0 으로</text>
+
+    <g>
+      <rect class="bx hi" x="796" y="118" width="156" height="56" rx="7"/>
+      <text class="m tt" x="874" y="142" text-anchor="middle">C#N</text>
+      <text class="s" x="874" y="160" text-anchor="middle">curated_smiles</text>
+    </g>
+  </svg>
+  <figcaption>
+    금 원자가 시안화물 두 개를 붙들고 있던 분자가, 시안화물 하나만 남습니다.
+    금은 원자 하나뿐이라 "가장 큰 조각" 경쟁에서 집니다. 끊어진 조각 중 버려지는 것은 점선입니다.
+    <span class="srcline">RDKit 2026.03.6 으로 각 단계를 직접 돌려 확인했습니다.</span>
+  </figcaption>
+  </figure>
+</section>
+
+<hr class="sep">
+
+<section class="wrap">
+  <h2>예시 하나를 끝까지</h2>
+  <p style="margin-top:14px;max-width:70ch">
+    <code>N#C[Au-]C#N</code> 입니다. 측정 5 건이 붙어 있습니다.
+  </p>
+  <span class="exc">1  입력            N#C[Au-]C#N
+                   금 원자 하나 + 시안화물(C 와 N) 두 개
+
+2  그래프로 읽기     원자 5 개. 아직 전부 한 덩어리입니다
+
+3  금속 분리         [Au].[C-]#N.[C-]#N
+                   금과 탄소 사이 결합 두 개가 끊어집니다
+                   점(.) 은 "붙어 있지 않다" 는 표시입니다
+                   조각 세 개가 됩니다
+
+4  가장 큰 조각      [C-]#N        원자 2 개   분자량  26.02   ← 뽑힘
+                   [Au]          원자 1 개   분자량 196.97
+                   [C-]#N        원자 1 개   중복이라 하나만 셈
+                   원자 수가 먼저이므로, 무거운 금이 집니다
+
+5  전하 0 으로       C#N
+                   이것이 curated_smiles 입니다. 시안화수소입니다</span>
+  <div class="note warn">
+    <h4>측정 5 건은 이제 "금 착물" 이 아니라 "시안화수소" 에 붙어 있습니다</h4>
+    <p>원래 측정한 것은 금 착물의 결합력입니다. 큐레이션 후 그 숫자는
+    <code>C#N</code> 의 결합력으로 기록됩니다. 이건 다른 물질입니다.</p>
+  </div>
+</section>
+
+<hr class="sep">
+
+<section class="wrap">
+  <h2>이건 금속 문제가 아닙니다</h2>
+  <p style="margin-top:14px;max-width:70ch">
+    조각이 떨어져 나가는 일 대부분은 <strong>의도된 동작</strong>입니다. 소금 형태로 들어온
+    약에서 짝이온을 떼는 것입니다.
+  </p>
+  <span class="exc">입력    Cl.Cn1c(=O)c2c(ncn2CCCCCN2CCN(c3cccc(Cl)c3)CC2)n(C)c1=O
+결과    Cn1c(=O)c2c(ncn2CCCCCN2CCN(c3cccc(Cl)c3)CC2)n(C)c1=O
+        앞의 "Cl." 하나가 사라졌습니다. 염산염으로 들어온 약입니다
+        약 자체는 그대로입니다</span>
+  <table>
+    <thead><tr><th style="width:22%">사라진 원소</th><th class="num">구조</th><th class="num">측정</th><th>무엇이었나</th></tr></thead>
+    <tbody>
+      <tr><td><code>Cl</code></td><td class="num">151</td><td class="num">317</td><td>염산염의 염소. 떼는 것이 맞습니다</td></tr>
+      <tr><td><code>Na</code></td><td class="num">49</td><td class="num">61</td><td>나트륨염</td></tr>
+      <tr><td><code>K</code></td><td class="num">15</td><td class="num">44</td><td>칼륨염</td></tr>
+      <tr><td><code>I</code></td><td class="num">14</td><td class="num">55</td><td>요오드화물</td></tr>
+      <tr><td><code>Br</code></td><td class="num">11</td><td class="num">13</td><td>브롬화물</td></tr>
+    </tbody>
+  </table>
+  <p style="max-width:70ch">
+    <strong>차이는 이것입니다.</strong> 짝이온은 약의 <strong>옆에</strong> 붙어 있던 것이라 떼어도 약이 남습니다.
+    금속 착물의 금속은 약의 <strong>가운데</strong>에 있어서, 떼면 약이 아니게 됩니다.
+  </p>
+  <p class="srcline">원소별 수는 canonical_smiles 와 curated_smiles 의 원소 구성을 비교해 세었습니다.</p>
+</section>
+
+<hr class="sep">
+
+<!-- ============ 일반 ============ -->
+
+<section class="wrap lvl-2">
+  <span class="pill l2">일반</span>
+  <h2 style="margin-top:12px">낱말 여섯 개</h2>
+  <table>
+    <thead><tr><th style="width:17%">낱말</th><th>뜻</th></tr></thead>
+    <tbody>
+      <tr><td><strong>금속 착물</strong></td><td>금속 원자 하나를 여러 분자가 둘러싸고 붙어 있는 것. 그 붙어 있는 결합은
+      보통의 공유 결합과 성격이 달라서, 소프트웨어가 "끊어도 되는 결합" 으로 취급합니다</td></tr>
+      <tr><td><strong>조각</strong><br><span style="color:var(--text-secondary);font-size:.85em">fragment</span></td>
+      <td>MolVS 문서의 정의: "The term fragment refers to covalently bonded units. A molecule can
+      contain multiple fragments." 서로 결합으로 이어진 한 덩어리가 조각 하나입니다.
+      SMILES 에서 점(<code>.</code>) 으로 갈라 적습니다</td></tr>
+      <tr><td><strong>전하</strong></td><td><code>[Au-]</code> 의 <code>-</code>, <code>[Pt+4]</code> 의 <code>+4</code>.
+      원자가 전자를 더 갖고 있거나 덜 갖고 있다는 표시입니다. <code>Uncharger</code> 가 이걸 0 으로 되돌립니다</td></tr>
+      <tr><td><strong>물</strong></td><td>SMILES 로 <code>O</code> 한 글자입니다. 산소 하나에 수소 둘이 붙은 것이
+      기본값이라 수소를 적지 않습니다. 그래서 결과에 <code>O</code> 만 남았다면 그것은 물입니다</td></tr>
+      <tr><td><strong>리간드</strong></td><td><strong>뜻이 두 개라 헷갈립니다.</strong>
+      DTI 에서 리간드는 <strong>단백질에 붙는 약물 분자</strong>입니다 (우리 파일의 <code>ligand_smiles</code>).
+      배위 화학에서 리간드는 <strong>금속에 붙어 있는 것</strong>입니다 (위 그림의 시안화물).
+      이 페이지에서 "유기 리간드" 라고 쓴 것은 두 번째 뜻입니다</td></tr>
+      <tr><td><strong>전수</strong></td><td><strong>화학 용어가 아닙니다.</strong> 제가 쓴 말이고,
+      "표본을 뽑지 않고 전체를 다 세었다" 는 뜻입니다. 75 개는 추정이 아니라 280,017 개를 다 본 결과입니다</td></tr>
+    </tbody>
+  </table>
+  <p class="srcline">MolVS 조각 정의: https://molvs.readthedocs.io/en/latest/guide/fragment.html</p>
+</section>
+
+<hr class="sep">
+
+<section class="wrap lvl-2">
+  <span class="pill l2">일반</span>
+  <h2 style="margin-top:12px">왜 하나는 물이 되고 하나는 금속 이온이 남나</h2>
+  <p style="margin-top:14px;max-width:70ch">
+    이것이 가장 헷갈리는 부분입니다. 거의 같은 두 입력이 완전히 다른 결과를 냅니다.
+  </p>
+  <span class="exc">O[V](=O)=O        ->  O          물이 됩니다
+[O-][V](=O)=O     ->  [V+6]      바나듐 이온이 남습니다</span>
+  <p style="max-width:70ch">
+    입력 차이는 <strong>수소 하나</strong>입니다. 첫 줄의 맨 앞 <code>O</code> 는 수소가 붙은 <code>OH</code> 이고,
+    둘째 줄의 <code>[O-]</code> 는 수소가 떨어진 형태입니다.
+  </p>
+  <h3 style="margin-top:26px">규칙은 두 줄입니다</h3>
+  <p style="max-width:70ch">
+    <code>LargestFragmentChooser</code> 가 조각 하나를 고릅니다. RDKit 의 기본값을 직접 읽어 보면
+    이렇습니다.
+  </p>
+  <span class="exc">largestFragmentChooserUseAtomCount          True     원자 수가 1 순위
+largestFragmentChooserCountHeavyAtomsOnly  False    수소도 센다
+preferOrganic                              False    유기 조각 우대 없음</span>
+  <p style="max-width:70ch">
+    즉 <strong>원자 수가 많은 조각</strong>이 이깁니다. 같으면 <strong>분자량</strong>으로 정합니다.
+    그리고 <strong>수소도 원자로 셉니다.</strong> 이 세 줄이 전부입니다.
+  </p>
+  <h3 style="margin-top:26px">네 경우를 같은 표로</h3>
+  <span class="exc">O[V](=O)=O
+  금속 분리 후   [O-2] . [O-2] . [OH-] . [V+5]
+  조각              원자 수   분자량
+    [OH-]             2       17.01   ← 수소가 하나 더 있어서 뽑힙니다
+    [V+5]             1       50.94
+    [O-2]             1       16.00
+  결과           O        물
+
+[O-][V](=O)=O
+  금속 분리 후   [O-2] . [O-2] . [O-2] . [V+6]
+  조각              원자 수   분자량
+    [O-2]             1       16.00
+    [V+6]             1       50.94   ← 수소가 아무 데도 없어서
+                                         원자 수가 전부 1 로 동점.
+                                         분자량으로 넘어가 바나듐이 이깁니다
+  결과           [V+6]    바나듐 이온
+
+N#C[Au-]C#N
+  금속 분리 후   [Au] . [C-]#N . [C-]#N
+  조각              원자 수   분자량
+    [C-]#N            2       26.02   ← 원자 수로 이깁니다
+    [Au]              1      196.97      금이 7 배 무겁지만 소용없습니다
+  결과           C#N      시안화수소
+
+Cl[Pt-2](Cl)(Cl)Cl
+  금속 분리 후   [Cl-] . [Cl-] . [Cl-] . [Cl-] . [Pt+4]
+  조각              원자 수   분자량
+    [Cl-]             1       35.45
+    [Pt+4]            1      195.08   ← 동점, 분자량으로 백금이 이깁니다
+  결과           [Pt+4]   백금 이온</span>
+  <div class="note">
+    <h4>그래서 결과가 물이냐 금속이냐는 <strong>입력에 수소가 적혔는지</strong>로 갈립니다</h4>
+    <p>화학적으로 중요한 차이가 아닙니다. 같은 바나듐산을 누가 <code>O[V](=O)=O</code> 로 적고
+    누가 <code>[O-][V](=O)=O</code> 로 적었느냐의 차이입니다. 그런데 큐레이션 결과는
+    물과 바나듐 이온으로 완전히 갈립니다.</p>
+  </div>
+  <p class="srcline">기본값은 RDKit 2026.03.6 의 CleanupParameters 를 직접 출력해 읽었습니다.
+  문서: https://www.rdkit.org/docs/source/rdkit.Chem.MolStandardize.rdMolStandardize.html</p>
+</section>
+
+<hr class="sep">
+
+<section class="wrap lvl-2">
+  <span class="pill l2">일반</span>
+  <h2 style="margin-top:12px">우리 데이터에서 75 개에 무슨 일이 있었나</h2>
+  <p style="margin-top:14px;max-width:70ch">
+    280,017 개 구조를 다 보고, RDKit 의 <code>MetalDisconnector</code> 가 결합을 끊는 구조만
+    골랐습니다. 75 개입니다.
+  </p>
+  <table>
+    <thead><tr><th style="width:30%">결과</th><th class="num">구조</th><th class="num">측정</th><th>예</th></tr></thead>
+    <tbody>
+      <tr><td><strong>금속만 남음</strong></td><td class="num">13</td><td class="num">174</td>
+      <td class="mono" style="font-size:.8rem">Cl[Pt-2](Cl)(Cl)Cl &rarr; [Pt+4]</td></tr>
+      <tr><td><strong>금속이 그대로 남고 착물 유지</strong></td><td class="num">4</td><td class="num">6</td>
+      <td class="mono" style="font-size:.8rem">CC(=O)O[Hg]c1ccccc1 &rarr; [Hg+][c]1ccccc1</td></tr>
+      <tr><td><strong>금속 빠지고 탄소 없음</strong></td><td class="num">4</td><td class="num">9</td>
+      <td class="mono" style="font-size:.8rem">O[V](=O)=O &rarr; O</td></tr>
+      <tr><td><strong>금속 빠지고 작은 유기물</strong></td><td class="num">4</td><td class="num">20</td>
+      <td class="mono" style="font-size:.8rem">N#C[Au-]C#N &rarr; C#N</td></tr>
+      <tr><td><strong style="color:var(--negative)">금속 빠지고 큰 유기물</strong></td><td class="num">44</td><td class="num">124</td>
+      <td class="mono" style="font-size:.8rem">...S[Zn]S... &rarr; CCN(C(=S)S)c1ccccc1</td></tr>
+      <tr><td><strong>결과를 다시 읽을 수 없음</strong></td><td class="num">6</td><td class="num">31</td>
+      <td class="mono" style="font-size:.8rem">...[Fe]... 샌드위치 화합물</td></tr>
+    </tbody>
+  </table>
+  <div class="note bad">
+    <h4>위험한 것은 가장 큰 칸 44 개입니다</h4>
+    <p>금속만 남은 13 개는 <code>no_carbon</code> 플래그가 같이 붙어서 걸러집니다.
+    44 개는 <strong>겉보기에 정상적인 약물 SMILES</strong> 라서 아무 의심 없이 학습에 들어갑니다.</p>
+    <p class="mono" style="font-size:.8rem">입력   CCN(C(=S)S[Zn]SC(=S)N(CC)c1ccccc1)c1ccccc1
+       아연 하나가 유기 리간드 두 개를 붙들고 있는 약입니다
+
+금속 분리  CCN(C(=S)[S-])c1ccccc1 . CCN(C(=S)[S-])c1ccccc1 . [Zn+2]
+       똑같은 유기 조각 둘 + 아연 하나
+
+결과   CCN(C(=S)S)c1ccccc1
+       아연이 없습니다. 측정값은 아연 약의 것입니다</p>
+  </div>
+  <table>
+    <thead><tr><th style="width:30%">플래그</th><th class="num">전체 구조</th><th class="num">전체 측정</th><th>금속 75 개 중</th></tr></thead>
+    <tbody>
+      <tr><td><code>scaffold_failed</code></td><td class="num">317</td><td class="num">819</td>
+      <td><strong style="color:var(--positive)">75 개 전부</strong>에 붙습니다</td></tr>
+      <tr><td><code>no_carbon</code></td><td class="num">84</td><td class="num">1,437</td>
+      <td>17 개에만 붙습니다 (금속만 남음 13 + 탄소 없음 4)</td></tr>
+    </tbody>
+  </table>
+  <div class="note">
+    <h4><code>scaffold_failed</code> 317 개를 보면 금속 75 개를 전부 찾습니다</h4>
+    <p>317 개는 손으로 넘겨볼 수 있는 크기입니다. 금속이 전체 측정의 0.050 % 뿐이라
+    모델 성능은 거의 안 바뀌지만, "금속 착물이 유기물로 바뀐 행이 몇 개인지 안다" 고
+    말할 수 있어야 합니다.</p>
+  </div>
+</section>
+
+<hr class="sep">
+
+<!-- ============ 자세히 ============ -->
+
+<section class="wrap lvl-3">
+  <span class="pill l3">자세히</span>
+  <h2 style="margin-top:12px">서로 다른 금속 착물이 같은 분자로 합쳐집니다</h2>
+  <p style="margin-top:14px;max-width:70ch">
+    금속만 다르고 나머지가 같은 착물들은, 금속을 떼면 <strong>글자까지 완전히 같아집니다.</strong>
+    그러면 같은 InChIKey 를 받고, 데이터셋에서 한 줄로 합쳐집니다.
+  </p>
+  <span class="exc">N#C[Ag-]C#N              ->  C#N   LELOWRISYMNNSU-UHFFFAOYSA-N
+N#C[Au-]C#N              ->  C#N   LELOWRISYMNNSU-UHFFFAOYSA-N
+N#C[Cu-]C#N              ->  C#N   LELOWRISYMNNSU-UHFFFAOYSA-N
+N#C[Pd--](C#N)(C#N)C#N   ->  C#N   LELOWRISYMNNSU-UHFFFAOYSA-N
+
+은, 금, 구리, 팔라듐 네 가지 약이 한 분자가 됩니다.
+여기에 원래부터 시안화물이었던 행 2 개가 더 합쳐져서,
+키 하나에 입력 6 개 측정 80 건이 모입니다.</span>
+  <h3 style="margin-top:26px">합쳐진 키 전부</h3>
+  <p style="max-width:70ch">
+    금속 착물이 도달한 큐레이션 키는 60 개입니다. 그중 <strong>14 개</strong>가 둘 이상의 입력을 받았습니다.
+    합쳐진 입력 구조는 <strong>40 개</strong>, 측정 <strong>206 건</strong>입니다.
+  </p>
+  <table>
+    <thead><tr><th>큐레이션 키</th><th class="num">입력</th><th class="num">금속</th><th class="num">측정</th><th>합쳐진 것</th></tr></thead>
+    <tbody>
+      <tr><td class="mono" style="font-size:.78rem">LELOWRISYMNNSU</td><td class="num">6</td><td class="num">4</td><td class="num">80</td><td>Ag, Au, Cu, Pd 시안 착물 + 시안화물 2</td></tr>
+      <tr><td class="mono" style="font-size:.78rem">RXBBMYMCQOEMKU</td><td class="num">2</td><td class="num">2</td><td class="num">28</td><td>루테늄 산화물, 전하 표기만 다름</td></tr>
+      <tr><td class="mono" style="font-size:.78rem">HXQVQGWHFRNKMS</td><td class="num">3</td><td class="num">1</td><td class="num">27</td><td>수은 화합물의 나트륨염과 유리산</td></tr>
+      <tr><td class="mono" style="font-size:.78rem">DUQUGVXARKNPFQ</td><td class="num">3</td><td class="num">3</td><td class="num">14</td><td>루테늄-아렌 착물 셋이 같은 당 리간드로</td></tr>
+      <tr><td class="mono" style="font-size:.78rem">RMODIIFZXHDXDA</td><td class="num">2</td><td class="num">2</td><td class="num">12</td><td><strong>Fe 와 Ru</strong> 샌드위치 화합물 한 쌍</td></tr>
+      <tr><td class="mono" style="font-size:.78rem">LJKMUWYAXIVOKP</td><td class="num">2</td><td class="num">2</td><td class="num">12</td><td><strong>Fe 와 Ru</strong> 샌드위치 화합물 한 쌍</td></tr>
+      <tr><td class="mono" style="font-size:.78rem">VTPNWINTNXHBNB</td><td class="num">4</td><td class="num">3</td><td class="num">8</td><td><strong>Ni, Cu, Co</strong> 착물 셋 + 금속 없는 원본</td></tr>
+      <tr><td class="mono" style="font-size:.78rem">XLYOFNOQVPJJNP</td><td class="num">3</td><td class="num">3</td><td class="num">8</td><td>바나듐산 세 형태가 모두 물로</td></tr>
+      <tr><td class="mono" style="font-size:.78rem">BODKAQWWZBLGOU</td><td class="num">3</td><td class="num">3</td><td class="num">5</td><td>수은 화합물 셋, 짝이온만 다름</td></tr>
+      <tr><td class="mono" style="font-size:.78rem">YBBJKCMMCRQZMA</td><td class="num">4</td><td class="num">2</td><td class="num">4</td><td>아연 착물 둘 + 유리 리간드 둘</td></tr>
+      <tr><td colspan="5" style="color:var(--text-secondary)">나머지 4 개는 각각 입력 2 개, 측정 2 건입니다 (Re, Zn 착물과 그 유리 리간드)</td></tr>
+    </tbody>
+  </table>
+  <div class="note bad">
+    <h4>Fe 와 Ru 가 같은 줄이 되는 것은 명백한 오류입니다</h4>
+    <p>철 샌드위치 화합물과 루테늄 샌드위치 화합물은 다른 약입니다.
+    그런데 금속을 떼면 남는 유기 껍데기가 같아서 한 줄이 됩니다.
+    이 두 쌍은 <strong>결과를 다시 읽을 수 없는 6 개</strong>와 같은 화합물들이기도 합니다.</p>
+    <p><code>Ni</code>, <code>Cu</code>, <code>Co</code> 착물 셋이 금속 없는 원본과 합쳐지는
+    <code>VTPNWINTNXHBNB</code> 는 더 나쁩니다. 금속 있는 것과 없는 것이 구별이 안 됩니다.</p>
+  </div>
+  <p class="srcline">inchikey_curated 로 묶어 세었습니다. 금속 판정은 RDKit MetalDisconnector 가 결합을 끊는지로 했습니다.</p>
+</section>
+
+<hr class="sep">
+
+<section class="wrap lvl-3">
+  <span class="pill l3">자세히</span>
+  <h2 style="margin-top:12px">흔한 오해</h2>
+  <table>
+    <thead><tr><th style="width:42%">오해</th><th>실제</th></tr></thead>
+    <tbody>
+      <tr><td>금속 착물은 결합이 깨지지 않는다</td>
+      <td>MolVS 문서가 명시합니다. "Break covalent bonds between metals and organic atoms
+      under certain conditions." 순서도 적혀 있습니다. "First, disconnect N, O, F from any metal.
+      Then disconnect other non-metals from transition metals (with exceptions)."</td></tr>
+      <tr><td>금속이 남으면 착물이 보존된 것이다</td>
+      <td>반대입니다. 금속만 남고 리간드가 전부 버려진 경우입니다. 13 개가 그렇습니다.
+      <code>[Pt+4]</code> 는 백금 착물이 아니라 백금 이온 하나입니다</td></tr>
+      <tr><td>플래그가 아무것도 안 붙는다</td>
+      <td><code>scaffold_failed</code> 가 75 개 전부에 붙습니다.
+      안 붙는 것은 <code>no_carbon</code> 쪽입니다. <code>no_carbon</code> 은 입력에 탄소가 없을 때만 붙고,
+      시안 착물에는 탄소가 있어서 안 붙습니다</td></tr>
+      <tr><td>가장 큰 조각이니 유기물이 남는다</td>
+      <td><code>preferOrganic</code> 기본값이 <code>False</code> 입니다. 유기물 우대가 없습니다.
+      원자 수와 분자량만 봅니다. 그래서 <code>[Pt+4]</code> 가 염소 네 개를 이기고 남습니다</td></tr>
+      <tr><td>조각이 많으면 전하 합이 0 이어야 한다</td>
+      <td>SMILES 규격이 아니라고 합니다. "There is no implied pairing of one charge with another,
+      nor is it necessary to have a net zero charge."</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<hr class="sep">
+
+<section class="wrap lvl-3">
+  <span class="pill l3">자세히</span>
+  <h2 style="margin-top:12px">정확한 정의와 출처</h2>
+  <table>
+    <thead><tr><th style="width:24%">무엇</th><th>원문</th></tr></thead>
+    <tbody>
+      <tr><td>점 <code>.</code></td><td>"Disconnected compounds are written as individual structures
+      separated by a &quot;.&quot; (period)." / "Adjacent atoms separated by dot (.) implies that the atoms
+      are not bonded to each other."</td></tr>
+      <tr><td>대괄호 안 전하</td><td>"Within brackets, any attached hydrogens and formal charges must
+      always be specified." / "Constructions of the form [Fe+++] are synonymous with the form [Fe+3]."</td></tr>
+      <tr><td>괄호 없이 쓰는 원소</td><td>"Elements in the &quot;organic subset&quot; B, C, N, O, P, S, F, Cl,
+      Br, and I may be written without brackets" / "Atoms with valences other than &quot;normal&quot; and
+      elements not in the &quot;organic subset&quot; must be described in brackets."
+      그래서 금속은 항상 대괄호 안에 나옵니다</td></tr>
+      <tr><td><code>MetalDisconnector</code></td><td>"a class to disconnect metals that are defined as
+      covalently bonded to non-metals". 어떤 금속인지는 두 개의 SMARTS 가 정합니다.
+      <code>MetalNof</code> 는 "SMARTS defining the metals to disconnect if attached to Nitrogen, Oxygen
+      or Fluorine", <code>MetalNon</code> 은 "SMARTS defining the metals to disconnect other inorganic
+      elements"</td></tr>
+      <tr><td><code>FragmentParent</code></td><td>"Returns the largest fragment after doing a cleanup"</td></tr>
+      <tr><td>가장 큰 조각의 기준</td><td>"Whether LargestFragmentChooser should use atom count as main
+      criterion before MW (defaults to True)" / "whether LargestFragmentChooser should only count heavy
+      atoms (defaults to False)" / "prefer organic fragments to inorganic ones when deciding what to keep"</td></tr>
+      <tr><td>조각</td><td>"The term fragment refers to covalently bonded units. A molecule can contain
+      multiple fragments."</td></tr>
+      <tr><td>금속 분리의 동작</td><td>"Break covalent bonds between metals and organic atoms under certain
+      conditions." / "For every bond broken, adjust the charges of the begin and end atoms accordingly." /
+      "In future, we might attempt to replace with zero-order bonds."</td></tr>
+    </tbody>
+  </table>
+  <p class="srcline">
+    Daylight Theory Manual, SMILES: https://www.daylight.com/dayhtml/doc/theory/theory.smiles.html<br>
+    RDKit MolStandardize API: https://www.rdkit.org/docs/source/rdkit.Chem.MolStandardize.rdMolStandardize.html<br>
+    MolVS standardize: https://molvs.readthedocs.io/en/latest/guide/standardize.html<br>
+    MolVS fragment: https://molvs.readthedocs.io/en/latest/guide/fragment.html<br>
+    IUPAC Gold Book 은 접속이 거부되어 (HTTP 403) 읽지 못했습니다. 배위 결합과 착물의 IUPAC 정의는 넣지 못했습니다.
+  </p>
+</section>
+
+<hr class="sep">
+
+<section class="wrap lvl-3">
+  <span class="pill l3">자세히</span>
+  <h2 style="margin-top:12px">무엇을 할 수 있나</h2>
+  <p style="margin-top:14px;max-width:70ch">
+    고르는 것은 예지님입니다. 세 가지가 있습니다.
+  </p>
+  <table>
+    <thead><tr><th style="width:18%">방법</th><th>하는 일</th><th>잃는 것</th></tr></thead>
+    <tbody>
+      <tr><td><strong>표시만</strong></td><td>플래그 <code>metal_complex</code> 를 붙이고 데이터는 그대로 둡니다.
+      <code>MetalDisconnector</code> 가 결합을 끊는지로 판정하면 75 개가 정확히 잡힙니다</td>
+      <td>아무것도 안 잃습니다. 잘못된 리간드는 그대로 남습니다</td></tr>
+      <tr><td><strong>버리기</strong></td><td>금속 착물 75 개를 입력에서 제외합니다</td>
+      <td>측정 364 건 (0.050 %). 금속 약물 연구는 벤치마크에서 빠집니다</td></tr>
+      <tr><td><strong>금속 유지</strong></td><td><code>Cleanup</code> 대신 금속 분리를 끈 경로를 금속 착물에만 씁니다</td>
+      <td>구현이 늘어납니다. 금속 착물의 지문과 스캐폴드가 제대로 계산될지 따로 확인해야 합니다</td></tr>
+    </tbody>
+  </table>
+  <div class="note">
+    <h4>제 추천은 "버리기" 입니다</h4>
+    <p>세 가지 이유입니다. 측정 364 건은 전체의 0.050 % 라 잃어도 결과가 안 바뀝니다.
+    남겨 두면 Fe 와 Ru 가 한 줄이 되는 것처럼 <strong>틀린 라벨</strong>이 학습에 들어갑니다.
+    그리고 "금속 착물은 다루지 않는다" 는 한 줄로 논문에 쓸 수 있는데,
+    "금속 착물이 유기물로 바뀐 채 들어 있다" 는 쓸 수가 없습니다.</p>
+    <p>표시만 하는 것과 함께 하면 더 좋습니다. 버리기 전에 <code>metal_complex</code> 를 붙여
+    요약 파일에 수를 남기면, 몇 개를 왜 뺐는지 나중에 설명할 수 있습니다.</p>
+  </div>
+</section>
+
+<hr class="sep">
+
+<section class="wrap lvl-3">
+  <span class="pill l3">자세히</span>
+  <h2 style="margin-top:12px">읽은 것과 못 읽은 것</h2>
+  <p style="margin-top:14px;max-width:70ch">
+    읽은 것: Daylight SMILES 규격, RDKit MolStandardize API 문서, MolVS 표준화와 조각 문서,
+    우리 쪽 <code>ligands_curated.tsv</code> 280,017 행 전부, 그리고 RDKit 2026.03.6 을 직접 돌린 결과.
+  </p>
+  <p style="max-width:70ch">
+    못 읽은 것: IUPAC Gold Book (HTTP 403). 그래서 배위 결합, 착물, 산화 상태의 IUPAC 공식 정의는
+    이 페이지에 없습니다. 위의 "낱말 여섯 개" 중 금속 착물 설명은 RDKit 과 MolVS 가 그 결합을
+    어떻게 다루는지로 쓴 것이고, IUPAC 정의가 아닙니다.
+  </p>
+  <p style="max-width:70ch">
+    확인하지 않은 것: 각 화합물이 실제로 어떤 약인지, 금속이 약효의 주체인지는 화합물별로
+    문헌을 보지 않았습니다. 이 페이지는 <strong>파이프라인이 무엇을 했는지</strong>만 말합니다.
+    어느 화합물을 살려야 하는지는 따로 봐야 합니다.
+  </p>
+  <p class="srcline">2026-12-08</p>
+</section>
+
+</main>
+
+<script>
+var currentTheme = localStorage.getItem('viz-theme') || (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+var currentDepth = 1;
+var DEPTH_HINTS = {
+  1: '금속 착물이 무엇이고 왜 사라지는지, 예시 하나',
+  2: '낱말 여섯 개, 조각을 고르는 규칙, 전수 75 개',
+  3: '같은 키로 합쳐지는 14 가지, 오해, 출처'
+};
+
+function toggleMenu() {
+  var d = document.getElementById('vizMenuDropdown');
+  if (d) d.classList.toggle('open');
+}
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('.viz-menu')) {
+    var d = document.getElementById('vizMenuDropdown');
+    if (d) d.classList.remove('open');
+  }
+});
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    var d = document.getElementById('vizMenuDropdown');
+    if (d) d.classList.remove('open');
+  }
+});
+
+function applyTheme(t) {
+  document.documentElement.className = 'theme-' + t;
+  document.getElementById('themeIcon').textContent = t === 'dark' ? '🌙' : '☀️';
+  document.getElementById('themeLabel').textContent = t === 'dark' ? 'Dark' : 'Light';
+  localStorage.setItem('viz-theme', t);
+  currentTheme = t;
+}
+function cycleTheme() { applyTheme(currentTheme === 'dark' ? 'light' : 'dark'); }
+applyTheme(currentTheme);
+
+function setDepth(n) {
+  currentDepth = n;
+  document.body.setAttribute('data-depth', String(n));
+  for (var i = 1; i <= 3; i++) {
+    document.getElementById('d' + i).setAttribute('aria-pressed', i === n ? 'true' : 'false');
+  }
+  document.getElementById('depthHint').textContent = DEPTH_HINTS[n];
+  document.querySelectorAll('.lvl-2 .reveal, .lvl-3 .reveal').forEach(function(el) {
+    el.classList.add('visible');
+  });
+}
+
+document.querySelectorAll('[data-reveal]').forEach(function(el) { el.classList.add('reveal'); });
+var revealObserver = new IntersectionObserver(function(entries) {
+  entries.forEach(function(e) { if (e.isIntersecting) { e.target.classList.add('visible'); revealObserver.unobserve(e.target); } });
+}, { threshold: 0.12 });
+document.querySelectorAll('.reveal').forEach(function(el) { revealObserver.observe(el); });
+
+</script>
+</body>
+</html>
