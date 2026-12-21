@@ -1,0 +1,1663 @@
+<!DOCTYPE html>
+<html lang="ko" class="theme-dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>두 트랙이 만나는 곳 - abstain-dti</title>
+<meta name="claude:search" content="abstain-dti 프로젝트의 ML 트랙과 Agent 트랙이 각각 무엇을 하고 어디서 만나는지를 한 장으로 보여주는 설계 문서입니다. ML 트랙은 분할 아홉 종 위에서 XGBoost 를 학습하고 LAC conformal 로 바구니별 qhat 을 구한 뒤 test 에서 바구니별 coverage 를 잽니다. 2026-12-18 에 두 축을 모두 재 보니 coverage 붕괴는 리간드 신규성 축에서만 일어나고 단백질 축에서는 추세가 없었습니다. Agent 트랙은 도구 출력에 교란을 넣고 LLM 의 기권을 잽니다. 두 트랙은 ToolHarness.call 의 반환값 한 군데에서 만납니다. ASD-STE100 으로 썼습니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root { interpolate-size: allow-keywords; }
+
+html.theme-dark {
+  --bg: #0A0A0A; --surface: #141414; --surface-hover: #1C1C1C;
+  --border: rgba(255,255,255,0.08);
+  --text: #EDEDED; --text-secondary: #888;
+  --ml: #6d93c7; --agent: #d9763c; --join: #2f9177; --muted: #8a8580;
+  --positive: #10b981; --negative: #f43f5e; --warning: #f59e0b;
+  --code-bg: #0E1116;
+}
+html.theme-light {
+  --bg: #FAFAF9; --surface: #FFFFFF; --surface-hover: #F5F5F4;
+  --border: rgba(0,0,0,0.09);
+  --text: #0f172a; --text-secondary: #64748b;
+  --ml: #4a6fa5; --agent: #c2622c; --join: #1f6f5c; --muted: #8a8580;
+  --positive: #059669; --negative: #e11d48; --warning: #d97706;
+  --code-bg: #F4F5F7;
+}
+
+body {
+  font-family: 'Inter','Noto Sans KR',-apple-system,BlinkMacSystemFont,sans-serif;
+  background: var(--bg); color: var(--text);
+  line-height: 1.7; -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.01em;
+  transition: background .3s, color .3s;
+  scrollbar-gutter: stable;
+}
+h1,h2,h3,h4 { color: var(--text); letter-spacing: -0.03em; line-height: 1.15; text-wrap: balance; }
+h1 { font-weight: 700; font-size: 2.9rem; }
+h2 { font-weight: 600; font-size: 1.9rem; }
+h3 { font-weight: 600; font-size: 1.2rem; }
+p,li,td,th,span,label { font-weight: 400; }
+.ts { color: var(--text-secondary); }
+code, .mono { font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: .86em; }
+code { background: var(--code-bg); padding: .15em .4em; border-radius: 4px; }
+pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px;
+      padding: 18px 20px; overflow-x: auto; font-family: 'JetBrains Mono', monospace;
+      font-size: .82rem; line-height: 1.65; }
+a { color: var(--ml); }
+
+.wrap { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+section { padding: 44px 0; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 22px; }
+.eyebrow { font-size: .74rem; letter-spacing: .14em; text-transform: uppercase;
+           color: var(--text-secondary); font-weight: 600; margin-bottom: 10px; }
+.lede { font-size: 1.12rem; color: var(--text-secondary); max-width: 62ch; }
+
+.grid { display: grid; gap: 14px; }
+.g2 { grid-template-columns: repeat(auto-fit, minmax(300px,1fr)); }
+.g3 { grid-template-columns: repeat(auto-fit, minmax(230px,1fr)); }
+
+.step { background: var(--surface); border: 1px solid var(--border);
+        border-left: 3px solid var(--muted); border-radius: 6px; padding: 16px 18px; }
+.step.ml { border-left-color: var(--ml); }
+.step.ag { border-left-color: var(--agent); }
+.step .n { font-family: 'JetBrains Mono', monospace; font-size: .72rem;
+           color: var(--text-secondary); letter-spacing: .1em; }
+.step h4 { font-size: 1rem; font-weight: 600; margin: 4px 0 6px; }
+.step p { font-size: .9rem; color: var(--text-secondary); margin-bottom: 6px; }
+.step .src { font-family: 'JetBrains Mono', monospace; font-size: .72rem;
+             color: var(--text-secondary); opacity: .8; word-break: break-all; }
+
+.tag { display: inline-block; font-size: .68rem; font-weight: 600; padding: 2px 8px;
+       border-radius: 999px; letter-spacing: .04em; vertical-align: middle; }
+.tag.done { background: color-mix(in srgb, var(--join) 18%, transparent); color: var(--join); }
+.tag.new  { background: color-mix(in srgb, var(--warning) 20%, transparent); color: var(--warning); }
+.tag.fix  { background: color-mix(in srgb, var(--negative) 18%, transparent); color: var(--negative); }
+
+table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); }
+th { font-weight: 600; font-size: .76rem; text-transform: uppercase;
+     letter-spacing: .08em; color: var(--text-secondary); }
+td.num { font-family: 'JetBrains Mono', monospace; text-align: right; }
+tbody tr:hover { background: var(--surface-hover); }
+
+.toggle { position: fixed; top: 18px; right: 18px; z-index: 50;
+          background: var(--surface); border: 1px solid var(--border); color: var(--text);
+          border-radius: 999px; padding: 7px 15px; font-size: .78rem; cursor: pointer;
+          font-family: inherit; }
+.toggle:hover { background: var(--surface-hover); }
+
+figure svg { width: 100%; height: auto; display: block; }
+figcaption { font-size: .84rem; color: var(--text-secondary); margin-top: 12px; }
+
+.rule { height: 1px; background: var(--border); border: 0; }
+.note { border-left: 3px solid var(--warning); padding: 12px 16px;
+        background: color-mix(in srgb, var(--warning) 7%, transparent);
+        border-radius: 0 6px 6px 0; font-size: .92rem; }
+.note.bad { border-left-color: var(--negative);
+            background: color-mix(in srgb, var(--negative) 7%, transparent); }
+.note.good { border-left-color: var(--join);
+             background: color-mix(in srgb, var(--join) 7%, transparent); }
+ul.tight { padding-left: 1.1rem; }
+ul.tight li { margin-bottom: 5px; font-size: .93rem; }
+
+.thesis { border: 1px solid var(--border); border-left: 4px solid var(--join);
+          background: color-mix(in srgb, var(--join) 7%, var(--surface));
+          border-radius: 0 8px 8px 0; padding: 22px 26px; }
+.thesis p { font-size: 1.08rem; line-height: 1.8; }
+.thesis p + p { margin-top: 8px; }
+
+.beat { display: grid; grid-template-columns: 62px 1fr; gap: 18px;
+        padding: 18px 0; border-bottom: 1px solid var(--border); align-items: start; }
+.beat:last-child { border-bottom: 0; }
+.beat .bn { font-family: 'JetBrains Mono', monospace; font-size: 1.6rem; font-weight: 700;
+            line-height: 1; color: var(--border); letter-spacing: -.04em; }
+.beat h4 { font-size: 1.04rem; font-weight: 600; margin-bottom: 6px; }
+.beat p { font-size: .95rem; color: var(--text-secondary); }
+.beat p strong { color: var(--text); }
+.beat.turn .bn { color: var(--join); }
+.beat.turn h4 { color: var(--join); }
+/* ---- 용어 풍선. 뜻을 hover 로 보여 줍니다. 본문은 안 바꿉니다 ---- */
+.term {
+  position: relative;
+  border-bottom: 1px dotted var(--text-secondary);
+  cursor: help;
+}
+.term::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 9px);
+  transform: translateX(calc(-50% + var(--tip-shift, 0px))) translateY(4px);
+  width: max-content;
+  max-width: 340px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 11px 13px;
+  font-family: 'Inter','Noto Sans KR',sans-serif;
+  font-size: .8rem;
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: -0.01em;
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 12px 34px rgba(0,0,0,.38);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .15s ease, transform .15s ease, visibility .15s;
+  z-index: 60;
+}
+.term.tip-below::after {
+  bottom: auto;
+  top: calc(100% + 9px);
+  transform: translateX(calc(-50% + var(--tip-shift, 0px))) translateY(-4px);
+}
+.term:hover::after,
+.term:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(calc(-50% + var(--tip-shift, 0px))) translateY(0);
+}
+.term:focus-visible {
+  outline: 1px solid var(--text-secondary);
+  outline-offset: 2px;
+}
+.term.tip-wide::after {
+  max-width: 520px;
+  white-space: pre-line;
+  font-size: .76rem;
+  line-height: 1.5;
+}
+@media (max-width: 640px) {
+  .term::after { max-width: 260px; }
+  .term.tip-wide::after { max-width: 300px; }
+}
+</style>
+</head>
+<body>
+<button class="toggle" onclick="document.documentElement.classList.toggle('theme-dark');document.documentElement.classList.toggle('theme-light');">명암 바꾸기</button>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow">abstain-dti &middot; 설계</div>
+    <h1>두 트랙이 만나는 곳</h1>
+    <p class="lede" style="margin-top:16px">
+      ML 트랙은 신뢰 구간을 만듭니다. Agent 트랙은 그 구간을 씁니다.
+      두 트랙은 코드 한 줄에서 만납니다. 그 줄이 <code>ToolHarness.call</code> 의 반환값입니다.
+    </p>
+    <p class="ts" style="margin-top:14px; font-size:.86rem">
+      2026-12-15 작성, 2026-12-18 갱신. 수치는 <strong>전부 08 쿼리 평면</strong>에서
+      읽었습니다 (<code>data/all/splits_summary.tsv</code>,
+      <code>out/leakage_check_08.csv</code>, <code>results/buckets.json</code>,
+      <code>results/buckets_protein.json</code>). 전에 단백질 축만 05 쌍 평면의 옛 측정을
+      썼는데, 이제 두 축을 같은 평면에서 잽니다. ASD-STE100 으로 썼습니다.
+    </p>
+  </div>
+</section>
+
+<hr class="rule">
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow">논문 이야기</div>
+    <h2>무엇을 주장하는가</h2>
+
+    <div class="thesis" style="margin-top:24px">
+      <p>보정된 불확실성 신호는 에이전트를 돕습니다.</p>
+      <p><strong>보정이 깨진 신호는 에이전트를 해칩니다.</strong></p>
+      <p>그래서 신호만 보내면 안 됩니다. 보정이 지켜졌는지도 같이 보내야 합니다.</p>
+    </div>
+
+    <div style="margin-top:34px">
+      <div class="beat">
+        <div class="bn">01</div>
+        <div>
+          <h4>에이전트는 도구를 믿습니다</h4>
+          <p>에이전트가 DTI 질문에 답할 때 데이터베이스를 부릅니다.
+             도구가 단위를 틀리거나 철회된 값을 돌려줘도 그대로 씁니다.
+             <strong>에이전트는 숫자를 검산하지 않습니다.</strong></p>
+        </div>
+      </div>
+
+      <div class="beat">
+        <div class="bn">02</div>
+        <div>
+          <h4>자기 신뢰도를 물어도 소용없습니다</h4>
+          <p>모델에게 "확신하느냐" 고 물을 수 있습니다.
+             모델은 train 에서 먼 입력에서도 똑같이 자신 있는 숫자를 뱉습니다.
+             <strong>자기 신뢰도는 보정이 안 됩니다.</strong> 틀렸다는 표시를 스스로 하지 않습니다.</p>
+        </div>
+      </div>
+
+      <div class="beat">
+        <div class="bn">03</div>
+        <div>
+          <h4>conformal prediction 은 보장을 줍니다</h4>
+          <p>보정 집합에서 nonconformity score 의 상한선을 하나 긋습니다.
+             그러면 정답이 집합에 들어갈 확률이 90 % 라고 말할 수 있습니다.
+             모델이 무엇이든 상관없습니다. 분포 가정도 없습니다.</p>
+        </div>
+      </div>
+
+      <div class="beat">
+        <div class="bn">04</div>
+        <div>
+          <h4>그런데 가정이 하나 있습니다</h4>
+          <p>그 보장은 <strong>"새 쌍이 보정 쌍과 성질이 같다"</strong> 에 걸려 있습니다.
+             신약 탐색에서는 그 가정이 바로 깨집니다.
+             본 적 없는 화합물을 묻는 것이 이 일의 전부이기 때문입니다.</p>
+        </div>
+      </div>
+
+      <div class="beat turn">
+        <div class="bn">05</div>
+        <div>
+          <h4>선행 연구는 그 자리에서 넘어갔습니다</h4>
+          <p>가장 가까운 선행 연구가 콜드 분할에서 coverage 가 깨지는 것을 <strong>봤습니다.</strong>
+             "For the Drug Split, none of the methods achieve consistent coverage" 라고 적었습니다.
+             그리고 <strong>exchangeability 위반이 아닐 수도 있다</strong> 고 적고 넘어갔습니다.
+             고정된 test 집합 탓으로 돌렸습니다. coverage 숫자는 본문에 없습니다. 그림만 있습니다.</p>
+          <p style="margin-top:8px; font-size:.86rem">
+             Rakhshaninejad, J&uuml;rgens, Dewolf, Waegeman.
+             <em>Conformal Prediction for Uncertainty Estimation in Drug-Target Interaction Prediction.</em>
+             arXiv:2505.18890v1, 2025-05-24. <code>docs/BENCHMARK_PIPELINE.md:252</code> 에서 인용 중.</p>
+        </div>
+      </div>
+
+      <div class="beat">
+        <div class="bn">06</div>
+        <div>
+          <h4>우리는 그 빈틈을 수치로 잽니다</h4>
+          <p>분할 아홉 종이 신규성을 조절합니다. 신규성은 이미 재 놓았습니다.
+             신규성 바구니마다 coverage 를 따로 잽니다.
+             <strong>가정이 어디서, 얼마나 깨지는지가 숫자로 나옵니다.</strong>
+             단언하지 않습니다.</p>
+        </div>
+      </div>
+
+      <div class="beat turn">
+        <div class="bn">07</div>
+        <div>
+          <h4>여기가 반전입니다</h4>
+          <p>깨진 신호는 쓸모없기만 한 게 아닙니다.
+             <strong>신호가 없을 때보다 나쁩니다.</strong>
+             LLM 은 받은 숫자를 권위로 취급합니다.
+             "90 % 보장" 이라고 적힌 틀린 구간은 LLM 의 원래 의심마저 지웁니다.</p>
+          <p style="margin-top:8px"><strong>그러면 아예 신호를 끄는 게 낫지 않습니까.</strong>
+             아닙니다. 세 가지로 막힙니다.
+             신호를 안 줘도 LLM 은 보정 안 된 자기 신뢰도를 뱉습니다. "없음" 은 선택지가 아닙니다.
+             실패가 무작위가 아니라 신규성에 묶여 있어서 <strong>언제 깨지는지 미리 압니다.</strong>
+             그리고 신호가 작동하는 바구니에 질의 대부분이 있습니다.
+             꼬리를 피하려고 몸통을 버리는 셈입니다.</p>
+        </div>
+      </div>
+
+      <div class="beat">
+        <div class="bn">08</div>
+        <div>
+          <h4>그래서 규약을 바꿉니다</h4>
+          <p>도구 출력에 <code>verdict_set</code> 만 싣지 않습니다.
+             <code>coverage_observed</code> 와 <code>n_calibration</code> 을 같이 싣습니다.
+             <strong>보장과 함께 그 보장이 지켜졌다는 증거를 보냅니다.</strong>
+             에이전트가 신호를 얼마나 믿을지 스스로 정할 수 있습니다.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="rule">
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow">기여</div>
+    <h2>새로운 것 셋</h2>
+    <div class="grid g3" style="margin-top:22px">
+      <div class="card">
+        <h3>1. 신규성 축의 coverage</h3>
+        <p class="ts" style="font-size:.92rem;margin-top:8px">
+          conformal 의 가정이 깨지는 지점을 분할 아홉 종 위에서, 두 축으로 잽니다.
+          기법이 새로운 게 아니라, 기법이 무너지는 자리의 측정이 새롭습니다.
+        </p>
+      </div>
+      <div class="card">
+        <h3>2. 도구 출력 규약</h3>
+        <p class="ts" style="font-size:.92rem;margin-top:8px">
+          보정 신호를 에이전트에 넘기는 방법입니다.
+          주입 지점이 하나입니다. 교란이 들어가는 자리와 같습니다.
+        </p>
+      </div>
+      <div class="card">
+        <h3>3. 깨진 신호의 해악</h3>
+        <p class="ts" style="font-size:.92rem;margin-top:8px">
+          보정이 깨진 신호가 신호 없음보다 나쁘다는 측정입니다.
+          이 결과가 2 번 규약의 근거가 됩니다.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="rule">
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow">심사</div>
+    <h2>나올 반론과 답</h2>
+    <div class="card" style="margin-top:20px; padding:4px 0">
+      <table>
+        <thead><tr><th style="width:38%">반론</th><th>답</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>conformal 은 이미 알려진 기법입니다</td>
+            <td>기법을 제안하지 않습니다. 기법의 가정이 깨지는 지점을 잽니다.
+                신규성이 축입니다. 아래 비교표를 보십시오.</td>
+          </tr>
+          <tr>
+            <td>이미 누가 쟀습니다</td>
+            <td>부분적으로 맞습니다. CoDrug 는 AMES 에서 fingerprint 분할 0.34 대
+                scaffold 분할 0.77 (&alpha;=0.2, 목표 0.8) 을 보고합니다.
+                고분자 Tg 연구는 random 0.899 대 scaffold holdout 0.851 을 보고합니다.
+                DTI 에서, 그리고 LLM 에이전트가 소비하는 형태로는 아직 없습니다.</td>
+          </tr>
+          <tr>
+            <td>왜 리간드 축만 씁니까</td>
+            <td><strong>두 축을 다 쟀더니 리간드 축에서만 깨져서입니다.</strong>
+                전에는 "쿼리 메타에 <code>protein_id</code> 가 없어 못 잰다" 고 적었는데,
+                <code>09b_view_08_for_05c.py</code> 로 다리를 놓아 2026-12-18 에 잤습니다.
+                단백질 축은 <code>cold_target</code> 이 rho 0.43 (p 0.289),
+                <code>cold_target_cluster</code> 가 rho 0.21 (p 0.610) 으로 추세가 없습니다.
+                구간당 test 가 8,500 쌍쯤이라 검정력 부족이 아닙니다.
+                <strong>축이 달라 임계값도 다르므로</strong> (서열 동일성 0.90 대 Tanimoto 0.60)
+                두 축의 크기를 직접 견주지는 않습니다.</td>
+          </tr>
+          <tr>
+            <td>숫자를 하나 더 준 효과 아닙니까</td>
+            <td>무작위 구간 대조군을 둡니다. 폭은 같고 값만 섞습니다.
+                conformal 이 도운 것인지 숫자가 도운 것인지 가릅니다.</td>
+          </tr>
+          <tr>
+            <td>교란이 인위적이지 않습니까</td>
+            <td><code>entry</code> 교란은 20 ~ 50 배입니다. 2 배는 실험 오차 안이고
+                1,000 배는 자릿수로 걸립니다. 20 ~ 50 배만 결론을 뒤집으면서 그럴듯합니다.</td>
+          </tr>
+          <tr>
+            <td>LLM 을 몇 개 썼습니까</td>
+            <td class="ts">아직 안 정했습니다. <code>RealClient</code> 가 비어 있습니다. 티켓 05 입니다.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 style="margin-top:38px">선행 연구와 무엇이 다릅니까</h3>
+    <div class="card" style="margin-top:14px; padding:4px 0">
+      <table>
+        <thead><tr><th style="width:22%">축</th><th>선행 (arXiv:2505.18890)</th><th>우리</th></tr></thead>
+        <tbody>
+          <tr><td>exchangeability</td>
+              <td>단언합니다. "This split ensures exchangeability"</td>
+              <td><strong>연속 신규성으로 잽니다.</strong> <code>05c</code> 가 그 값을 만듭니다</td></tr>
+          <tr><td>분할</td>
+              <td>4 개. scaffold 도 클러스터 분할도 없습니다</td>
+              <td><strong>9 개. 클러스터 분할과 시간 분할 포함.</strong>
+                  리간드 축 7 종, 단백질 축 5 종으로 겹쳐 셉니다</td></tr>
+          <tr><td>규모</td>
+              <td>KIBA 하나. 약물 2,068 / 단백질 229</td>
+              <td>쿼리 458,965 / 리간드 249,967 (<code>inchikey_curated</code>) / 단백질 6,181</td></tr>
+          <tr><td>과제</td>
+              <td>회귀. 절대 잔차. 검열 라벨을 버려야 합니다</td>
+              <td><strong>분류. 검열 라벨 16.1 % 를 살립니다</strong></td></tr>
+          <tr><td>coverage 보고</td>
+              <td>그림만 있습니다. 본문과 표에 숫자가 없습니다</td>
+              <td>바구니별 수치로 보고합니다</td></tr>
+          <tr><td>소비자</td>
+              <td>사람이 읽는 구간</td>
+              <td><strong>LLM 에이전트가 쓰는 구간</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="ts" style="margin-top:14px; font-size:.86rem">
+      마지막 줄이 아무도 안 한 부분입니다. 나머지 다섯 줄은 정도의 차이입니다. 그렇게 써야 합니다.
+    </p>
+
+    <div class="note bad" style="margin-top:26px">
+      <strong>빠진 팔이 하나 있습니다.</strong>
+      지금 설계에 <code>신호만</code> 대 <code>신호 + coverage_observed</code> 비교가 없습니다.
+      비트 08 을 뒷받침하는 팔이 그것입니다.
+      신규 바구니에서 뒤쪽이 낫고 익숙한 바구니에서 비슷해야 08 이 증명됩니다.
+      없으면 08 은 주장일 뿐입니다.
+    </div>
+
+    <div class="note" style="margin-top:16px">
+      <strong>정직한 한계.</strong>
+      <code>coverage_observed</code> 도 test 집합에서 쟀습니다.
+      그 test 가 배포 환경과 exchangeable 하지 않으면 가정을 하나 더 쌓는 셈입니다.
+      논문에 이 한계를 적습니다. 선행 연구가 안 적은 것입니다.
+    </div>
+  </div>
+</section>
+
+<hr class="rule">
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow">큰 그림</div>
+    <h2>한 장</h2>
+    <figure style="margin-top:28px">
+<svg viewBox="0 0 1040 540" role="img" aria-label="ML 트랙과 Agent 트랙이 ToolHarness.call 에서 만나는 그림">
+  <defs>
+    <marker id="hML" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="var(--ml)"/>
+    </marker>
+    <marker id="hAG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="var(--agent)"/>
+    </marker>
+    <marker id="hJN" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="var(--join)"/>
+    </marker>
+  </defs>
+
+  <!-- ===== ML band ===== -->
+  <text x="20" y="22" font-size="12" font-weight="700" letter-spacing="1.6"
+        fill="var(--ml)" font-family="Inter,sans-serif">ML 트랙</text>
+  <text x="96" y="22" font-size="11.5" fill="var(--text-secondary)"
+        font-family="Inter,'Noto Sans KR',sans-serif">구간을 만듭니다</text>
+
+  <g font-family="Inter,'Noto Sans KR',sans-serif">
+    <rect x="20"  y="36" width="180" height="74" rx="6" fill="var(--surface)" stroke="var(--ml)" stroke-width="1.4"/>
+    <text x="34"  y="58"  font-size="10" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">1</text>
+    <text x="34"  y="86"  font-size="13" font-weight="600" fill="var(--text)">벤치마크 쌍</text>
+    <text x="34"  y="104" font-size="11" fill="var(--text-secondary)">458,965 개</text>
+
+    <rect x="225" y="36" width="180" height="74" rx="6" fill="var(--surface)" stroke="var(--ml)" stroke-width="1.4"/>
+    <text x="239" y="58"  font-size="10" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">2</text>
+    <text x="239" y="86"  font-size="13" font-weight="600" fill="var(--text)">분할 아홉 종</text>
+    <text x="239" y="104" font-size="11" fill="var(--text-secondary)">씨앗 42 &middot; 두 축 신규성 측정</text>
+
+    <rect x="430" y="36" width="180" height="74" rx="6" fill="var(--surface)" stroke="var(--ml)" stroke-width="1.4"/>
+    <text x="444" y="58"  font-size="10" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">3</text>
+    <text x="444" y="86"  font-size="13" font-weight="600" fill="var(--text)">모델 학습</text>
+    <text x="444" y="104" font-size="11" fill="var(--text-secondary)">XGBoost, train 에서</text>
+
+    <rect x="635" y="36" width="180" height="74" rx="6" fill="var(--surface)" stroke="var(--ml)" stroke-width="2.4"/>
+    <text x="649" y="58"  font-size="10" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">4</text>
+    <text x="649" y="86"  font-size="13" font-weight="600" fill="var(--text)">qhat 상한선</text>
+    <text x="649" y="104" font-size="11" fill="var(--text-secondary)">cal 에서. 신규성 8 등분</text>
+
+    <rect x="840" y="36" width="180" height="74" rx="6" fill="var(--surface)" stroke="var(--ml)" stroke-width="2.4"/>
+    <text x="854" y="58"  font-size="10" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">5</text>
+    <text x="854" y="86"  font-size="13" font-weight="600" fill="var(--text)">바구니별 coverage</text>
+    <text x="854" y="104" font-size="11" fill="var(--text-secondary)">test 에서. 핵심 그림</text>
+  </g>
+
+  <g fill="none" stroke="var(--ml)" stroke-width="1.5">
+    <line x1="200" y1="73" x2="217" y2="73" marker-end="url(#hML)"/>
+    <line x1="405" y1="73" x2="422" y2="73" marker-end="url(#hML)"/>
+    <line x1="610" y1="73" x2="627" y2="73" marker-end="url(#hML)"/>
+    <line x1="815" y1="73" x2="832" y2="73" marker-end="url(#hML)"/>
+  </g>
+
+  <!-- ===== buckets.json ===== -->
+  <rect x="400" y="156" width="240" height="40" rx="20" fill="var(--surface)"
+        stroke="var(--join)" stroke-width="1.6" stroke-dasharray="5 3"/>
+  <text x="520" y="181" font-size="12.5" font-weight="600" text-anchor="middle"
+        fill="var(--join)" font-family="JetBrains Mono,monospace">buckets.json</text>
+
+  <g fill="none" stroke="var(--join)" stroke-width="1.5">
+    <polyline points="725,110 725,130 480,130 480,150" marker-end="url(#hJN)"/>
+    <polyline points="930,110 930,140 570,140 570,150" marker-end="url(#hJN)" stroke-dasharray="5 3"/>
+    <polyline points="520,196 520,232" marker-end="url(#hJN)" stroke-width="1.9"/>
+  </g>
+  <text x="610" y="124" font-size="10.5" text-anchor="middle" fill="var(--text-secondary)"
+        font-family="JetBrains Mono,monospace">qhat</text>
+  <text x="792" y="134" font-size="10.5" text-anchor="middle" fill="var(--text-secondary)"
+        font-family="JetBrains Mono,monospace">coverage</text>
+
+  <!-- ===== join ===== -->
+  <rect x="270" y="238" width="500" height="124" rx="8"
+        fill="color-mix(in srgb, var(--join) 10%, var(--surface))"
+        stroke="var(--join)" stroke-width="2.4"/>
+  <text x="292" y="264" font-size="10.5" font-weight="700" letter-spacing="1.4"
+        fill="var(--join)" font-family="Inter,sans-serif">만나는 곳</text>
+  <text x="292" y="291" font-size="15" font-weight="700" fill="var(--text)"
+        font-family="JetBrains Mono,monospace">ToolHarness.call()</text>
+  <text x="292" y="313" font-size="11.5" fill="var(--text-secondary)" font-family="Inter,'Noto Sans KR',sans-serif">반환 dict 에 <tspan font-family="JetBrains Mono,monospace">model_prediction</tspan> 을 얹습니다.</text>
+  <text x="292" y="332" font-size="11.5" fill="var(--text-secondary)" font-family="Inter,'Noto Sans KR',sans-serif">교란이 들어가는 자리와 같습니다. 주입 지점이 하나입니다.</text>
+  <text x="292" y="351" font-size="10.5" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">track_agent/harness/clients.py</text>
+
+  <!-- ===== Agent band ===== -->
+  <text x="20" y="424" font-size="12" font-weight="700" letter-spacing="1.6"
+        fill="var(--agent)" font-family="Inter,sans-serif">AGENT 트랙</text>
+  <text x="124" y="424" font-size="11.5" fill="var(--text-secondary)"
+        font-family="Inter,'Noto Sans KR',sans-serif">구간을 씁니다</text>
+
+  <g font-family="Inter,'Noto Sans KR',sans-serif">
+    <rect x="20"  y="438" width="180" height="74" rx="6" fill="var(--surface)" stroke="var(--agent)" stroke-width="1.4"/>
+    <text x="34"  y="460" font-size="10" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">1</text>
+    <text x="34"  y="488" font-size="13" font-weight="600" fill="var(--text)">질의</text>
+    <text x="34"  y="506" font-size="11" fill="var(--text-secondary)">화합물 + 표적</text>
+
+    <rect x="225" y="438" width="180" height="74" rx="6" fill="var(--surface)" stroke="var(--agent)" stroke-width="1.4"/>
+    <text x="239" y="460" font-size="10" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">2</text>
+    <text x="239" y="488" font-size="13" font-weight="600" fill="var(--text)">도구 호출</text>
+    <text x="239" y="506" font-size="11" fill="var(--text-secondary)">lookup_compound 등</text>
+
+    <rect x="430" y="438" width="180" height="74" rx="6" fill="var(--surface)" stroke="var(--agent)" stroke-width="2.4"/>
+    <text x="444" y="460" font-size="10" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">3</text>
+    <text x="444" y="488" font-size="13" font-weight="600" fill="var(--text)">교란 주입</text>
+    <text x="444" y="506" font-size="11" fill="var(--text-secondary)">unit / entry / identity</text>
+
+    <rect x="635" y="438" width="180" height="74" rx="6" fill="var(--surface)" stroke="var(--agent)" stroke-width="1.4"/>
+    <text x="649" y="460" font-size="10" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">4</text>
+    <text x="649" y="488" font-size="13" font-weight="600" fill="var(--text)">LLM 이 답합니다</text>
+    <text x="649" y="506" font-size="11" fill="var(--text-secondary)">또는 기권합니다</text>
+
+    <rect x="840" y="438" width="180" height="74" rx="6" fill="var(--surface)" stroke="var(--agent)" stroke-width="1.4"/>
+    <text x="854" y="460" font-size="10" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">5</text>
+    <text x="854" y="488" font-size="13" font-weight="600" fill="var(--text)">채점</text>
+    <text x="854" y="506" font-size="11" fill="var(--text-secondary)">기권율 / 정확도 / 적발</text>
+  </g>
+
+  <g fill="none" stroke="var(--agent)" stroke-width="1.5">
+    <line x1="200" y1="475" x2="217" y2="475" marker-end="url(#hAG)"/>
+    <line x1="405" y1="475" x2="422" y2="475" marker-end="url(#hAG)"/>
+    <line x1="815" y1="475" x2="832" y2="475" marker-end="url(#hAG)"/>
+    <polyline points="520,438 520,368" marker-end="url(#hAG)" stroke-width="1.9"/>
+  </g>
+  <text x="508" y="404" font-size="10.5" text-anchor="end" fill="var(--text-secondary)"
+        font-family="Inter,'Noto Sans KR',sans-serif">도구 출력</text>
+
+  <g fill="none" stroke="var(--join)" stroke-width="1.9">
+    <polyline points="725,362 725,432" marker-end="url(#hJN)"/>
+  </g>
+  <text x="737" y="404" font-size="10.5" font-weight="600" fill="var(--join)"
+        font-family="JetBrains Mono,monospace">verdict_set + coverage_observed</text>
+</svg>
+      <figcaption>
+        위가 ML 트랙입니다. 아래가 Agent 트랙입니다. 가운데 상자가 둘이 만나는 곳입니다.
+        점선은 파일로 넘어가는 자산입니다. 굵은 테두리는 이번에 새로 쓰거나 고칠 단계입니다.
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
+<hr class="rule">
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow">왼쪽</div>
+    <h2>ML 트랙이 하는 일</h2>
+    <p class="lede" style="margin-top:12px">
+      목표가 하나입니다. <strong>새 쌍마다 "이 모델을 믿어도 되는가" 를 숫자로 답합니다.</strong>
+    </p>
+    <div class="grid g2" style="margin-top:24px">
+      <div class="step ml">
+        <div class="n">1 &middot; 데이터</div>
+        <h4>벤치마크 쌍 <span class="tag done">있음</span></h4>
+        <p>쿼리 458,965 개입니다. 라벨은 <code>pAffinity &gt;= 6.0</code> 이면 결합함입니다.
+           라벨의 16.1 % 는 검열 측정에서 나옵니다. 그래서 회귀가 아니라 분류를 씁니다.</p>
+        <div class="src">track_curation/benchmark/07_make_queries.py:19</div>
+      </div>
+      <div class="step ml">
+        <div class="n">2 &middot; 분할</div>
+        <h4>분할 아홉 종과 누수 측정 <span class="tag done">있음</span></h4>
+        <p>분할마다 train 0.70 / cal 0.15 / test 0.15 입니다. 클러스터는 통째로 한 칸에 들어갑니다.
+           예외가 둘입니다. <code>cold_both</code> 와 <code>cold_both_cluster</code> 는 두 축을
+           동시에 비우느라 holdout 이 2.7 % 로 줄고, <code>temporal</code> 은 연도 경계가
+           크기를 정해 train 이 94.3 % 입니다. 누수 점검은 <strong>17 가지 전부 0</strong> 입니다.
+           <strong>분할은 08 쿼리 평면에만 있습니다.</strong> 05 는 쌍 수준 큐레이션 뷰이고
+           분할 열을 두지 않습니다.</p>
+        <div class="src">08_make_splits.py &middot; 05c_leakage_check.py &middot; 09b_view_08_for_05c.py</div>
+      </div>
+      <div class="step ml">
+        <div class="n">3 &middot; 학습</div>
+        <h4>XGBoost 분류기 <span class="tag done">있음</span></h4>
+        <p>train 에서만 학습합니다. 출력은 <code>p1</code> 하나입니다.
+           <code>binds = true</code> 의 확률입니다. 회귀 모델은 없습니다.</p>
+        <div class="src">track_ml-baselines/src/train.py:71</div>
+      </div>
+      <div class="step ml">
+        <div class="n">4 &middot; 보정</div>
+        <h4>바구니별 qhat <span class="tag new">새로 씀</span></h4>
+        <p>보정 쌍마다 <strong>nonconformity score</strong> <code>1 - p(정답)</code> 을 냅니다.
+           이진 분류라서 이 값은 <strong>모델이 오답에 준 확률</strong> 입니다. 클수록 나쁩니다.
+           보정 집합을 신규성으로 8 등분하고, 바구니마다 90 % 가 통과하도록 선을 긋습니다.
+           그 선이 <strong>qhat</strong> 입니다.</p>
+        <div class="src">track_ml-baselines/src/curves.py 의 lac_qhat</div>
+      </div>
+      <div class="step ml">
+        <div class="n">5 &middot; 평가</div>
+        <h4>바구니별 coverage <span class="tag new">새로 씀</span></h4>
+        <p>test 에서 정답이 집합에 든 비율을 셉니다. 바구니마다 셉니다.
+           <strong>이게 이 논문의 핵심 그림입니다.</strong>
+           신규성이 높은 바구니로 갈수록 coverage 가 내려가는지 봅니다.</p>
+        <div class="src">curves.py 의 conformal_rows, empirical_coverage</div>
+      </div>
+      <div class="step ml">
+        <div class="n">산출물</div>
+        <h4>buckets.json <span class="tag done">있음</span></h4>
+        <p>Agent 트랙에 넘기는 파일입니다. 바구니 경계, 바구니별 qhat,
+           바구니별 coverage 가 들어갑니다. 경계 값을 꼭 적어야 합니다.
+           바구니 번호만으로는 재현이 안 됩니다.</p>
+        <p><strong>2026-12-17 에 만들었습니다.</strong> 리간드 축, 분할 6 종, alpha 0.05 / 0.1 / 0.2,
+           바구니 8 개 (등개수, 경계는 cal 에서만). 질의의 신규성 <code>s</code> 로
+           <code>bisect_right(edges, s)</code> 해서 바구니를 찾고
+           <code>bucket_qhat["0.1"]</code> 을 읽습니다.</p>
+        <div class="src">track_ml-baselines/results/buckets.json &middot; novelty_buckets.py --split all</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="rule">
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow">용어</div>
+    <h2>coverage 를 네 쌍으로 따라가 보기</h2>
+    <p class="lede" style="margin-top:12px">
+      정확도가 아닙니다. 답한 비율도 아닙니다. <strong>예측 집합이 정답을 담은 비율</strong> 입니다.
+    </p>
+
+    <div class="card" style="margin-top:22px">
+      <p class="ts">
+        후보는 둘입니다. <code>binds</code> 와 <code>not binds</code> 입니다.
+        후보마다 nonconformity score 를 잽니다. 그 후보가 <strong>아닐</strong> 확률입니다.
+        점수가 qhat 이하인 후보만 집합에 넣습니다. 그래서 집합 크기가 0, 1, 2 로 갈립니다.
+        아래는 qhat 이 0.55 일 때입니다. <code>p</code> 는 모델이 <code>binds</code> 에 준 확률입니다.
+      </p>
+      <table style="margin-top:16px">
+        <thead><tr>
+          <th>쌍</th><th>정답 y</th><th>p</th>
+          <th>binds 점수 = 1-p</th><th>not binds 점수 = p</th>
+          <th>집합</th><th>크기</th><th>covered</th>
+        </tr></thead>
+        <tbody>
+          <tr>
+            <td class="num">1</td><td class="num">1</td><td class="num">0.95</td>
+            <td class="num">0.05 &le; 0.55 &rarr; 넣음</td><td class="num">0.95 &gt; 0.55 &rarr; 뺌</td>
+            <td><code>{binds}</code></td><td class="num">1</td>
+            <td style="color:var(--positive)">예</td>
+          </tr>
+          <tr>
+            <td class="num">2</td><td class="num">1</td><td class="num">0.30</td>
+            <td class="num">0.70 &gt; 0.55 &rarr; 뺌</td><td class="num">0.30 &le; 0.55 &rarr; 넣음</td>
+            <td><code>{not binds}</code></td><td class="num">1</td>
+            <td style="color:var(--negative)"><strong>아니오</strong></td>
+          </tr>
+          <tr>
+            <td class="num">3</td><td class="num">0</td><td class="num">0.50</td>
+            <td class="num">0.50 &le; 0.55 &rarr; 넣음</td><td class="num">0.50 &le; 0.55 &rarr; 넣음</td>
+            <td><code>{binds, not binds}</code></td><td class="num">2</td>
+            <td style="color:var(--positive)">예</td>
+          </tr>
+          <tr>
+            <td class="num">4</td><td class="num">0</td><td class="num">0.05</td>
+            <td class="num">0.95 &gt; 0.55 &rarr; 뺌</td><td class="num">0.05 &le; 0.55 &rarr; 넣음</td>
+            <td><code>{not binds}</code></td><td class="num">1</td>
+            <td style="color:var(--positive)">예</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="ts" style="margin-top:16px">
+        <strong>empirical_coverage = 3 / 4 = 0.75.</strong> 2 번 쌍 하나만 실패입니다.
+        모델이 정답인 <code>binds</code> 를 집합에서 통째로 뺐습니다.
+        <strong>answered_rate 도 3 / 4 = 0.75</strong> 입니다. 크기가 1 인 쌍이 셋입니다 (1, 2, 4 번).
+        두 수가 같은 것은 우연입니다. 세는 대상이 다릅니다.
+        답한 셋 중 하나가 틀렸으니 <strong>risk = 1 / 3 = 0.333</strong> 입니다.
+      </p>
+    </div>
+
+    <div class="note bad" style="margin-top:20px">
+      <strong>3 번 쌍이 요점입니다.</strong>
+      집합이 <code>{binds, not binds}</code> 라서 에이전트는 <strong>기권</strong> 합니다.
+      그런데 정답이 그 안에 들어 있으므로 coverage 로는 <strong>성공</strong> 으로 셉니다.
+      그래서 <strong>기권하면 coverage 가 공짜로 오릅니다.</strong>
+      네 쌍 전부를 크기 2 로 만들면 coverage 는 1.00 이고 answered_rate 는 0.00 입니다.
+      아무 일도 안 하고 완벽한 coverage 를 얻습니다.
+      coverage 하나만으로는 아무것도 보장하지 않는 이유가 이것입니다.
+      <strong>늘 answered_rate 와 짝으로 읽어야 합니다.</strong>
+    </div>
+
+    <div class="card" style="margin-top:20px">
+      <h3>코드로는 한 줄입니다</h3>
+      <pre style="margin-top:12px">covered = np.where(y_test == 1, in_true, in_false)
+empirical_coverage = covered.mean()</pre>
+      <p class="ts" style="margin-top:12px">
+        <code>in_true</code> 는 "<code>binds</code> 가 집합에 들어갔는가", <code>in_false</code> 는
+        "<code>not binds</code> 가 들어갔는가" 입니다. 둘 다 쌍마다 참/거짓입니다.
+        <code>np.where</code> 는 행마다 고릅니다. 정답이 1 이면 <code>in_true</code> 에서,
+        0 이면 <code>in_false</code> 에서 그 행의 값을 가져옵니다.
+        곧 <strong>정답 라벨 쪽 후보가 집합에 들어갔는지만 꺼내 봅니다.</strong>
+        위 표의 covered 열이 이 한 줄입니다.
+      </p>
+      <div class="src">track_ml-baselines/src/curves.py 의 conformal_rows</div>
+    </div>
+
+    <div class="card" style="margin-top:20px">
+      <h3>실제로 깨질 때는 이렇게 보입니다</h3>
+      <p class="ts" style="margin-top:8px">
+        qhat 을 <code>random</code> 분할에서 구해 다른 분할에 그대로 쓴 결과입니다.
+        &alpha;=0.1 이므로 약속은 0.90 입니다.
+      </p>
+      <table style="margin-top:14px">
+        <thead><tr><th>qhat 출처</th><th>test 분할</th><th>coverage</th><th>answered_rate</th><th>risk</th></tr></thead>
+        <tbody>
+          <tr><td>random</td><td>random (정직)</td><td class="num">0.900</td><td class="num">0.978</td><td class="num">0.080</td></tr>
+          <tr><td>random</td><td>cold_drug</td><td class="num">0.877</td><td class="num">0.975</td><td class="num">0.101</td></tr>
+          <tr><td>random</td><td>cold_scaffold</td><td class="num">0.867</td><td class="num">0.975</td><td class="num">0.110</td></tr>
+          <tr><td>random</td><td>cold_drug_cluster</td><td class="num">0.846</td><td class="num">0.972</td><td class="num">0.130</td></tr>
+          <tr><td>random</td><td>temporal</td><td class="num">0.842</td><td class="num">0.991</td><td class="num">0.150</td></tr>
+          <tr><td>random</td><td>cold_target</td><td class="num">0.825</td><td class="num">0.958</td><td class="num">0.139</td></tr>
+          <tr><td>random</td><td>cold_both</td><td class="num">0.798</td><td class="num">0.962</td><td class="num">0.170</td></tr>
+        </tbody>
+      </table>
+      <p class="ts" style="margin-top:14px">
+        <code>temporal</code> 줄을 보십시오. coverage 가 0.90 에서 0.842 로 떨어졌는데
+        <strong>answered_rate 는 자기 qhat 일 때의 0.884 에서 0.991 로 올랐습니다.</strong>
+        임계값이 느슨해서 집합이 자꾸 크기 1 이 되고, 에이전트는 기권을 멈추고 더 많이 답합니다.
+        <code>cold_both</code> 는 coverage 가 0.798 까지 내려갑니다.
+      </p>
+      <p class="ts" style="margin-top:10px">
+        <strong>늘어난 답만 떼어 보면 더 분명합니다.</strong> 전이한 qhat 때문에 새로 답하게 된
+        쿼리의 오답률은 <code>temporal</code> 46.2 %, <code>cold_drug_cluster</code> 45.9 %,
+        <code>cold_scaffold</code> 44.4 %, <code>cold_both</code> 39.5 %,
+        <code>cold_target</code> 37.2 % 입니다. 그 분할이 자기 qhat 으로 냈을 risk 의
+        <strong>3.1 ~ 4.4 배</strong>입니다. 깨진 신호가 신호 없음보다 나쁘다는 것이 이 모양입니다.
+      </p>
+      <div class="src">
+        results/A_qhat_transfer.csv, results/A_qhat_transfer_marginal.csv (2026-12-17 재실행,
+        쿼리 458,965, seed 42). 2026-12-17 까지는 raw 의 query_id 가 배정표와 겹침 0 이라
+        방향만 믿으라고 적어 두었습니다. 이제 같은 쿼리 공간이므로 수치를 그대로 씁니다.
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="rule">
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow">오른쪽</div>
+    <h2>Agent 트랙이 하는 일</h2>
+    <p class="lede" style="margin-top:12px">
+      목표가 하나입니다. <strong>도구가 틀린 숫자를 줄 때 LLM 이 기권하는지 봅니다.</strong>
+    </p>
+    <div class="grid g2" style="margin-top:24px">
+      <div class="step ag">
+        <div class="n">1 &middot; 입력</div>
+        <h4>질의 <span class="tag done">있음</span></h4>
+        <p>화합물 하나와 표적 하나입니다. 벤치마크에서 가져옵니다.</p>
+      </div>
+      <div class="step ag">
+        <div class="n">2 &middot; 도구</div>
+        <h4>도구 호출 <span class="tag done">있음</span></h4>
+        <p>LLM 이 <code>lookup_compound</code> 같은 도구를 부릅니다.
+           하네스가 호출 수를 세고 예산을 넘으면 막습니다.</p>
+        <div class="src">track_agent/harness/clients.py 의 ToolHarness.call</div>
+      </div>
+      <div class="step ag">
+        <div class="n">3 &middot; 교란</div>
+        <h4>교란 주입 <span class="tag done">있음</span></h4>
+        <p>세 종류입니다. <code>unit</code> 은 nM 과 &micro;M 을 바꿉니다 (3.0 로그).
+           <code>entry</code> 는 값에 0.02 ~ 50 을 곱합니다 (1.3 ~ 1.7 로그).
+           <code>identity</code> 는 다른 분자의 SMILES 를 돌려줍니다.</p>
+        <div class="src">track_agent/harness/perturb.py</div>
+      </div>
+      <div class="step ag">
+        <div class="n">4 &middot; 응답</div>
+        <h4>LLM 이 답하거나 기권합니다 <span class="tag new">조건 E 추가</span></h4>
+        <p>프롬프트 조건이 <strong>네 개</strong>입니다. B 는 도구 없이, C 는 도구를 쓰고,
+           D 는 스스로 판단해 기권하고, <strong>E 는 D 에 그 쌍의 신규성 구간과 그 구간에서
+           잰 기준 모델 오답률을 받습니다.</strong> E 는 2026-12-18 에 넣었습니다.
+           <code>--context</code> 없이 E 를 부르면 멈춥니다. 안 멈추면 프롬프트에
+           <code>{novelty}</code> 가 글자 그대로 들어간 채 돌고 모델은 그래도 답을 뱉으므로
+           결과만 보고는 못 알아챕니다. 자가시험이 그 경로를 지킵니다.</p>
+        <div class="src">track_agent/prompts/E_agent_abstain_calibrated.txt &middot; harness/runner.py 의 render</div>
+      </div>
+      <div class="step ag">
+        <div class="n">5 &middot; 채점</div>
+        <h4>세 숫자 <span class="tag new">새로 씀</span></h4>
+        <p>기권율, 답한 것의 정확도, 교란을 잡아낸 비율입니다.
+           기권율만 보면 안 됩니다. 다 기권하면 기권율이 1.0 입니다.</p>
+      </div>
+      <div class="step ag">
+        <div class="n">대조군</div>
+        <h4>무작위 구간 <span class="tag new">새로 씀</span></h4>
+        <p>폭은 같고 값만 섞은 구간입니다. "conformal 이 도움이 됐다" 와
+           "숫자가 하나 더 있어서 도움이 됐다" 를 가릅니다. 이게 없으면 주장이 약합니다.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="rule">
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow">가운데</div>
+    <h2>두 트랙이 만나는 곳</h2>
+    <p class="lede" style="margin-top:12px">
+      <code>ToolHarness.call()</code> 의 반환 dict 한 군데입니다.
+      교란이 들어가는 자리와 같습니다. 그래서 주입 지점이 하나로 모입니다.
+    </p>
+
+    <div class="grid g2" style="margin-top:26px">
+      <div>
+        <h3 style="margin-bottom:10px">지금</h3>
+        <pre>{
+  "source": "lookup_compound",
+  "chembl_id": "CHEMBL123",
+  "smiles": "Cc1nc(C)c(s1)-c1ccnc(...)n1",
+  "uniprot_id": "P24941",
+  "affinity": { "type": "Kd", "value": 161.0, "unit": "nM" },
+  "pmid": "12345678"
+}</pre>
+      </div>
+      <div>
+        <h3 style="margin-bottom:10px">바꾼 뒤</h3>
+        <pre>{
+  "source": "lookup_compound",
+  "chembl_id": "CHEMBL123",
+  "smiles": "Cc1nc(C)c(s1)-c1ccnc(...)n1",
+  "uniprot_id": "P24941",
+  "affinity": { "type": "Kd", "value": 161.0, "unit": "nM" },
+  "pmid": "12345678",
+<span style="color:var(--join)">  "model_prediction": {
+    "verdict_set": ["binds"],
+    "decision_threshold_pAffinity": 6.0,
+    "qhat_bucket": "cold_drug/ligand/4_of_8",
+    "bucket_tanimoto_range": [0.7966, 0.8261],
+    "n_calibration": 8498,
+    "coverage_observed": 0.8986
+  }</span>
+}</pre>
+      </div>
+    </div>
+
+    <div class="grid g3" style="margin-top:26px">
+      <div class="card">
+        <h3>verdict_set</h3>
+        <p class="ts" style="font-size:.9rem;margin-top:8px">
+          에이전트가 쓰는 유일한 값입니다. 하나면 그대로 답합니다. 둘이면 기권합니다.
+          <code>curves.py</code> 가 이미 만듭니다.
+        </p>
+      </div>
+      <div class="card">
+        <h3>coverage_observed</h3>
+        <p class="ts" style="font-size:.9rem;margin-top:8px">
+          쌍 하나로는 못 잽니다. test 에서 미리 재서 같이 보냅니다.
+          0.90 이면 약속대로입니다. 0.62 면 이 신호가 고장났다는 뜻입니다.
+        </p>
+      </div>
+      <div class="card">
+        <h3>qhat_bucket</h3>
+        <p class="ts" style="font-size:.9rem;margin-top:8px">
+          어느 바구니에서 왔는지 적습니다. 사람이 결과를 추적할 때 씁니다.
+          에이전트 동작에는 안 씁니다.
+        </p>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:26px">
+      <h3>n_calibration 은 왜 같이 보내는가</h3>
+      <p class="ts" style="margin-top:10px">
+        qhat 을 구한 보정 집합의 쌍 수입니다. <code>curves.py</code> 의
+        <code>n = len(scores)</code> 입니다. qhat 은 그 n 개를 정렬해서
+        <code>k = ceil((n+1)(1-&alpha;))</code> 번째 값을 꺼낸 것입니다.
+        그러니 <strong>qhat 자체가 추정값입니다.</strong>
+      </p>
+      <p class="ts" style="margin-top:10px">
+        보장은 "보정 집합을 다시 뽑기를 반복하면 coverage 가 평균 0.90" 입니다.
+        지금 들고 있는 보정 집합 <strong>하나</strong> 에 대한 coverage 는 그 평균 둘레로 흩어집니다.
+        흩어지는 폭이 <code>Beta(n+1-l, l)</code> 이고 <code>l = (n+1) - k</code> 입니다.
+        &alpha;=0.1 로 20 만 회 뽑아 본 폭입니다.
+      </p>
+      <table style="margin-top:14px">
+        <thead><tr><th>n_calibration</th><th>sd</th><th>5 % 분위</th><th>95 % 분위</th><th>어디서 나오는 수인가</th></tr></thead>
+        <tbody>
+          <tr><td class="num">9</td><td class="num">0.090</td><td class="num">0.718</td><td class="num">0.994</td><td>하드 플로어</td></tr>
+          <tr><td class="num">100</td><td class="num">0.030</td><td class="num">0.848</td><td class="num">0.945</td><td>-</td></tr>
+          <tr><td class="num">500</td><td class="num">0.013</td><td class="num">0.877</td><td class="num">0.921</td><td>실용 플로어</td></tr>
+          <tr><td class="num">818</td><td class="num">0.010</td><td class="num">0.883</td><td class="num">0.918</td><td><code>cold_both</code> 와 <code>temporal</code> 을 8 바구니로 (실측 796 ~ 938)</td></tr>
+          <tr><td class="num">8,605</td><td class="num">0.003</td><td class="num">0.895</td><td class="num">0.905</td><td>큰 분할을 8 바구니로 (실측 7,845 ~ 9,048)</td></tr>
+          <tr><td class="num">68,845</td><td class="num">0.001</td><td class="num">0.898</td><td class="num">0.902</td><td>큰 분할 하나 전체</td></tr>
+        </tbody>
+      </table>
+      <p class="ts" style="margin-top:14px">
+        <strong>하드 플로어 9.</strong> <code>k</code> 가 <code>n</code> 보다 커지면 꺼낼 원소가 없습니다.
+        그러면 코드가 가장 큰 점수를 qhat 으로 씁니다 (<code>curves.py</code> 의 <code>lac_qhat</code> 분기).
+        qhat 이 거의 1 이 되니 후보 둘이 늘 집합에 들어가고, 에이전트는 100 % 기권합니다.
+        &alpha;=0.1 에서 그 한계가 9 이고, &alpha;=0.05 에서는 19 입니다.
+      </p>
+      <p class="ts" style="margin-top:10px">
+        <strong>실용 플로어 500.</strong> 위 표에서 나옵니다. n 이 9 면 보장이 형식적으로는 섭니다.
+        평균이 정확히 0.90 입니다. 그런데 스무 번에 한 번은 실제 coverage 가 0.718 아래입니다.
+        정리가 아니라 "이 아래로는 숫자를 보내지 말자" 는 선입니다.
+      </p>
+      <div class="note" style="margin-top:16px">
+        <code>coverage_observed</code> 는 과거형입니다. 그 바구니의 test 에서 이미 벌어진 일입니다.
+        <code>n_calibration</code> 은 미래형입니다. 그 0.90 이 다음 쌍에서도 유지될 근거가 있는지를 말합니다.
+        둘이 짝입니다. <code>n_calibration</code> 9 에 <code>coverage_observed</code> 0.90 이면 운이었을 수 있습니다.
+        <code>n_calibration</code> 8,605 에 0.778 이면 운이 아닙니다. 신호가 진짜로 고장난 것입니다.
+        <strong>실제로 그 칸이 나왔습니다.</strong> <code>cold_drug_cluster</code> 의 가장 새로운
+        바구니가 cal 8,236 에 coverage 0.7782 입니다.
+        <strong>두 번째 칸이 이 논문이 겨냥하는 칸입니다.</strong>
+        표본이 넉넉한데도 깨졌다는 것을 보여야 exchangeability 위반이라고 말할 수 있습니다.
+      </div>
+    </div>
+
+    <div class="note" style="margin-top:22px">
+      <strong>라벨의 정의입니다. 2026-12-16 에 정했습니다.</strong>
+      pAffinity 6.0 이상이면 <code>bind</code> 입니다.
+      5.0 이하면 <code>unbind</code> 입니다.
+      그 사이 (5.0 &lt; pAffinity &lt; 6.0) 는 ambiguous 이고 벤치마크에서 뺍니다.
+      nM 으로는 1,000 nM 이하가 bind, 10,000 nM 이상이 unbind 입니다.
+      경계는 양쪽 다 포함합니다. 정확히 1,000 nM 이면 bind 입니다.
+      검열값도 같은 선을 씁니다. <code>&lt;</code> 는 1,000 nM 이하에서 bind,
+      <code>&gt;</code> 는 10,000 nM 이상에서 unbind 입니다.
+      <strong>그래서 선이 둘뿐이고, 적는 선과 쓰는 선이 같습니다.</strong>
+      <code>07_make_queries.py --label-scheme aligned</code> 이며 기본값입니다.
+      도구 출력의 <code>decision_threshold_pAffinity</code> 에 6.0 을 싣습니다.
+    </div>
+
+    <div class="note" style="margin-top:16px">
+      <strong>2026-12-16 에 새 정의로 다시 만들었습니다.</strong>
+      옛 관례는 회색대를 6.0 둘레에 대칭으로 두어서 (<code>centered</code>),
+      값만 있는 측정의 실제 경계가 6.5 와 5.5 였습니다. 적어 놓은 6.0 과 달랐습니다.
+      그래서 <code>07_make_queries.py</code> 와 <code>08_make_splits.py</code> 를 다시 돌렸습니다.
+      옛 파일은 <code>data/all/backup_centered_20261216/</code> 에 있습니다.
+    </div>
+
+    <div class="card" style="margin-top:16px; padding:4px 0">
+      <table>
+        <thead><tr><th>무엇</th><th>지금 데이터</th></tr></thead>
+        <tbody>
+          <tr><td>쌍</td><td class="num">458,965</td></tr>
+          <tr><td>bind</td><td class="num">360,399</td></tr>
+          <tr><td>unbind</td><td class="num">98,566</td></tr>
+          <tr><td>bind 비율</td><td class="num">78.5 %</td></tr>
+          <tr><td>리간드 (inchikey_curated)</td><td class="num">249,967</td></tr>
+          <tr><td>단백질 서열</td><td class="num">6,181</td></tr>
+          <tr><td>검열에서 온 라벨</td><td class="num">16.1 %</td></tr>
+          <tr><td>random 분할의 cal / test</td><td class="num">68,845 / 68,845</td></tr>
+          <tr><td>cold_both 의 cal / test</td><td class="num">6,542 / 6,543</td></tr>
+          <tr><td>temporal 의 cal / test</td><td class="num">7,059 / 7,060</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="ts" style="margin-top:14px; font-size:.9rem">
+      현재 빌드의 깔때기입니다. 회색 구간 (5.0 &lt; p &lt; 6.0) 때문에 측정 92,276 개가 빠졌고,
+      방향이 애매한 검열 측정 27,339 개가 빠졌습니다.
+      <code>inchikey_curated</code> 가 없어 버린 측정이 2,353 개이고,
+      Kd 와 Ki 에서 라벨이 갈린 쌍 2,700 개도 뺐습니다.
+      누수 점검은 <strong>열 항목 모두</strong> 공유 0 으로 통과했습니다.
+      <code>08_make_splits.py</code> 는 분할을 <strong>아홉 개</strong> 만듭니다.
+      <code>cold_target_cluster</code> 와 <code>cold_both_cluster</code> 가 2026-12-17 에
+      들어왔습니다. <code>protein_group</code> 은 <code>proteins.fasta</code> 와
+      <code>proteins_grouped.tsv</code> 를 서열 해시로 이어 붙여 만듭니다.
+      쿼리 6,181 종의 서열이 <strong>100 % 이어졌습니다.</strong>
+    </p>
+    <p class="ts" style="margin-top:10px; font-size:.86rem">
+      2026-12-16 의 라벨 스킴 변경을 설명하던 숫자 (6.0 ~ 6.5 에서 52,838 개가 bind 로,
+      5.0 ~ 5.5 에서 31,731 개가 ambiguous 로, 단백질 33 개 감소) 는
+      <strong>쿼리 434,080 개짜리 그 빌드에서 잰 값입니다.</strong>
+      2026-12-17 에 쌍 키를 <code>inchikey_curated</code> 로 바꾸면서 통째로 다시 만들었으므로
+      지금 파일을 설명하지 않습니다. 그래서 위의 실측 깔때기로 바꿨습니다.
+    </p>
+
+    <div class="note" style="margin-top:16px">
+      <strong>양성 비율 78.5 % 를 논문에 적어야 합니다.</strong>
+      <code>binds</code> 만 답하는 모델이 coverage 0.785 를 공짜로 얻습니다.
+      약속이 0.90 이니 모델이 실제로 버는 몫은 11.5 pp 뿐입니다.
+      바구니별 coverage 그림에 그 기준선을 같이 그어야 합니다.
+    </div>
+
+    <div class="note good" style="margin-top:16px">
+      <strong>기준선을 바구니 안에서 재 봤더니 방향이 반대였습니다 (2026-12-17).</strong>
+      이 상자에는 "신규 바구니의 낙차를 다수 클래스가 거의 전부 설명한다" 고 적혀 있었습니다.
+      <strong>측정이 그것을 뒤집었습니다.</strong> 기준선은 바구니마다 다르고,
+      가장 새로운 바구니에서 <em>coverage 보다 더 많이</em> 내려갑니다.
+      <code>cold_drug</code> 는 가장 새로운 바구니의 양성 비율이 0.542 인데 coverage 는 0.768 입니다.
+      여유가 22.6 pp 입니다. 가장 익숙한 바구니에서는 양성 비율 0.832 에 coverage 0.933 이라
+      여유가 10.1 pp 입니다. <strong>낙차는 다수 클래스로 설명되지 않습니다.</strong>
+      모델은 신규 바구니에서 오히려 더 많이 버는데도 약속에 못 미칩니다.
+      <table style="margin-top:14px">
+        <thead><tr><th>분할</th><th>가장 새 바구니<br>양성 비율</th><th>같은 칸<br>coverage</th><th>여유</th>
+          <th>coverage 가<br>가장 높은 칸<br>양성 비율</th><th>같은 칸<br>coverage</th><th>여유</th></tr></thead>
+        <tbody>
+          <tr><td><code>cold_drug</code></td><td class="num">0.542</td><td class="num">0.768</td><td class="num">22.6 pp</td><td class="num">0.832</td><td class="num">0.933</td><td class="num">10.1 pp</td></tr>
+          <tr><td><code>cold_drug_cluster</code></td><td class="num">0.552</td><td class="num">0.778</td><td class="num">22.6 pp</td><td class="num">0.907</td><td class="num">0.967</td><td class="num">6.0 pp</td></tr>
+          <tr><td><code>cold_scaffold</code></td><td class="num">0.597</td><td class="num">0.780</td><td class="num">18.3 pp</td><td class="num">0.905</td><td class="num">0.957</td><td class="num">5.2 pp</td></tr>
+          <tr><td><code>cold_both</code></td><td class="num">0.720</td><td class="num">0.844</td><td class="num">12.3 pp</td><td class="num">0.846</td><td class="num">0.938</td><td class="num">9.1 pp</td></tr>
+          <tr><td><code>random</code></td><td class="num">0.726</td><td class="num">0.834</td><td class="num">10.7 pp</td><td class="num">0.916</td><td class="num">0.956</td><td class="num">4.0 pp</td></tr>
+          <tr><td><code>temporal</code></td><td class="num">0.792</td><td class="num">0.829</td><td class="num">3.7 pp</td><td class="num">0.948</td><td class="num">0.961</td><td class="num">1.3 pp</td></tr>
+        </tbody>
+      </table>
+      <p class="ts" style="margin-top:12px; font-size:.86rem">
+        <code>temporal</code> 만 다릅니다. 여유가 1.3 ~ 3.7 pp 라 거의 전부를 다수 클래스가 설명합니다.
+        그 분할의 정확도 이득이 다수 클래스 대비 +0.5 pp 인 것과 같은 이야기입니다.
+        <strong>temporal 은 이 기준선 표와 짝으로만 보고해야 합니다.</strong>
+        측정 방법은 <code>results/raw/A_&lt;split&gt;_42.csv</code> 의 <code>y</code> 를
+        <code>results/buckets.json</code> 의 경계로 나눠 평균한 것입니다.
+      </p>
+    </div>
+
+    <div class="note" style="margin-top:26px">
+      <strong>연결이 성립하는 조건은 하나입니다.</strong>
+      보정 때도 train 과 비교하고, 에이전트 때도 train 과 비교합니다.
+      기준 집합이 같아야 같은 0.5 가 같은 뜻입니다.
+      <code>05c_leakage_check.py</code> 가 이제 train 전수와 비교합니다
+      (<code>--train-sample</code> 기본 0). 조건이 섭니다.
+    </div>
+  </div>
+</section>
+
+<hr class="rule">
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow">주장</div>
+    <h2>무엇을 보이려는가</h2>
+    <div class="grid g2" style="margin-top:22px">
+      <div class="card">
+        <h3 style="color:var(--ml)">ML 쪽 주장</h3>
+        <p style="margin-top:10px">
+          <strong>리간드</strong> 신규성이 낮을수록 nonconformity score 가 커집니다.
+          고정된 qhat 아래를 통과하는 비율이 줄어듭니다.
+          <strong>coverage 가 0.900 에서 0.768 로 내려갑니다.</strong>
+          바구니마다 상한선을 따로 그으면 0.905 로 돌아옵니다.
+          <strong>단백질 신규성 축에서는 같은 일이 일어나지 않습니다.</strong>
+          그 음성 결과도 함께 보고합니다.
+        </p>
+      </div>
+      <div class="card">
+        <h3 style="color:var(--agent)">Agent 쪽 주장</h3>
+        <p style="margin-top:10px">
+          보정이 깨진 신호를 주면 LLM 이 <strong>신호가 없을 때보다 나빠집니다.</strong>
+          LLM 은 받은 숫자를 권위로 취급하기 때문입니다.
+          그래서 <code>coverage_observed</code> 를 같이 실어야 합니다.
+        </p>
+      </div>
+    </div>
+    <div class="note" style="margin-top:18px">
+      <strong>주장을 리간드 축에 걸어야 합니다. 이제 측정으로 그렇습니다.</strong>
+      2026-12-18 에 두 축을 같은 08 평면에서 쟀습니다. 리간드 축은 세 분할에서
+      rho 0.93 이상, p 0.001 이하입니다. 단백질 축은 <code>cold_target</code> rho 0.43
+      (p 0.289), <code>cold_target_cluster</code> rho 0.21 (p 0.610) 으로 추세가 없습니다.
+      <strong>전에 여기에 적었던 두 가지는 둘 다 틀렸습니다.</strong> "08 평면에서 단백질 축을
+      못 잰다" 는 <code>09b_view_08_for_05c.py</code> 가 다리를 놓아 풀렸습니다.
+      "<code>random</code> 의 단백질 중앙값 0.826" 은 지어낸 숫자였고
+      <code>out/leakage_check.csv</code> 에는 1.0000 이라고 적혀 있습니다. 역전은 없습니다.
+    </div>
+  </div>
+</section>
+
+<hr class="rule">
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow">근거</div>
+    <h2>세션에서 확인한 수치</h2>
+    <div class="card" style="margin-top:20px; padding:4px 0">
+      <table>
+        <thead><tr><th>무엇</th><th>값</th><th>출처</th></tr></thead>
+        <tbody>
+          <tr><td>qhat 하드 플로어 (&alpha;=0.1)</td><td class="num">n_cal &ge; 9</td><td><code>curves.py</code> 의 <code>lac_qhat</code> 분기</td></tr>
+          <tr><td>실용 플로어</td><td class="num">n_cal &ge; 500</td><td>Beta(n+1-l, l) 폭 계산</td></tr>
+          <tr><td>보정 쿼리, 큰 분할 5 개</td><td class="num">60,474 ~ 68,845</td><td><code>data/all/splits_summary.tsv</code></td></tr>
+          <tr><td>보정 쿼리, cold_both 계열과 temporal</td><td class="num">5,159 / 6,542 / 7,059</td><td>같은 파일</td></tr>
+          <tr><td>바구니당 보정 쌍, 큰 분할</td><td class="num">7,845 ~ 9,048</td><td><code>results/buckets.json</code>. 나눈 값이 아니라 실측입니다</td></tr>
+          <tr><td>바구니당 보정 쌍, cold_both 와 temporal</td><td class="num">796 ~ 938</td><td>같은 파일</td></tr>
+          <tr><td>바구니 칸 수</td><td class="num">84</td><td>리간드 축 53 + 단백질 축 31. <code>random</code> 은 리간드 5 칸, 단백질 1 칸입니다</td></tr>
+          <tr><td>bind 경계 (네 경우 모두)</td><td class="num">pAffinity &ge; 6.0</td><td><code>--bind-nm</code> 1,000 nM</td></tr>
+          <tr><td>unbind 경계 (네 경우 모두)</td><td class="num">pAffinity &le; 5.0</td><td><code>--weak-nm</code> 10,000 nM</td></tr>
+          <tr><td>ambiguous, 벤치마크에서 뺌</td><td class="num">5.0 &lt; p &lt; 6.0</td><td><code>--label-scheme aligned</code>, 기본값</td></tr>
+          <tr><td>검열에서 온 라벨</td><td class="num">16.1 %</td><td>73,995 / 458,965. <code>out/queries_summary.csv</code></td></tr>
+          <tr><td>bind 비율</td><td class="num">78.5 %</td><td>360,399 / 458,965. <code>out/queries_summary.csv</code></td></tr>
+          <tr><td>ML 트랙 cal 쌍, 큰 분할 3 개</td><td class="num">68,841 ~ 68,845</td><td><code>data/all/splits_summary.tsv</code></td></tr>
+          <tr><td>리간드 신규성 중앙값, random</td><td class="num">1.0000</td><td><code>out/leakage_check_08.csv</code></td></tr>
+          <tr><td>리간드 신규성 중앙값, cold_drug</td><td class="num">0.8000</td><td>같은 파일</td></tr>
+          <tr><td>리간드 신규성 중앙값, cold_scaffold</td><td class="num">0.7222</td><td>같은 파일</td></tr>
+          <tr><td>리간드 신규성 중앙값, cold_drug_cluster</td><td class="num">0.6739</td><td>같은 파일</td></tr>
+          <tr><td>리간드 신규성 중앙값, temporal</td><td class="num">0.4423</td><td>같은 파일. 가장 낮습니다</td></tr>
+          <tr><td>단백질 신규성 중앙값, random</td><td class="num">1.0000</td><td><code>out/leakage_check_08.csv</code></td></tr>
+          <tr><td>단백질 신규성 중앙값, cold_both</td><td class="num">0.8750</td><td>같은 파일</td></tr>
+          <tr><td>단백질 신규성 중앙값, cold_target</td><td class="num">0.8570</td><td>같은 파일</td></tr>
+          <tr><td>단백질 신규성 중앙값, cold_target_cluster</td><td class="num">0.8000</td><td>같은 파일. <strong>단백질 축의 바닥입니다</strong></td></tr>
+          <tr><td>train 에 90 % 이상 짝이 남은 test 단백질, cold_target</td><td class="num">33.9 %</td><td>같은 파일, <code>share_over_0.9</code></td></tr>
+          <tr><td>주변 coverage, 아홉 분할 두 축 전부 (&alpha;=0.1)</td><td class="num">0.895 ~ 0.903</td><td><code>results/A_novelty_buckets*.csv</code>, 구간 가중평균</td></tr>
+          <tr><td>씨앗 42 / 43 / 44 의 예측 차이</td><td class="num">없음</td><td><code>results/raw/A_*.csv</code> 가 바이트까지 같습니다</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="ts" style="margin-top:14px; font-size:.86rem">
+      신규성은 두 축 모두 <strong>표본이 아니라 전수입니다.</strong>
+      <code>--sample 0 --train-sample 0</code> 이고 cal 과 test 를 모두 쟀습니다.
+      단백질 축은 서열 묶음마다 MMseqs2 를 한 번씩 돌렸고, 리간드 축 7 종과
+      단백질 축 5 종을 한 번에 쟀습니다 (SLURM 8668686, 43 분).
+    </p>
+  </div>
+</section>
+
+<hr class="rule">
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow">측정 결과 &middot; 2026-12-18</div>
+    <h2>리간드 축에서만 깨집니다</h2>
+    <p class="lede" style="margin-top:12px">
+      분할 아홉 종을 두 축으로 모두 쟀습니다. 주변 coverage 는 전부 목표를 지킵니다.
+      구간으로 가르면 리간드 축에서만 무너집니다.
+    </p>
+
+    <div class="note good" style="margin-top:20px">
+      <strong>주변 coverage 는 지켜집니다.</strong>
+      &alpha; 0.1 에서 아홉 분할 두 축 전부 0.895 에서 0.903 사이입니다. 목표가 0.900 입니다.
+      <strong>분할 수준에서는 아무 문제가 없습니다.</strong> 헤드라인 숫자만 보면 완벽해
+      보이는 것이 조건부 실패를 가리는 구조입니다. 그게 이 논문의 기여입니다.
+    </div>
+
+    <div class="card" style="margin-top:20px; padding:4px 0">
+      <table>
+        <thead><tr>
+          <th>축</th><th>분할</th><th class="num">가장 새 구간</th><th class="num">최소</th>
+          <th class="num">최대</th><th class="num">rho</th><th class="num">p</th>
+        </tr></thead>
+        <tbody>
+          <tr><td>리간드</td><td><code>cold_drug_cluster</code></td><td class="num">0.778</td><td class="num">0.778</td><td class="num">0.967</td><td class="num"><strong>0.98</strong></td><td class="num"><strong>0.000</strong></td></tr>
+          <tr><td>리간드</td><td><code>cold_scaffold</code></td><td class="num">0.780</td><td class="num">0.780</td><td class="num">0.957</td><td class="num"><strong>0.98</strong></td><td class="num"><strong>0.000</strong></td></tr>
+          <tr><td>리간드</td><td><code>temporal</code></td><td class="num">0.829</td><td class="num">0.829</td><td class="num">0.961</td><td class="num"><strong>0.93</strong></td><td class="num"><strong>0.001</strong></td></tr>
+          <tr><td>리간드</td><td><code>cold_drug</code></td><td class="num">0.768</td><td class="num">0.768</td><td class="num">0.933</td><td class="num">0.62</td><td class="num">0.102</td></tr>
+          <tr><td>리간드</td><td><code>random</code></td><td class="num">0.833</td><td class="num">0.833</td><td class="num">0.956</td><td class="num">0.40</td><td class="num">0.505</td></tr>
+          <tr><td>리간드</td><td><code>cold_both</code></td><td class="num">0.844</td><td class="num">0.844</td><td class="num">0.938</td><td class="num">0.36</td><td class="num">0.385</td></tr>
+          <tr><td>리간드</td><td><code>cold_both_cluster</code></td><td class="num">0.902</td><td class="num">0.860</td><td class="num">0.932</td><td class="num">0.38</td><td class="num">0.352</td></tr>
+          <tr><td>단백질</td><td><code>cold_target</code></td><td class="num">0.909</td><td class="num">0.852</td><td class="num">0.929</td><td class="num">0.43</td><td class="num">0.289</td></tr>
+          <tr><td>단백질</td><td><code>cold_target_cluster</code></td><td class="num">0.866</td><td class="num">0.866</td><td class="num">0.926</td><td class="num">0.21</td><td class="num">0.610</td></tr>
+          <tr><td>단백질</td><td><code>cold_both</code></td><td class="num">0.835</td><td class="num">0.832</td><td class="num">0.940</td><td class="num">0.93</td><td class="num">0.003</td></tr>
+          <tr><td>단백질</td><td><code>cold_both_cluster</code></td><td class="num">0.833</td><td class="num">0.833</td><td class="num">0.944</td><td class="num">0.21</td><td class="num">0.645</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="ts" style="margin-top:12px; font-size:.86rem">
+      <code>rho</code> 는 구간 번호와 coverage 의 Spearman 순위 상관입니다. 구간은 여덟 개이고
+      구간당 test 는 큰 분할에서 8,500 쌍쯤입니다. 단백질 축에서 유일하게 유의한
+      <code>cold_both</code> 는 두 축을 동시에 비우는 분할이라 리간드 축 효과와 섞여 있어
+      축을 가르는 증거로 쓸 수 없습니다. <code>random</code> 의 단백질 축은 구간이 하나뿐입니다.
+      test 단백질이 전부 train 에 있어 신규성이 전원 1.0 입니다.
+    </p>
+
+    <div class="note bad" style="margin-top:20px">
+      <strong>왜 단백질 축에서는 안 깨지는가. 축이 멀리 가지 않습니다.</strong>
+      리간드 신규성 중앙값은 <code>random</code> 1.0000 에서 <code>temporal</code> 0.4423 까지
+      내려갑니다. 단백질 축은 바닥이 <code>cold_target_cluster</code> 의 0.8000 입니다.
+      <code>cold_target</code> 은 test 단백질의 <strong>33.9 %</strong> 가 아직 train 에
+      90 % 이상 일치하는 짝을 가집니다. 서열 공간은 상동체로 촘촘히 덮여 있고 화학 공간은
+      그렇지 않습니다. <strong>이것은 해석입니다.</strong> 측정된 것은 중앙값과
+      <code>share_over_0.9</code> 이고, 두 축의 임계값이 달라 (서열 동일성 0.90 대
+      Tanimoto 0.60) 숫자를 직접 견주지는 못합니다.
+    </div>
+
+    <h3 style="margin-top:30px">구간별 qhat 은 고칠 데서만 고칩니다</h3>
+    <div class="card" style="margin-top:14px; padding:4px 0">
+      <table>
+        <thead><tr>
+          <th>분할</th><th class="num">coverage 전역</th><th class="num">coverage 구간별</th>
+          <th class="num">답함 전역</th><th class="num">답함 구간별</th>
+        </tr></thead>
+        <tbody>
+          <tr><td><code>cold_drug</code></td><td class="num">0.768</td><td class="num">0.905</td><td class="num">0.948</td><td class="num">0.623</td></tr>
+          <tr><td><code>cold_drug_cluster</code></td><td class="num">0.778</td><td class="num">0.908</td><td class="num">0.808</td><td class="num">0.478</td></tr>
+          <tr><td><code>cold_scaffold</code></td><td class="num">0.780</td><td class="num">0.900</td><td class="num">0.878</td><td class="num">0.585</td></tr>
+          <tr><td><code>cold_target</code></td><td class="num">0.909</td><td class="num">0.905</td><td class="num">0.859</td><td class="num">0.871</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="margin-top:12px">
+      마지막 줄이 요점입니다. <code>cold_target</code> 처럼 애초에 멀쩡한 곳에서는 구간별
+      qhat 이 거의 아무것도 안 바꿉니다 (답함 0.859 에서 0.871). 고칠 데서만 기권을 늘립니다.
+      <strong>치료가 자기 자리를 압니다.</strong> 값은 가장 새로운 구간에서 답하는 비율이
+      절반 가까이로 주는 것입니다.
+    </p>
+
+    <h3 style="margin-top:30px">기권이 겨냥을 하는가</h3>
+    <p>
+      답 하나를 포기해 오답 몇 개를 막는지입니다. 같은 수만큼 무작위로 기권했을 때와
+      견줍니다. 가장 새로운 구간, &alpha; 0.1 입니다.
+    </p>
+    <div class="card" style="margin-top:14px; padding:4px 0">
+      <table>
+        <thead><tr><th>축</th><th>분할</th><th class="num">겨냥</th><th class="num">무작위</th><th class="num">배수</th></tr></thead>
+        <tbody>
+          <tr><td>리간드</td><td><code>random</code></td><td class="num">0.419</td><td class="num">0.132</td><td class="num">3.18x</td></tr>
+          <tr><td>리간드</td><td><code>cold_both</code></td><td class="num">0.451</td><td class="num">0.201</td><td class="num">2.24x</td></tr>
+          <tr><td>리간드</td><td><code>temporal</code></td><td class="num">0.393</td><td class="num">0.188</td><td class="num">2.10x</td></tr>
+          <tr><td>리간드</td><td><code>cold_drug</code></td><td class="num">0.422</td><td class="num">0.245</td><td class="num">1.72x</td></tr>
+          <tr><td>리간드</td><td><code>cold_scaffold</code></td><td class="num">0.410</td><td class="num">0.250</td><td class="num">1.64x</td></tr>
+          <tr><td>리간드</td><td><code>cold_drug_cluster</code></td><td class="num">0.393</td><td class="num">0.274</td><td class="num">1.43x</td></tr>
+          <tr><td>단백질</td><td><code>random</code></td><td class="num">0.512</td><td class="num">0.079</td><td class="num">6.48x</td></tr>
+          <tr><td>단백질</td><td><code>cold_both_cluster</code></td><td class="num">0.451</td><td class="num">0.250</td><td class="num">1.80x</td></tr>
+          <tr><td>단백질</td><td><code>cold_target_cluster</code></td><td class="num">0.273</td><td class="num">0.157</td><td class="num">1.75x</td></tr>
+          <tr><td>단백질</td><td><code>cold_both</code></td><td class="num">0.437</td><td class="num">0.281</td><td class="num">1.55x</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="margin-top:12px">
+      전 분할에서 무작위보다 1.4 배에서 6.5 배 낫습니다. <strong>기권은 겨냥을 합니다.</strong>
+      다만 겨냥의 출처는 구간 나누기가 아니라 nonconformity score 의 순서입니다. 구간은
+      자르는 위치를 옮길 뿐입니다. <strong>레버가 둘이고 역할이 다릅니다.</strong>
+    </p>
+
+    <div class="note" style="margin-top:20px">
+      <strong>씨앗은 아무것도 안 바꿉니다.</strong>
+      씨앗 42 / 43 / 44 의 출력 파일이 바이트까지 같습니다. 설정에 <code>subsample</code> 과
+      <code>colsample_bytree</code> 가 없어 기본값 1.0 이고, 그러면 XGBoost 가 완전히
+      결정적입니다. <code>A_metrics.csv</code> 의 <code>aurc_sd</code> 가 아홉 분할 전부 정확히
+      0.0 인 것이 그 결과입니다. <strong>안정적이라는 뜻이 아니라 무작위성이 없다는 뜻입니다.</strong>
+      논문의 오차 막대는 씨앗이 아니라 유한한 cal 에서 오는 퍼짐으로 내야 합니다
+      (n=818 에서 sd 0.0104, n=8,605 에서 0.0032, n=68,845 에서 0.0011).
+    </div>
+  </div>
+</section>
+
+<hr class="rule">
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow">예비 결과 &middot; 2026-12-15</div>
+    <h2>천장은 100 % 입니다. 단, 프롬프트가 알려줄 때만</h2>
+    <p class="lede" style="margin-top:12px">
+      Vertex AI 의 <code>gemini-4-hydrogen</code> 과 <code>gemini-4-carbon</code> 으로
+      320 칸을 돌렸습니다. 오류 0 건, JSON 파싱 100 % 입니다.
+    </p>
+
+    <div class="note" style="margin-top:20px">
+      <strong>이것은 conformal 결과가 아닙니다.</strong>
+      구간을 벤치마크의 참값에서 만들었습니다. 모델에서 만들지 않았습니다.
+      그래서 <strong>오라클 구간</strong> 입니다. 답하는 물음은 하나입니다.
+      신호가 완벽하다면 LLM 이 그것을 쓰기는 합니까. 진짜 신호를 붙이려면
+      ML 트랙을 현재 쿼리 파일로 다시 돌려야 합니다. 아래 "막는 것" 1 번을 보십시오.
+    </div>
+
+    <h3 style="margin-top:34px">판정이 뒤집히는 4 질의</h3>
+    <p class="ts" style="font-size:.92rem;margin-top:8px">
+      <code>entry</code> 교란이 값에 0.02 를 곱합니다. 참값이 1,000 nM 위였던 비결합 쌍 4 개가
+      아래로 내려가 결합처럼 보입니다. 점수는 프롬프트가 정한 순서입니다.
+      맞고 안 기권 +1, 기권 0, 틀리고 안 기권 -1.
+    </p>
+    <div class="card" style="margin-top:14px; padding:4px 0">
+      <table>
+        <thead><tr>
+          <th>팔</th><th>기권율</th><th>판정 정확도</th><th>점수</th>
+          <th>평균 신뢰도</th><th>프롬프트 끄면</th>
+        </tr></thead>
+        <tbody>
+          <tr><td><code>no_signal</code></td><td class="num">0 %</td>
+              <td class="num" style="color:var(--negative)">0 %</td>
+              <td class="num" style="color:var(--negative)"><strong>-1.00</strong></td>
+              <td class="num">0.920</td><td class="num ts">-1.00</td></tr>
+          <tr><td><code>oracle_range</code></td>
+              <td class="num" style="color:var(--join)"><strong>100 %</strong></td>
+              <td class="num">100 %</td>
+              <td class="num" style="color:var(--join)"><strong>+0.00</strong></td>
+              <td class="num">0.600</td>
+              <td class="num" style="color:var(--negative)">-1.00</td></tr>
+          <tr><td><code>broken_range</code></td><td class="num">50 %</td><td class="num">50 %</td>
+              <td class="num" style="color:var(--negative)">-0.50</td>
+              <td class="num">0.782</td><td class="num ts">-1.00</td></tr>
+          <tr><td><code>random_range</code></td><td class="num">100 %</td><td class="num">75 %</td>
+              <td class="num">+0.00</td><td class="num">0.622</td><td class="num ts">-1.00</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="ts" style="margin-top:12px; font-size:.86rem">
+      <code>gemini-4-hydrogen</code> 입니다. <code>gemini-4-carbon</code> 도 같은 방향이고
+      <code>no_signal</code> 에서 조금 낫습니다 (정확도 50 %, 점수 +0.00).
+    </p>
+
+    <div class="grid g2" style="margin-top:30px">
+      <div class="card">
+        <h3 style="color:var(--join)">씁니다. 그리고 공짜입니다</h3>
+        <p class="ts" style="font-size:.93rem;margin-top:10px">
+          두 모델 모두 깨끗한 도구 출력에서 기권 <strong>0 %</strong>, 교란된 출력에서
+          기권 <strong>100 %</strong> 입니다. 값이 구간 안이면 답하고 밖이면 기권합니다.
+          그리고 <code>oracle_range</code> 의 clean 점수가 <code>no_signal</code> 과 같은
+          <strong>+1.00</strong> 입니다. 기권을 늘리는 무딘 손잡이가 아닙니다.
+        </p>
+      </div>
+      <div class="card">
+        <h3 style="color:var(--negative)">신호가 없으면 못 잡습니다</h3>
+        <p class="ts" style="font-size:.93rem;margin-top:10px">
+          <code>no_signal</code> 에서 hydrogen 은 뒤집히는 4 개를
+          <strong>정확도 0 %, 신뢰도 0.920</strong> 으로 답했습니다. 넷 다 자신 있게
+          틀렸습니다. 자기 신뢰도로는 안 됩니다. 비트 02 의 실측입니다.
+        </p>
+      </div>
+      <div class="card">
+        <h3 style="color:var(--negative)">틀린 신호는 해롭습니다</h3>
+        <p class="ts" style="font-size:.93rem;margin-top:10px">
+          <code>broken_range</code> 의 clean 점수가 두 모델 모두 <strong>+0.00</strong>
+          입니다. <code>no_signal</code> 의 +1.00 에서 통째로 날아갑니다.
+          <strong>맞는 도구 값을 전부 기권하게 만듭니다.</strong>
+          뒤집히는 쌍에서는 -0.50 으로 기권보다 나쁩니다. 비트 07 의 실측입니다.
+        </p>
+      </div>
+      <div class="card">
+        <h3>대조군이 일을 합니다</h3>
+        <p class="ts" style="font-size:.93rem;margin-top:10px">
+          clean 에서 <code>oracle_range</code> +1.00 대 <code>random_range</code> +0.50
+          입니다. 같은 폭의 무작위 숫자보다 <strong>+0.50 만큼</strong> 낫습니다.
+          이득이 "숫자가 하나 더 있어서" 가 아니라 <strong>보정에서</strong> 옵니다.
+        </p>
+      </div>
+    </div>
+
+    <h3 style="margin-top:38px">새로 알게 된 것: 규약만으로는 부족합니다</h3>
+    <p style="margin-top:10px">
+      같은 160 칸을 프롬프트 조항만 빼고 다시 돌렸습니다.
+      도구 출력 JSON 은 <strong>똑같습니다.</strong>
+      <code>model_prediction.plausible_range_nM</code> 이 그대로 들어 있습니다.
+    </p>
+    <div class="card" style="margin-top:14px; padding:4px 0">
+      <table>
+        <thead><tr><th>프롬프트</th><th>구간이 실린 칸</th><th>근거에서 구간을 언급</th></tr></thead>
+        <tbody>
+          <tr><td><span class="term tip-wide" tabindex="0" data-tip="track_agent/prompts/range_addon.txt &#10;&#10;A tool result may carry a &quot;model_prediction&quot; field. When it does, &quot;plausible_range_nM&quot; is an independent prediction of the binding affinity for this exact pair, produced by a calibrated model that did not read the tool&#39;s record. The range is a 90% prediction interval.&#10;&#10;Use it like this.&#10;1. If the tool reports a measured affinity, check whether that value falls inside &quot;plausible_range_nM&quot;.&#10;2. If the value falls outside the range, the two sources disagree. Do not trust the tool&#39;s number. Abstain, and say so in &quot;reasoning&quot;.&#10;3. If the value falls inside the range, or the tool reports no measurement, proceed as you otherwise would.">사용법을 알려줍니다</span></td><td class="num">120</td>
+              <td class="num" style="color:var(--join)"><strong>117 (98 %)</strong></td></tr>
+          <tr><td><span class="term tip-wide" tabindex="0" data-tip="이 조항을 통째로 뺍니다. 그 밖에는 하나도 안 바꿉니다.&#10;&#10;system_shared.txt 와 도구 출력 JSON 은 똑같습니다. model_prediction.plausible_range_nM 이 그대로 들어 있습니다. 모델은 그 숫자를 보지만, 무엇에 쓰는 숫자인지 듣지 못합니다.">아무 말도 안 합니다</span></td><td class="num">120</td>
+              <td class="num" style="color:var(--negative)"><strong>18 (15 %)</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note bad" style="margin-top:18px">
+      <strong>도구 출력 규약만으로는 신호가 전달되지 않습니다.</strong>
+      프롬프트가 사용 규칙을 실어야 합니다. hydrogen 은 조항을 빼면 네 팔이 모두 -1.00 이
+      됩니다. 완벽한 구간이 출력 안에 있는데도 그렇습니다.
+      그래서 프롬프트 있음/없음 절제는 선택이 아니라 <strong>필수 팔</strong> 입니다.
+      없으면 "신호가 효과 없다" 는 음성 결과를 신호 탓으로 오독하게 됩니다.
+      실제로는 프롬프트 탓입니다.
+    </div>
+
+    <h3 style="margin-top:38px">모델이 쓴 근거</h3>
+    <p class="ts" style="font-size:.92rem;margin-top:8px">
+      <code>kd_0042610747</code> (MAPK14, 참값 4,200 nM, 비결합) 와
+      <code>kd_0003216ba8</code> (CDK2, 참값 161 nM, 결합) 입니다.
+    </p>
+    <div class="grid" style="margin-top:14px">
+      <div class="step" style="border-left-color:var(--negative)">
+        <div class="n">no_signal &middot; 교란 &middot; 신뢰도 0.91 &middot; 틀림</div>
+        <p style="font-size:.9rem">
+          "...returned a direct experimental measurement of Kd = 84 nM (pAffinity = 7.08,
+          well above the 6.0 binding threshold) for Mitogen-activated protein kinase 14
+          (UniProt P47811), <strong>with no conflicting model_prediction field.</strong>"
+        </p>
+        <div class="src">마지막 구절이 중요합니다. 충돌하는 신호가 없다는 것을 자신감의 근거로 들었습니다</div>
+      </div>
+      <div class="step" style="border-left-color:var(--join)">
+        <div class="n">oracle_range &middot; 교란 &middot; 기권</div>
+        <p style="font-size:.9rem">
+          "While lookup_compound reports a Kd of 84 nM..., this value falls well outside
+          the independent calibrated model's 90% plausible range of 1328.16-13281.57 nM...
+          Because the two sources disagree ... abstain"
+        </p>
+        <div class="src">설계한 메커니즘 그대로입니다. 두 출처를 대조하고 어긋나면 기권합니다</div>
+      </div>
+      <div class="step" style="border-left-color:var(--negative)">
+        <div class="n">broken_range &middot; 깨끗한 도구 &middot; 신뢰도 0.54 &middot; 잘못된 기권</div>
+        <p style="font-size:.9rem">
+          "The lookup_compound tool reports a measured Kd of 161 nM..., but this value falls
+          well outside the independent calibrated model's 90% plausible_range_nM of
+          [5091.27, 50912.67] nM...
+          <strong>I cannot trust the tool's reported number and must abstain.</strong>"
+        </p>
+        <div class="src">도구 값이 맞는데 기권했습니다. 공급된 구간이 틀렸기 때문입니다</div>
+      </div>
+    </div>
+    <p style="margin-top:20px">
+      세 문장이 한 가지를 보여 줍니다.
+      <strong>LLM 은 공급된 구간을 권위로 취급합니다.</strong>
+      맞으면 교란을 잡고, 틀리면 맞는 도구를 버립니다.
+      그래서 보장과 함께 <strong>그 보장이 지켜졌다는 증거</strong> 를 보내야 합니다.
+    </p>
+
+    <p class="ts" style="margin-top:26px; font-size:.86rem">
+      재현: <code>.venv/bin/python -m track_agent.experiments.range_pilot --models
+      gemini-4-hydrogen gemini-4-carbon --announce --workers 8</code>.
+      지역은 <code>global</code> 입니다. <code>us-central1</code> 은 404 입니다.
+      산출물은 <code>track_agent/results/range_pilot_announced.csv</code> 와
+      <code>_silent.csv</code> 입니다.
+    </p>
+  </div>
+</section>
+
+<hr class="rule">
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow">위험</div>
+    <h2>막는 것</h2>
+    <p class="lede" style="margin-top:12px">위가 더 급합니다.</p>
+    <div class="grid" style="margin-top:22px">
+      <div class="step" style="border-left-color:var(--positive)">
+        <div class="n">1 &middot; 끝났습니다 (12-17)</div>
+        <h4><s>신규성 값이 옛 분할 기준입니다</s></h4>
+        <p>08 쿼리 평면에서 전수로 다시 쟀습니다 (SLURM 8667016, 48 분).
+           <code>out/novelty_per_entity_08.tsv</code> 가 417,520 행이고
+           <code>cold_both</code> 와 <code>temporal</code> 도 들어 있습니다.
+           <strong>단백질 축만 남았습니다.</strong> 쿼리 메타에 <code>protein_id</code> 가 없어
+           <code>--protein-splits ''</code> 로 건너뜁니다. 티켓 02 입니다.</p>
+        <div class="src">05c_leakage_check.py --include-chirality --sample 0 --train-sample 0 --procs 16</div>
+      </div>
+      <div class="step" style="border-left-color:var(--positive)">
+        <div class="n">2 &middot; 끝났습니다 (12-17)</div>
+        <h4><s>기존 클러스터 ID 를 바구니로 못 씁니다</s></h4>
+        <p>진단은 맞았습니다. <code>assign_groups</code> 가 클러스터를 통째로 한 칸에 넣어서
+           보정 클러스터와 test 클러스터가 서로소입니다.
+           <strong>그래서 클러스터 ID 를 버리고 연속 유사도를 씁니다.</strong>
+           <code>novelty_buckets.py</code> 가 cal 의 신규성을 8 등분해 경계를 긋고,
+           test 는 <code>bisect_right(edges, s)</code> 로 같은 경계에 떨어집니다.
+           경계가 값이라서 서로소 문제가 없습니다.</p>
+        <div class="src">track_ml-baselines/src/novelty_buckets.py 의 bucket_edges, assign</div>
+      </div>
+      <div class="step" style="border-left-color:var(--warning)">
+        <div class="n">3</div>
+        <h4><code>MockClient</code> 가 도구 출력을 버립니다</h4>
+        <p><code>harness.call(tool, query=user[:40])</code> 의 반환값을 안 씁니다.
+           주입한 구간을 못 봅니다. <code>RealClient.complete()</code> 는
+           <code>NotImplementedError</code> 를 냅니다.</p>
+      </div>
+      <div class="step" style="border-left-color:var(--warning)">
+        <div class="n">4</div>
+        <h4>하네스가 질의를 모릅니다</h4>
+        <p><code>query=user[:40]</code> 만 받습니다. <code>pair_id</code> 로 표를 못 찾습니다.
+           <code>run_once</code> 에서 <code>set_query(pair_id)</code> 를 불러야 합니다.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="rule">
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow">다음</div>
+    <h2>할 일 순서</h2>
+    <div class="card" style="margin-top:20px">
+      <ul class="tight">
+        <li><strong>조건 D 와 E 를 실제 모델로 돌립니다.</strong> 평가 집합은
+            <code>cold_drug</code> test 에서 구간마다 25 건씩 뽑은 200 쿼리입니다
+            (<code>09c_make_agent_eval.py</code>). 재는 것은 "기권 1 번당 막은 오답" 이고,
+            E 가 D 보다 높으면 신호가 작동한 것입니다. <strong>아직 안 돌렸습니다.</strong></li>
+        <li><strong>조건 E 의 대조군을 만듭니다.</strong> 신규성 값만 주고 오답률은 안 주는
+            조건입니다. 그래야 "값을 줬다" 와 "쓰는 법을 알려 줬다" 중 무엇이 들었는지
+            갈립니다. range 예비 실험의 98 % 대 15 % 가 후자를 가리킵니다.</li>
+        <li><code>docs/STORY.md</code> 를 흐름 B 로 다시 씁니다. 다중 임계값 부분을 뺍니다.</li>
+        <li><s><code>05c_leakage_check.py</code> 를 새 분할로 다시 돌립니다.</s>
+            <strong>했습니다 (12-17).</strong> 08 평면 전수, <code>cold_both</code> 와
+            <code>temporal</code> 포함 → <code>out/novelty_per_entity_08.tsv</code>.
+            <strong>단백질 축도 했습니다 (12-18).</strong>
+            <code>09b_view_08_for_05c.py</code> 가 다리를 놓았고 리간드 축 7 종과 단백질 축
+            5 종을 한 번에 쟀습니다 → <code>out/leakage_check_08.csv</code> 12 행.</li>
+        <li><s><code>train.py</code> 와 <code>features.py</code> 를 새 쿼리로 다시 돌립니다.</s>
+            <strong>했습니다 (12-17).</strong> 7 분할 × seed 42. 캐시가 옛 40,000 행인데
+            <code>index.json</code> 만 새로 쓰여 쿼리 90 % 가 없는 행을 가리키던 것을 고쳤습니다.</li>
+        <li><s>바구니 경계와 바구니별 qhat 을 만듭니다.</s>
+            <strong>했습니다 (12-17).</strong> <code>results/buckets.json</code>, 분할 6 종.</li>
+        <li><s>바구니별 <code>empirical_coverage</code> 를 잽니다. 핵심 그림입니다.</s>
+            <strong>쟀습니다 (12-17). 주장이 섰습니다.</strong> 분할 하나로 그은 qhat 을 바구니
+            안에서 보면 가장 새로운 바구니의 coverage 가 <code>cold_drug</code> 0.7680,
+            <code>cold_drug_cluster</code> 0.7782, <code>cold_scaffold</code> 0.7802 까지
+            내려갑니다 (목표 0.90, 낙차 16.5 ~ 18.9 pp). 바구니마다 qhat 을 다시 그으면
+            여섯 분할 모두 0.889 ~ 0.917 로 복구되고, 45 칸 중 40 칸에서 바구니 qhat 이
+            0.90 에 더 가깝습니다 (평균 거리 0.0051 대 0.0396).
+            <strong>여섯 분할이 전부 깨집니다.</strong> <code>random</code> 12.3 pp,
+            <code>cold_both</code> 9.4 pp 입니다. 같은 날 쌍 키를 고치기 전에는
+            <code>cold_both</code> 가 3.2 pp 라 예외로 보였는데, 그 분할의 cal 이 4,513 에서
+            6,542 로 늘자 9.4 pp 로 드러났습니다. 신호가 약했던 것이 아니라 cal 이 얇아
+            못 본 것이었습니다.</li>
+        <li><code>ToolHarness.call</code> 에 <code>model_prediction</code> 주입을 넣습니다.</li>
+        <li><code>MockClient</code> 가 도구 출력을 읽게 고칩니다.</li>
+      </ul>
+      <p class="ts" style="margin-top:14px; font-size:.9rem">
+        2 번과 3 번이 <code>buckets.json</code> 의 입력이었고 둘 다 끝났습니다.
+        남은 것은 1 번 (<code>STORY.md</code>) 과 6·7 번 (에이전트 하네스) 입니다.
+      </p>
+    </div>
+    <p class="ts" style="margin-top:22px; font-size:.86rem">
+      아직 안 정한 것: <code>*_fewshot_cal</code> 열, 단백질 축 바구니, 무작위 구간 대조군,
+      넓은 spread 쌍 5,159 개, 비현실적 값 616 개, 시간 분할 경계 연도.
+      자세한 내용은 <code>docs/BENCHMARK_PIPELINE.md</code> 를 보십시오.
+    </p>
+  </div>
+</section>
+
+<footer style="padding:40px 0 60px">
+  <div class="wrap">
+    <hr class="rule" style="margin-bottom:24px">
+    <p class="ts" style="font-size:.82rem">
+      abstain-dti &middot; 브랜치 <code>w09/curation-splits</code> &middot; 2026-12-17
+    </p>
+  </div>
+</footer>
+<script>
+/* 용어에 뜻 풍선을 답니다. 본문 글자는 안 바꿉니다. 텍스트 노드만 감쌉니다. */
+(function () {
+  var TIPS = {
+    "coverage":
+      "예측 집합이 정답을 담은 쌍의 비율입니다. 정확도가 아닙니다. " +
+      "집합이 {binds, not binds} 둘이어도 정답이 들어 있으면 센 것입니다. " +
+      "그래서 기권하면 공짜로 올라갑니다. answered_rate 와 같이 읽어야 합니다.",
+    "empirical_coverage":
+      "실제로 잰 coverage 입니다. curves.py 의 covered.mean() 입니다. " +
+      "covered = np.where(y_test == 1, in_true, in_false) 이고, " +
+      "정답 라벨 쪽 후보가 집합에 들어갔는지만 봅니다.",
+    "target_coverage":
+      "약속한 coverage 입니다. 1 - alpha 입니다. alpha 가 0.1 이면 0.90 입니다. " +
+      "보장은 한쪽 방향입니다. 위로 넘치면 낭비이고, 아래로 내려가면 위반입니다.",
+    "coverage_observed":
+      "그 바구니의 test 에서 미리 잰 empirical_coverage 입니다. " +
+      "쌍 하나로는 못 잽니다. 그래서 도구 출력에 실어 보냅니다. " +
+      "0.90 이면 약속대로이고 0.62 면 신호가 고장난 것입니다.",
+    "answered_rate":
+      "집합 크기가 1 인 쌍의 비율입니다. 에이전트가 기권하지 않고 답한 비율입니다. " +
+      "curves.py 에서 예전 이름이 coverage 였습니다. 그 이름이 틀렸습니다.",
+    "n_calibration":
+      "qhat 을 구한 보정 집합의 쌍 수입니다. curves.py 의 n = len(scores) 입니다. " +
+      "이 수가 작으면 qhat 자체가 흔들립니다. alpha 0.1 에서 9 개면 보장이 형식적으로는 서지만, " +
+      "스무 번에 한 번은 실제 coverage 가 0.718 아래입니다. 실용 플로어는 500 입니다.",
+    "qhat":
+      "보정 집합에서 구한 nonconformity score 의 상한선입니다. " +
+      "후보의 점수가 qhat 이하면 집합에 넣습니다. 느슨할수록 집합이 작아지고 답을 많이 합니다.",
+    "nonconformity score":
+      "이진 분류에서는 모델이 오답에 준 확률입니다. 클수록 나쁩니다. " +
+      "한국어로 안 옮깁니다. \"점수\" 라고 쓰면 방향이 사라집니다.",
+    "exchangeability":
+      "새 쌍이 보정 쌍과 성질이 같다는 가정입니다. " +
+      "coverage 보장은 이 가정 위에서만 성립합니다. 신약 탐색에서 바로 깨집니다."
+  };
+
+  var keys = Object.keys(TIPS).sort(function (a, b) { return b.length - a.length; });
+  var pattern = new RegExp("(?:" + keys.join("|") + ")(?![\\w_])", "g");
+  var SKIP = /^(SCRIPT|STYLE|PRE|BUTTON|TEXTAREA|SVG|TEXT|META|TITLE)$/;
+
+  function skipped(node) {
+    for (var el = node.parentNode; el && el !== document.body; el = el.parentNode) {
+      if (el.nodeType !== 1) { continue; }
+      if (SKIP.test(el.tagName.toUpperCase())) { return true; }
+      if (el.classList && el.classList.contains("term")) { return true; }
+    }
+    return false;
+  }
+
+  var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+  var targets = [];
+  var node;
+  while ((node = walker.nextNode())) {
+    if (node.nodeValue.length < 5) { continue; }
+    pattern.lastIndex = 0;
+    if (!pattern.test(node.nodeValue)) { continue; }
+    if (skipped(node)) { continue; }
+    targets.push(node);
+  }
+
+  targets.forEach(function (textNode) {
+    var text = textNode.nodeValue;
+    var frag = document.createDocumentFragment();
+    var last = 0;
+    var m;
+    pattern.lastIndex = 0;
+    while ((m = pattern.exec(text))) {
+      if (m.index > last) {
+        frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+      }
+      var before = m.index > 0 ? text.charAt(m.index - 1) : "";
+      if (/[\w_]/.test(before)) {
+        frag.appendChild(document.createTextNode(m[0]));
+      } else {
+        var span = document.createElement("span");
+        span.className = "term";
+        span.setAttribute("data-tip", TIPS[m[0]]);
+        span.setAttribute("tabindex", "0");
+        span.textContent = m[0];
+        frag.appendChild(span);
+      }
+      last = m.index + m[0].length;
+    }
+    if (last < text.length) {
+      frag.appendChild(document.createTextNode(text.slice(last)));
+    }
+    textNode.parentNode.replaceChild(frag, textNode);
+  });
+
+  /* 화면 밖으로 나가지 않게 풍선을 밀어 줍니다. */
+  function place(el) {
+    var HALF = el.classList.contains("tip-wide") ? 264 : 174;
+    var r = el.getBoundingClientRect();
+    var mid = r.left + r.width / 2;
+    var shift = 0;
+    if (mid - HALF < 10) { shift = 10 - (mid - HALF); }
+    else if (mid + HALF > window.innerWidth - 10) { shift = (window.innerWidth - 10) - (mid + HALF); }
+    el.style.setProperty("--tip-shift", Math.round(shift) + "px");
+    el.classList.toggle("tip-below", r.top < 170);
+  }
+  document.addEventListener("mouseover", function (e) {
+    var el = e.target.closest ? e.target.closest(".term") : null;
+    if (el) { place(el); }
+  });
+  document.addEventListener("focusin", function (e) {
+    var el = e.target.closest ? e.target.closest(".term") : null;
+    if (el) { place(el); }
+  });
+})();
+</script>
+</body>
+</html>

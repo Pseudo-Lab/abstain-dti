@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="ko" class="theme-dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>abstain-dti 저장소 안내와 현황</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script>if (typeof Chart !== 'undefined') { Chart.defaults.animation = false; }</script>
+  <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { interpolate-size: allow-keywords; }
+
+    /* ===== THEMES ===== */
+    html.theme-dark {
+      --bg: #0A0A0A; --surface: #141414; --surface-hover: #1C1C1C;
+      --border: rgba(255,255,255,0.08);
+      --text: #EDEDED; --text-secondary: #8b8b8b;
+      --accent: #3b82f6; --accent-secondary: #8b5cf6;
+      --positive: #10b981; --negative: #f43f5e; --warning: #f59e0b;
+    }
+    html.theme-light {
+      --bg: #FAFAF9; --surface: #FFFFFF; --surface-hover: #F5F5F4;
+      --border: rgba(0,0,0,0.09);
+      --text: #0f172a; --text-secondary: #64748b;
+      --accent: #2563eb; --accent-secondary: #7c3aed;
+      --positive: #059669; --negative: #e11d48; --warning: #d97706;
+    }
+
+    body {
+      font-family: 'Noto Sans KR', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg); color: var(--text);
+      line-height: 1.6; -webkit-font-smoothing: antialiased;
+      letter-spacing: -0.01em;
+      transition: background 0.3s, color 0.3s;
+      scrollbar-gutter: stable;
+      background-image: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(59,130,246,0.07), transparent 70%);
+      background-repeat: no-repeat;
+    }
+    h1,h2,h3,h4 { color: var(--text); letter-spacing: -0.03em; line-height: 1.18; text-wrap: balance; }
+    h1 { font-weight: 700; font-size: 2.75rem; }
+    h2 { font-weight: 600; font-size: 2rem; }
+    h3 { font-weight: 500; font-size: 1.5rem; }
+    body, p, li, td, th, span, label { font-weight: 400; font-size: 1rem; }
+    p, li, td, th { color: var(--text); }
+    .text-secondary { color: var(--text-secondary); }
+    code, .mono { font-family: 'Inter', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.875em; background: var(--surface-hover); border: 1px solid var(--border);
+      padding: 1px 6px; border-radius: 4px; letter-spacing: 0; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 56px 32px 96px; }
+    section { margin-bottom: 56px; }
+    .eyebrow { font-family: 'Inter', sans-serif; font-size: 0.8125rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-secondary); margin-bottom: 12px; }
+
+    /* ===== CARD ===== */
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 8px; padding: 24px; transition: box-shadow 0.2s ease;
+    }
+    .card:hover { box-shadow: 0 0 0 1px var(--border), 0 8px 16px rgba(0,0,0,0.10); }
+    .grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+    .grid-4 { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+
+    /* ===== KPI ===== */
+    .kpi-label { font-size: 0.875rem; color: var(--text-secondary); margin-bottom: 10px; }
+    .kpi-value { font-size: 2.5rem; font-weight: 800; line-height: 1; letter-spacing: -0.04em;
+      font-family: 'Inter', sans-serif; }
+    .kpi-note { font-size: 0.8125rem; color: var(--text-secondary); margin-top: 10px; }
+
+    /* ===== TABS ===== */
+    .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 40px; flex-wrap: wrap; }
+    .tab-btn {
+      appearance: none; background: transparent; border: none; border-bottom: 2px solid transparent;
+      color: var(--text-secondary); font-family: inherit; font-size: 1rem; font-weight: 500;
+      padding: 14px 20px; cursor: pointer; transition: color 0.2s, border-color 0.2s; min-height: 44px;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+    .tab-panel[hidden] { display: none; }
+
+    /* ===== PIPELINE DIAGRAM ===== */
+    .flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; align-items: stretch; }
+    .flow-box { background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+      padding: 20px; position: relative; }
+    .flow-box .step { display: inline-flex; align-items: center; justify-content: center;
+      width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff;
+      font-family: 'Inter', sans-serif; font-size: 0.8125rem; font-weight: 700; margin-bottom: 12px; }
+    .flow-box h4 { font-size: 1.0625rem; font-weight: 600; margin-bottom: 8px; }
+    .flow-box p { font-size: 0.875rem; color: var(--text-secondary); line-height: 1.55; }
+    .flow-box .who { display: inline-block; margin-top: 12px; font-size: 0.75rem; font-weight: 600;
+      font-family: 'Inter', sans-serif; letter-spacing: 0.04em; text-transform: uppercase;
+      color: var(--accent-secondary); }
+    .flow-back { margin-top: 16px; padding: 16px 20px; border: 1px dashed var(--border);
+      border-radius: 8px; font-size: 0.875rem; color: var(--text-secondary); }
+
+    /* ===== STEP LIST ===== */
+    ol.steps { list-style: none; counter-reset: s; }
+    ol.steps > li { counter-increment: s; position: relative; padding: 0 0 20px 48px; }
+    ol.steps > li::before {
+      content: counter(s); position: absolute; left: 0; top: 0;
+      width: 30px; height: 30px; border-radius: 50%; background: var(--surface);
+      border: 1px solid var(--border); color: var(--text);
+      font-family: 'Inter', sans-serif; font-weight: 700; font-size: 0.875rem;
+      display: flex; align-items: center; justify-content: center;
+    }
+    ol.steps > li:not(:last-child)::after {
+      content: ''; position: absolute; left: 15px; top: 34px; bottom: 6px; width: 1px; background: var(--border);
+    }
+    ol.steps strong { font-weight: 600; display: block; margin-bottom: 4px; }
+    ol.steps .src { font-size: 0.8125rem; color: var(--text-secondary); }
+
+    /* ===== TABLE ===== */
+    .tbl-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+    table { border-collapse: collapse; width: 100%; min-width: 560px; }
+    th, td { text-align: left; padding: 13px 16px; border-bottom: 1px solid var(--border); font-size: 0.9375rem; vertical-align: top; }
+    th { font-family: 'Inter', sans-serif; font-size: 0.75rem; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--text-secondary); white-space: nowrap; }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: var(--surface-hover); }
+    td.num { font-family: 'Inter', sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    /* ===== BADGE ===== */
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.75rem;
+      font-weight: 600; font-family: 'Inter', sans-serif; white-space: nowrap; border: 1px solid transparent; }
+    .b-done { color: var(--positive); border-color: color-mix(in srgb, var(--positive) 40%, transparent);
+      background: color-mix(in srgb, var(--positive) 12%, transparent); }
+    .b-part { color: var(--warning); border-color: color-mix(in srgb, var(--warning) 40%, transparent);
+      background: color-mix(in srgb, var(--warning) 12%, transparent); }
+    .b-none { color: var(--negative); border-color: color-mix(in srgb, var(--negative) 40%, transparent);
+      background: color-mix(in srgb, var(--negative) 12%, transparent); }
+    .b-flat { color: var(--text-secondary); border-color: var(--border); background: var(--surface-hover); }
+
+    /* ===== CALLOUT ===== */
+    .callout { border-left: 3px solid var(--warning); background: var(--surface);
+      border-radius: 0 8px 8px 0; padding: 20px 24px; }
+    .callout.danger { border-left-color: var(--negative); }
+    .callout.info { border-left-color: var(--accent); }
+    .callout h4 { font-size: 1.0625rem; font-weight: 600; margin-bottom: 8px; }
+    .callout p, .callout li { font-size: 0.9375rem; }
+    .callout ol, .callout ul { margin: 8px 0 0 20px; }
+    .callout li { margin-bottom: 4px; }
+
+    /* ===== DETAILS ===== */
+    details { overflow: hidden; border: 1px solid var(--border); border-radius: 8px;
+      background: var(--surface); margin-bottom: 16px; }
+    details summary { cursor: pointer; list-style: none; padding: 18px 24px;
+      font-weight: 600; font-size: 1.0625rem; display: flex; align-items: center; gap: 12px; min-height: 44px; }
+    details summary::-webkit-details-marker { display: none; }
+    details summary:hover { background: var(--surface-hover); }
+    details summary .chev { transition: transform 0.2s; flex-shrink: 0; color: var(--text-secondary); }
+    details[open] summary .chev { transform: rotate(90deg); }
+    details .d-body { padding: 0 24px 24px; }
+    ::details-content { transition: block-size 0.3s ease, opacity 0.3s ease; block-size: 0; opacity: 0; overflow: hidden; }
+    details[open]::details-content { block-size: auto; opacity: 1; }
+
+    /* ===== FILTER ===== */
+    .filter-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; align-items: center; }
+    .chip { appearance: none; background: var(--surface); border: 1px solid var(--border);
+      color: var(--text-secondary); font-family: inherit; font-size: 0.875rem; font-weight: 500;
+      padding: 9px 16px; border-radius: 999px; cursor: pointer; transition: all 0.15s; min-height: 38px; }
+    .chip:hover { background: var(--surface-hover); color: var(--text); }
+    .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    /* ===== CHART ===== */
+    .chart-container { height: 400px; padding: 32px; border-radius: 12px;
+      background: var(--surface); border: 1px solid var(--border); }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+    /* ===== ANIMATIONS ===== */
+    @keyframes fadeInUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .animate { animation: fadeInUp 0.6s ease-out both; }
+    .animate.delay-1 { animation-delay: 0.08s; }
+    .animate.delay-2 { animation-delay: 0.16s; }
+    .animate.delay-3 { animation-delay: 0.24s; }
+    .animate.delay-4 { animation-delay: 0.32s; }
+    .animate.delay-5 { animation-delay: 0.40s; }
+    .animate.delay-6 { animation-delay: 0.48s; }
+    .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.6s ease, transform 0.6s ease; }
+    .reveal.visible { opacity: 1; transform: translateY(0); }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+      .reveal { opacity: 1; transform: none; }
+    }
+
+    /* ===== MENU ===== */
+    .viz-menu { position: fixed; top: 16px; right: 16px; z-index: 9999; }
+    .viz-menu-toggle { width: 44px; height: 44px; border-radius: 12px; background: var(--surface);
+      border: 1px solid var(--border); color: var(--text); cursor: pointer; display: flex;
+      align-items: center; justify-content: center; backdrop-filter: blur(12px); transition: all 0.2s; }
+    .viz-menu-toggle:hover { background: var(--surface-hover); }
+    .viz-menu-dropdown { position: absolute; top: 52px; right: 0; min-width: 200px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 8px;
+      opacity: 0; visibility: hidden; transform: translateY(-8px); transition: all 0.2s; backdrop-filter: blur(16px); }
+    .viz-menu-dropdown.open { opacity: 1; visibility: visible; transform: translateY(0); }
+    .viz-menu-dropdown button { width: 100%; padding: 10px 14px; border: none; border-radius: 8px;
+      background: transparent; color: var(--text); font-size: 0.875rem; font-family: inherit;
+      cursor: pointer; text-align: left; display: flex; align-items: center; gap: 10px; transition: background 0.15s; }
+    .viz-menu-dropdown button:hover { background: var(--surface-hover); }
+
+    .skip-to-content { position: absolute; top: -40px; left: 6px; background: var(--accent);
+      color: #fff; padding: 8px 12px; text-decoration: none; border-radius: 4px;
+      opacity: 0; pointer-events: none; transition: all 0.2s; z-index: 10000; }
+    .skip-to-content:focus { top: 6px; opacity: 1; pointer-events: auto; }
+
+    /* ===== PRINT ===== */
+    @media print {
+      body { background: #fff !important; color: #000 !important; background-image: none; }
+      .viz-menu, .tabs, .filter-bar { display: none !important; }
+      .reveal { opacity: 1 !important; transform: none !important; }
+      .tab-panel[hidden] { display: block !important; }
+      .card { break-inside: avoid; border: 1px solid #ddd; box-shadow: none; }
+      details { border: 1px solid #ddd; }
+      ::details-content { block-size: auto !important; opacity: 1 !important; }
+      * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    }
+    @page { margin: 1in; @bottom-center { content: counter(page); font-size: 9pt; color: #666; } }
+
+    /* ===== RESPONSIVE ===== */
+    @media (max-width: 768px) {
+      .wrap { padding: 36px 18px 72px; }
+      h1 { font-size: 2.25rem; }
+      h2 { font-size: 1.75rem; }
+      .grid, .grid-4, .flow { grid-template-columns: 1fr; gap: 16px; }
+      section { margin-bottom: 48px; }
+    }
+    @media (max-width: 375px) {
+      body { overflow-x: hidden; }
+      .wrap { padding: 28px 14px 56px; }
+      h1 { font-size: 2rem; }
+      .card { padding: 18px; }
+      .kpi-value { font-size: 2rem; }
+      .chart-container { padding: 16px; height: 340px; }
+      ol.steps > li { padding-left: 40px; }
+    }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-to-content">본문으로 건너가기</a>
+
+  <div class="viz-menu">
+    <button class="viz-menu-toggle" onclick="toggleMenu()" aria-label="메뉴" aria-haspopup="true">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <line x1="3" y1="5" x2="17" y2="5"/><line x1="3" y1="10" x2="17" y2="10"/><line x1="3" y1="15" x2="17" y2="15"/>
+      </svg>
+    </button>
+    <div class="viz-menu-dropdown" id="vizMenuDropdown">
+      <button onclick="cycleTheme()"><span id="themeIcon">🌙</span><span id="themeLabel">어두운 화면</span></button>
+      <button id="btnPng" onclick="downloadImage()"><span>📥</span><span>PNG 로 내리기</span></button>
+      <button id="btnPrint" onclick="window.print()"><span>🖨️</span><span>인쇄 또는 PDF</span></button>
+      <p id="menuNote" class="kpi-note" style="display:none; padding:8px 14px; margin:0;">
+        내리기와 인쇄는 파일을 직접 열 때만 됩니다.
+      </p>
+    </div>
+  </div>
+
+  <main id="main-content" role="main">
+  <div class="wrap">
+
+    <header class="animate" style="margin-bottom:40px;">
+      <p class="eyebrow">가짜연구소 13기 · Pseudo-Lab/abstain-dti</p>
+      <h1 style="margin-bottom:16px;">저장소 안내와 현황</h1>
+      <p style="font-size:1.125rem; max-width:62ch; color:var(--text-secondary);">
+        처음 오신 분은 <strong style="color:var(--text);">저장소 안내</strong>를 먼저 읽으십시오.
+        이번 주에 무엇을 해야 하는지 보려면 <strong style="color:var(--text);">현황</strong>으로 가십시오.
+      </p>
+      <p class="kpi-note" style="margin-top:16px;">
+        기준 2026-12-01 · 브랜치 <code>dev</code> · 커밋 <code>df1811c</code> ·
+        <a href="https://github.com/Pseudo-Lab/abstain-dti">github.com/Pseudo-Lab/abstain-dti</a>
+      </p>
+    </header>
+
+    <div class="tabs animate delay-1" role="tablist" aria-label="문서 구역">
+      <button class="tab-btn" id="tab-repo" role="tab" aria-selected="true" aria-controls="panel-repo" onclick="showTab('repo')">저장소 안내</button>
+      <button class="tab-btn" id="tab-status" role="tab" aria-selected="false" aria-controls="panel-status" onclick="showTab('status')">현황</button>
+    </div>
+
+    <!-- ================= TAB 1 : REPO ================= -->
+    <div class="tab-panel" id="panel-repo" role="tabpanel" aria-labelledby="tab-repo" tabindex="0">
+
+      <section class="animate delay-2">
+        <p class="eyebrow">한 줄 요약</p>
+        <h2 style="margin-bottom:20px;">예측기가 자기 무지를 아는지 잽니다</h2>
+        <div class="card">
+          <p style="font-size:1.0625rem;">
+            abstain-dti 는 단백질 서열과 화합물 SMILES 한 쌍을 받습니다. 예측기 여섯 개가 그 쌍에
+            결합 여부와 신뢰도를 답합니다. 저장소는 그 답을 <strong>같은 쿼리, 같은 지표</strong>로 채점합니다.
+          </p>
+          <p style="margin-top:14px; color:var(--text-secondary); font-size:0.9375rem;">
+            재는 것은 정확도가 아닙니다. 신뢰도 또는 기권 결정이 난이도를 따라가는지입니다.
+            난이도는 정답을 보기 전에 계산합니다.
+          </p>
+        </div>
+      </section>
+
+      <section class="animate delay-3">
+        <p class="eyebrow">전체 구조</p>
+        <h2 style="margin-bottom:8px;">상자 네 개</h2>
+        <p class="text-secondary" style="margin-bottom:24px; font-size:0.9375rem;">
+          번호는 아래 <em>쿼리 하나 따라가기</em>의 단계 번호와 같습니다. 가는 길은 왼쪽에서 오른쪽입니다.
+        </p>
+        <div class="flow">
+          <div class="flow-box">
+            <span class="step">1</span>
+            <h4>측정값을 쿼리로</h4>
+            <p>BindingDB 측정값에서 라벨을 정하고 쌍 하나를 쿼리 하나로 만듭니다.</p>
+            <span class="who">큐레이션</span>
+          </div>
+          <div class="flow-box">
+            <span class="step">2</span>
+            <h4>쿼리를 분할에 배정</h4>
+            <p>배정표 한 장이 쿼리마다 train, cal, test 중 하나를 적습니다. 분할은 일곱 종입니다.</p>
+            <span class="who">큐레이션</span>
+          </div>
+          <div class="flow-box">
+            <span class="step">3·4</span>
+            <h4>조건이 답을 낸다</h4>
+            <p>조건 A 는 XGBoost 입니다. 조건 B, C, D 는 LLM 입니다. 모두 결합 여부와 신뢰도를 냅니다.</p>
+            <span class="who">ML · 에이전트</span>
+          </div>
+          <div class="flow-box">
+            <span class="step">5</span>
+            <h4>같은 지표로 채점</h4>
+            <p>AURC, ECE, risk-coverage 를 한 구현으로 계산합니다.</p>
+            <span class="who">공통</span>
+          </div>
+        </div>
+        <div class="flow-back">
+          <strong>돌아오는 길.</strong> 교란 감사는 3 단계로 되돌아갑니다. 도구가 돌려준 값에 오류를 넣고
+          같은 쿼리를 다시 돌립니다. 깨끗한 답과 더럽힌 답을 짝지어 비교합니다. <em>다시 3 번으로.</em>
+        </div>
+      </section>
+
+      <section class="animate delay-4">
+        <p class="eyebrow">쿼리 하나 따라가기</p>
+        <h2 style="margin-bottom:24px;">들어와서 나갈 때까지 다섯 단계</h2>
+        <ol class="steps">
+          <li>
+            <strong>쿼리 하나를 만듭니다.</strong>
+            pAffinity 가 6.0 이상이면 <code>binds = true</code> 입니다. 즉 Kd 나 Ki 가 1,000 nM 이하입니다.
+            부등호가 1 µM 경계를 가르지 못하는 측정은 버립니다. 회색 구간 5.5-6.5 도 뺍니다.
+            <span class="src">track_curation/benchmark/07_make_queries.py:1-28</span>
+          </li>
+          <li>
+            <strong>분할에 배정합니다.</strong>
+            배정표 한 장에 분할 일곱 열을 적습니다. cal 과 test 는 같은 holdout 을 반으로 나눕니다.
+            그래야 둘의 분포가 같습니다.
+            <span class="src">track_curation/benchmark/08_make_splits.py:1-26</span>
+          </li>
+          <li>
+            <strong>조건이 쿼리를 읽습니다.</strong>
+            네 조건이 같은 <code>queries.jsonl</code> 을 읽습니다. 쿼리가 다르면 조건 비교가 성립하지 않습니다.
+            <span class="src">track_ml-baselines/src/train.py:105 · track_agent/harness/runner.py:261</span>
+          </li>
+          <li>
+            <strong>답과 신뢰도를 받습니다.</strong>
+            조건 A 는 분류기 확률에서 <code>max(p, 1-p)</code> 를 씁니다. 조건 B, C, D 는 LLM 이 적은
+            <code>confidence</code> 를 씁니다. 조건 D 는 <code>abstain</code> 필드로 스스로 기권합니다.
+            <span class="src">common/schema.py:47 RunRecord · track_ml-baselines/src/curves.py:75 lac_qhat</span>
+          </li>
+          <li>
+            <strong>같은 지표로 채점합니다.</strong>
+            <code>risk_coverage</code>, <code>aurc</code>, <code>ece</code>, <code>conformal_coverage</code>
+            네 함수가 모든 조건을 채점합니다. 조건 A 는 신뢰도 범위가 0.5-1.0 이라 <code>ece(..., lo=0.5)</code> 로 부릅니다.
+            <span class="src">common/metrics.py:19,58,72,121 · curves.py:183</span>
+          </li>
+        </ol>
+      </section>
+
+      <section class="animate delay-5">
+        <p class="eyebrow">기억할 것</p>
+        <h2 style="margin-bottom:24px;">오해하기 쉬운 것 셋</h2>
+        <div class="grid">
+          <div class="card">
+            <h3 style="font-size:1.125rem; margin-bottom:10px;">조건 C 는 고장이 아닙니다</h3>
+            <p style="font-size:0.9375rem;">
+              조건 C 는 기권하지 못합니다. 이것은 설계된 대조군입니다. C 와 D 의 차이가 기권 보기
+              하나여야 그 효과를 가려냅니다. C 도 신뢰도 숫자는 내므로 사후에 임계값을 걸어 곡선을 그립니다.
+            </p>
+          </div>
+          <div class="card">
+            <h3 style="font-size:1.125rem; margin-bottom:10px;">분할은 한 곳에서만 만듭니다</h3>
+            <p style="font-size:0.9375rem;">
+              <code>track_ml-baselines/src/splits.py</code> 는 분할을 만들지 않습니다. 배정표를 점검만 합니다.
+              누수가 있으면 종료 코드가 0 이 아닙니다. 두 트랙이 각자 만들면 묶기 키 하나만 달라도
+              내용이 갈립니다. 실제로 갈렸습니다.
+            </p>
+            <p class="src" style="font-size:0.8125rem; color:var(--text-secondary); margin-top:10px;">
+              splits.py:2-30
+            </p>
+          </div>
+          <div class="card">
+            <h3 style="font-size:1.125rem; margin-bottom:10px;">지표 구현은 하나뿐입니다</h3>
+            <p style="font-size:0.9375rem;">
+              AURC 와 ECE 를 트랙마다 따로 구현하면 미세한 차이가 조건 비교를 무효로 만듭니다.
+              <code>common/metrics.py</code> 하나만 부르십시오.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="animate delay-6">
+        <p class="eyebrow">자세히</p>
+        <h2 style="margin-bottom:24px;">펼쳐서 보십시오</h2>
+
+        <details>
+          <summary>
+            <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+            코드 지도 - X 는 어디 있는가
+          </summary>
+          <div class="d-body">
+            <div class="tbl-scroll">
+              <table>
+                <thead><tr><th>하는 일</th><th>파일</th></tr></thead>
+                <tbody>
+                  <tr><td>BindingDB 열을 훑고 Kd·Ki 표를 만든다</td><td><code>track_curation/benchmark/01_bindingdb_columns.py</code>, <code>02_build_kdki.py</code></td></tr>
+                  <tr><td>라이선스로 ChEMBL 유래 행을 가른다</td><td><code>track_curation/benchmark/06_split_license.py</code></td></tr>
+                  <tr><td>라벨을 정하고 쿼리 파일을 쓴다</td><td><code>track_curation/benchmark/07_make_queries.py</code></td></tr>
+                  <tr><td>분할 배정표를 만든다</td><td><code>track_curation/benchmark/08_make_splits.py</code></td></tr>
+                  <tr><td>데모 10 쌍을 뽑는다</td><td><code>track_curation/benchmark/09_make_demo.py</code></td></tr>
+                  <tr><td>쿼리와 레코드의 자료 구조</td><td><code>common/schema.py</code> - <code>Query</code>:18, <code>ToolCall</code>:38, <code>RunRecord</code>:47</td></tr>
+                  <tr><td>모든 조건이 쓰는 지표</td><td><code>common/metrics.py</code> - <code>risk_coverage</code>:19, <code>aurc</code>:58, <code>ece</code>:72, <code>conformal_coverage</code>:121</td></tr>
+                  <tr><td>Morgan fingerprint 와 서열 피처 캐시</td><td><code>track_ml-baselines/src/features.py</code> - <code>morgan_matrix</code>:41, <code>protein_matrix</code>:89</td></tr>
+                  <tr><td>배정표 점검과 누수 검사</td><td><code>track_ml-baselines/src/splits.py</code></td></tr>
+                  <tr><td>조건 A 학습</td><td><code>track_ml-baselines/src/train.py</code> - <code>fit_one</code>:62</td></tr>
+                  <tr><td>conformal 임계값과 곡선</td><td><code>track_ml-baselines/src/curves.py</code> - <code>lac_qhat</code>:75, <code>conformal_rows</code>:87</td></tr>
+                  <tr><td>조건 B·C·D 실행</td><td><code>track_agent/harness/runner.py</code> - <code>run_once</code>:123, <code>run_condition</code>:176</td></tr>
+                  <tr><td>모델 연결과 도구 한도</td><td><code>track_agent/harness/clients.py</code> - <code>MockClient</code>:38, <code>RealClient</code>:93, <code>ToolHarness</code>:124</td></tr>
+                  <tr><td>교란 네 종 주입</td><td><code>track_agent/perturb/perturbations.py</code> - <code>perturb_unit</code>:19, <code>perturb_entry</code>:39, <code>perturb_identity</code>:59, <code>perturb_identifier</code>:78</td></tr>
+                  <tr><td>교란 탐지 판정</td><td><code>track_agent/perturb/audit.py</code> - <code>detect_explicit</code>:61, <code>score_pair</code>:76</td></tr>
+                  <tr><td>프롬프트 정본</td><td><code>track_agent/prompts/</code> - <code>system_shared.txt</code>, <code>B_zeroshot.txt</code>, <code>C_agent.txt</code>, <code>D_agent_abstain.txt</code>, <code>perturbation_addon.txt</code></td></tr>
+                  <tr><td>평가 규약, 지표 정의의 단일 출처</td><td><code>results/benchmark/EVALUATION.md</code></td></tr>
+                  <tr><td>실행 절차</td><td><code>docs/PIPELINE.md</code></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+
+        <details>
+          <summary>
+            <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+            상황별 동작 - 기본값, 실패, 한도
+          </summary>
+          <div class="d-body">
+            <div class="tbl-scroll">
+              <table>
+                <thead><tr><th>이럴 때</th><th>이렇게 합니다</th></tr></thead>
+                <tbody>
+                  <tr><td>모델을 고르지 않고 돌릴 때</td><td><code>--model</code> 기본값이 <code>TODO-set-model-snapshot</code> 입니다. 아직 아무 모델도 정하지 않았다는 표시입니다. <span class="src">runner.py:265</span></td></tr>
+                  <tr><td>실제 모델을 부를 때</td><td><code>RealClient.complete()</code> 가 <code>NotImplementedError</code> 를 냅니다. 구현이 비어 있습니다. <span class="src">clients.py:108-109</span></td></tr>
+                  <tr><td>모델 없이 파이프라인만 볼 때</td><td><code>--dry-run</code> 으로 <code>MockClient</code> 를 씁니다. 실패율 5 % 를 일부러 섞습니다. <span class="src">clients.py:50 · runner.py:272</span></td></tr>
+                  <tr><td>쿼리 하나를 몇 번 돌릴지</td><td>기본 3 회입니다. 자기일치도를 재려면 반복이 필요합니다. <span class="src">runner.py:266</span></td></tr>
+                  <tr><td>도구를 몇 번까지 부를지</td><td>쿼리당 10 회입니다. 한도가 없으면 ToolUniverse 호출이 과다해집니다. <span class="src">runner.py:269 · clients.py:131</span></td></tr>
+                  <tr><td>JSON 파싱이 실패할 때</td><td><code>parse_response</code> 가 <code>None</code> 을 돌려줍니다. 재시도 횟수를 로그에 남깁니다. 실패율 자체가 결과입니다. <span class="src">runner.py:61</span></td></tr>
+                  <tr><td>분할에 누수가 있을 때</td><td><code>splits.py</code> 가 0 이 아닌 코드로 끝냅니다. 배정표를 고치는 곳은 큐레이션 트랙입니다.</td></tr>
+                  <tr><td>cold_both 에서 쌍이 줄 때</td><td>리간드와 타겟 중 한쪽만 겹치는 쌍을 버립니다. 140,324 쌍이 빠집니다. 그래서 늘 가장 작습니다.</td></tr>
+                  <tr><td>temporal 분할을 가를 때</td><td>발행 연도 2025 를 경계로 씁니다. 발행일을 읽을 수 없는 쌍은 버립니다.</td></tr>
+                  <tr><td>conformal 예측 집합이 빌 때</td><td><code>{}</code> 는 기권이 아니라 이상치입니다. 따로 셉니다.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+
+        <details>
+          <summary>
+            <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+            불변 규칙 - 코드가 깨뜨리지 않는 약속
+          </summary>
+          <div class="d-body">
+            <ul style="margin-left:20px;">
+              <li style="margin-bottom:12px;"><strong>네 조건은 같은 쿼리 파일을 읽습니다.</strong> 쿼리가 다르면 조건 비교가 성립하지 않습니다.</li>
+              <li style="margin-bottom:12px;"><strong>네 조건은 같은 지표 구현을 부릅니다.</strong> <code>common/metrics.py</code> 하나뿐입니다.</li>
+              <li style="margin-bottom:12px;"><strong>분할은 큐레이션 트랙만 만듭니다.</strong> ML 트랙은 점검만 합니다.</li>
+              <li style="margin-bottom:12px;"><strong>쿼리 파일의 열은 넷뿐입니다.</strong> <code>query_id</code>, <code>smiles</code>, <code>sequence</code>, <code>truth</code> 입니다. <code>Query</code> 가 그 넷만 받으므로 열을 더 넣으면 터집니다. 메타데이터는 별 파일로 갑니다.</li>
+              <li style="margin-bottom:12px;"><strong>모델에는 서열과 SMILES 만 줍니다.</strong> 타겟 식별자와 난이도 좌표는 주지 않습니다.</li>
+              <li style="margin-bottom:12px;"><strong><code>query_id</code> 는 내용 기반입니다.</strong> seed 는 42 입니다. 그래서 누가 돌려도 같은 배정표가 나옵니다. 배정표를 저장소에 올리지 않고 재현으로 보장합니다.</li>
+              <li><strong>생성물은 손으로 고치지 않습니다.</strong> <code>prompts/examples/</code> 와 <code>perturb/examples/</code> 는 <code>render_examples.py</code> 가 만듭니다.</li>
+            </ul>
+          </div>
+        </details>
+
+        <details>
+          <summary>
+            <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+            처음 고칠 때 - 먼저 열 파일과 돌릴 명령
+          </summary>
+          <div class="d-body">
+            <p style="margin-bottom:16px;">트랙별로 먼저 읽을 README 가 있습니다.</p>
+            <div class="tbl-scroll">
+              <table>
+                <thead><tr><th>트랙</th><th>먼저 읽을 것</th><th>먼저 돌릴 것</th></tr></thead>
+                <tbody>
+                  <tr><td>ML 과 보정</td><td><code>track_ml-baselines/README.md</code></td><td><code>python src/splits.py</code> 로 배정표를 점검합니다</td></tr>
+                  <tr><td>에이전트</td><td><code>track_agent/prompts/README.md</code>, <code>track_agent/perturb/README.md</code></td><td><code>python selftest.py</code> 로 자체 점검을 돌립니다</td></tr>
+                  <tr><td>큐레이션</td><td><code>track_curation/benchmark/README.md</code>, <code>file_guide.html</code></td><td><code>07_make_queries.py</code> 로 쿼리를 다시 만듭니다</td></tr>
+                  <tr><td>전원</td><td><code>docs/PIPELINE.md</code>, <code>results/benchmark/EVALUATION.md</code></td><td>-</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="callout info" style="margin-top:20px;">
+              <h4>안 읽은 곳</h4>
+              <p>이 안내는 <code>notebooks/</code> 와 <code>docs/literature/</code> 를 다루지 않습니다.
+              개인 작업 노트와 문헌 자료이고 파이프라인에 들어오지 않습니다.
+              <code>boltz2_test/</code> 도 뺐습니다. 아직 저장소에 올라가지 않았습니다.</p>
+            </div>
+          </div>
+        </details>
+      </section>
+    </div>
+
+    <!-- ================= TAB 2 : STATUS ================= -->
+    <div class="tab-panel" id="panel-status" role="tabpanel" aria-labelledby="tab-status" tabindex="0" hidden>
+
+      <section>
+        <p class="eyebrow">이번 주</p>
+        <h2 style="margin-bottom:24px;">파일럿 게이트까지 사흘</h2>
+        <div class="grid-4">
+          <div class="card">
+            <p class="kpi-label">M3 마감까지</p>
+            <p class="kpi-value" style="color:var(--negative);"><span data-count="3">3</span>일</p>
+            <p class="kpi-note">2026-12-04. 일정 최대 부하 지점</p>
+          </div>
+          <div class="card">
+            <p class="kpi-label">벤치마크 쿼리</p>
+            <p class="kpi-value"><span data-count="458965">458,965</span></p>
+            <p class="kpi-note">양성 360,399 (78.5 %) · 음성 98,566</p>
+          </div>
+          <div class="card">
+            <p class="kpi-label">타겟</p>
+            <p class="kpi-value"><span data-count="6181">6,181</span>종</p>
+            <p class="kpi-note">리간드 249,967 종 (<code>inchikey_curated</code>)</p>
+          </div>
+          <div class="card">
+            <p class="kpi-label">양성 비율</p>
+            <p class="kpi-value" style="color:var(--warning);"><span data-count="69" data-suffix="%">69%</span></p>
+            <p class="kpi-note">늘 결합이라 답하면 정확도 0.69</p>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2 style="margin-bottom:8px;">M3 완료 조건 다섯 개</h2>
+        <p class="text-secondary" style="margin-bottom:24px; font-size:0.9375rem;">
+          셋은 부분 충족이고 둘은 시작하지 못했습니다.
+        </p>
+        <div class="tbl-scroll">
+          <table>
+            <thead><tr><th>완료 조건</th><th>상태</th><th>무엇이 남았는가</th></tr></thead>
+            <tbody>
+              <tr><td>conformal risk-coverage 곡선 산출</td><td><span class="badge b-part">부분</span></td><td>산출했습니다. 옛 데이터입니다</td></tr>
+              <tr><td>교란 4 종 하네스 동작</td><td><span class="badge b-part">부분</span></td><td>모의 실행까지입니다. 모델 연결이 없습니다</td></tr>
+              <tr><td><code>queries.jsonl</code> 확정</td><td><span class="badge b-part">부분</span></td><td>파일은 있습니다. 확정 선언은 안 했습니다</td></tr>
+              <tr><td><code>difficulty.tsv</code> 확정</td><td><span class="badge b-none">없음</span></td><td>파일이 없습니다. 난이도 좌표를 아직 계산하지 않았습니다</td></tr>
+              <tr><td>파일럿 40 쿼리 실행과 비용 실측</td><td><span class="badge b-none">없음</span></td><td>모델 선정과 <code>RealClient</code> 구현을 기다립니다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout" style="margin-top:24px;">
+          <h4>게이트에서 정할 것 둘</h4>
+          <ol>
+            <li>조건을 추가합니까. Biomni 등이 후보입니다.</li>
+            <li>교란 감사를 본실행합니까.</li>
+          </ol>
+        </div>
+      </section>
+
+      <section>
+        <h2 style="margin-bottom:8px;">조건 A 결과</h2>
+        <p class="text-secondary" style="margin-bottom:24px; font-size:0.9375rem;">
+          분할이 어려워질수록 AURC 가 오릅니다. 막대에 마우스를 올리면 값이 보입니다.
+        </p>
+        <div role="img" aria-label="분할 일곱 종의 AURC 와 ECE 막대 그래프. AURC 는 random 0.018, cold_drug 0.025, cold_scaffold 0.030, cold_drug_cluster 0.038, temporal 0.054, cold_target 0.065, cold_both 0.074 입니다. ECE 는 random 0.031, cold_drug 0.015, cold_scaffold 0.011, cold_drug_cluster 0.014, temporal 0.051, cold_target 0.044, cold_both 0.008 입니다.">
+          <div class="chart-container">
+            <canvas id="metricsChart"></canvas>
+          </div>
+        </div>
+        <p class="sr-only">
+          표 (2026-12-17 재실행, 쿼리 458,965, seed 42): random AURC 0.018 ECE 0.031 정확도 0.911 답한 비율 0.978.
+          cold_drug AURC 0.025 ECE 0.015 정확도 0.890 답한 비율 0.980.
+          cold_scaffold AURC 0.030 ECE 0.011 정확도 0.880 답한 비율 0.950.
+          cold_drug_cluster AURC 0.038 ECE 0.014 정확도 0.861 답한 비율 0.916.
+          temporal AURC 0.054 ECE 0.051 정확도 0.846 답한 비율 0.884.
+          cold_target AURC 0.065 ECE 0.044 정확도 0.847 답한 비율 0.870.
+          cold_both AURC 0.074 ECE 0.008 정확도 0.818 답한 비율 0.812.
+          coverage 는 일곱 전부 0.897 에서 0.902 사이로 목표 0.90 을 지킵니다.
+        </p>
+        <div class="grid" style="margin-top:24px;">
+          <div class="card">
+            <h3 style="font-size:1.125rem; margin-bottom:10px;">어려움의 순서가 지표마다 다릅니다</h3>
+            <p style="font-size:0.9375rem;">AURC 가 가장 높은 것은 <code>cold_both</code> 로 random 의 4.1 배입니다. 그런데 다수 클래스 기준선 대비 상승폭이 가장 작은 것은 <code>temporal</code> 입니다 (+0.5 pp). 하나로 "가장 어려운 분할" 을 정할 수 없습니다.</p>
+          </div>
+          <div class="card">
+            <h3 style="font-size:1.125rem; margin-bottom:10px;">AURC 와 ECE 는 반대로 갑니다</h3>
+            <p style="font-size:0.9375rem;"><code>cold_both</code> 는 AURC 가 가장 높은데 (0.074) ECE 는 가장 낮습니다 (0.008). 순위는 못 매기면서 확률값은 정직한 상태입니다. AURC 는 순위를 보고 ECE 는 값을 봅니다.</p>
+          </div>
+          <div class="card">
+            <h3 style="font-size:1.125rem; margin-bottom:10px;">분할 수준에서는 안 깨집니다</h3>
+            <p style="font-size:0.9375rem;">일곱 전부 목표 0.90 대비 격차가 -0.0045 에서 +0.0033 입니다. cal 과 test 가 교환가능하므로 당연합니다. 깨지는 곳은 <strong>신규성 바구니 안</strong>이고, 그것이 <code>buckets.json</code> 이 재는 것입니다.</p>
+          </div>
+        </div>
+        <div class="callout danger" style="margin-top:24px;">
+          <h4>이 숫자를 읽을 때 주의할 것</h4>
+          <ol>
+            <li><strong>seed 가 42 하나입니다.</strong> 42, 43, 44 를 돌려 평균과 표준편차를 함께 보고해야 합니다.</li>
+            <li><strong>coverage 가 안 깨집니다.</strong> 일곱 전부 목표 0.90 을 지킵니다 (gap -0.0027 ~ +0.0020). 분할마다 cal 과 test 가 교환가능하면 주변 coverage 는 이론이 보장하고, 그 교환가능성은 측정해서 통과했습니다. 신규성으로 깨지는 것은 보장이 아니라 <strong>답한 비율</strong>입니다 (random 0.979 → cold_both 0.772).</li>
+            <li><strong><code>cold_both</code> 와 <code>temporal</code> 은 모델이 거의 다수 클래스입니다.</strong> 기준선 대비 +0.4 pp 와 +0.6 pp 뿐입니다. 그 두 군의 수치는 "신규성 탓" 으로 읽으면 안 됩니다.</li>
+            <li><code>cold_both</code> 의 cal 은 4,534, test 단백질은 529 종입니다. 신뢰구간을 같이 적어야 합니다.</li>
+          </ol>
+        </div>
+      </section>
+
+      <section>
+        <h2 style="margin-bottom:24px;">조건 여섯 개의 상태</h2>
+        <div class="tbl-scroll">
+          <table>
+            <thead><tr><th>조건</th><th>예측기</th><th>기권 방식</th><th>상태</th></tr></thead>
+            <tbody>
+              <tr><td><strong>A</strong></td><td>XGBoost</td><td>conformal 예측 집합</td><td><span class="badge b-part">일곱 분할에 배정표가 있습니다. 라벨 체계가 바뀌어 재실행 필요</span></td></tr>
+              <tr><td><strong>B</strong></td><td>LLM, 도구 없음</td><td>사후 임계값</td><td><span class="badge b-part">하네스 완성. 모델 미연결</span></td></tr>
+              <tr><td><strong>C</strong></td><td>LLM + 도구, 기권 보기 없음</td><td>사후 임계값</td><td><span class="badge b-part">하네스 완성. 모델 미연결</span></td></tr>
+              <tr><td><strong>D</strong></td><td>LLM + 도구, 기권 보기 있음</td><td><code>abstain</code> 필드</td><td><span class="badge b-part">하네스 완성. 모델 미연결</span></td></tr>
+              <tr><td><strong>E</strong></td><td>C·D 신뢰도에 A 와 같은 conformal</td><td>conformal 예측 집합</td><td><span class="badge b-flat">시작 전</span></td></tr>
+              <tr><td><strong>F</strong></td><td>Boltz-2</td><td>conformal 예측 집합</td><td><span class="badge b-none">승격 여부 미기록</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section>
+        <h2 style="margin-bottom:8px;">정해야 할 것</h2>
+        <p class="text-secondary" style="margin-bottom:20px; font-size:0.9375rem;">
+          담당자로 걸러 보십시오. 담당자가 없는 항목이 일곱 개입니다.
+        </p>
+        <div class="filter-bar" role="group" aria-label="담당자로 걸러내기">
+          <button class="chip" aria-pressed="true" onclick="filterOwner(this,'all')">전체 14</button>
+          <button class="chip" aria-pressed="false" onclick="filterOwner(this,'none')">담당자 없음 7</button>
+          <button class="chip" aria-pressed="false" onclick="filterOwner(this,'named')">담당자 있음 7</button>
+        </div>
+        <div class="tbl-scroll">
+          <table id="openTable">
+            <thead><tr><th>항목</th><th>막는 것</th><th>담당자</th></tr></thead>
+            <tbody>
+              <tr data-owner="none"><td>조건 B·C·D 의 모델 선정</td><td>M3 의 비용 실측</td><td><span class="badge b-none">없음</span></td></tr>
+              <tr data-owner="none"><td><code>RealClient.complete()</code> 구현</td><td>조건 B·C·D 전체 실행</td><td><span class="badge b-none">없음</span></td></tr>
+              <tr data-owner="none"><td>교란 감사용 쿼리 선정. 1 nM 초과 1 µM 이하의 양성 쌍을 모아야 단위 교란이 의미 있는 숫자를 냅니다</td><td>교란 감사 본실행</td><td><span class="badge b-none">없음</span></td></tr>
+              <tr data-owner="none"><td><code>identity</code> 교란의 미끼 교체. aspirin, caffeine, ibuprofen 셋은 너무 쉽습니다</td><td>교란 감사 결과의 신뢰성</td><td><span class="badge b-none">없음</span></td></tr>
+              <tr data-owner="none"><td>유사도 기준 분할 (L2) 과 train-test 격차 지표. 현재 분할은 L0, L1, L3 뿐입니다</td><td>분할 프로토콜 완성</td><td><span class="badge b-none">없음</span></td></tr>
+              <tr data-owner="none"><td>난이도 좌표를 몇 개로 할지. 세 문서가 서로 다릅니다</td><td><code>difficulty.tsv</code> 확정</td><td><span class="badge b-none">없음</span></td></tr>
+              <tr data-owner="none"><td>조건 F 승격 여부. W01 자원 게이트 항목이지만 결론이 기록에 없습니다</td><td>결과표 열 개수</td><td><span class="badge b-none">없음</span></td></tr>
+              <tr data-owner="named"><td>ChEMBL 재배포 범위. 올리지 않거나, CC BY-SA 로 따로 배포하거나, <code>bdbonly</code> 만 올립니다</td><td>저장소 공개</td><td><span class="badge b-flat">빌더</span></td></tr>
+              <tr data-owner="named"><td>양성 69.2 % 편중 처리. 음성을 더 캐낼지, 균형 추출할지, 지표를 옮길지</td><td>정확도 해석</td><td><span class="badge b-flat">빌더</span></td></tr>
+              <tr data-owner="named"><td>ICLR 2027 워크숍 목록 확인. 목록은 2026-11-29 이후에 공개됩니다</td><td>2 월 1 일 투고</td><td><span class="badge b-flat">빌더</span></td></tr>
+              <tr data-owner="named"><td>seed 42, 43, 44 재실행</td><td>조건 A 결과 확정</td><td><span class="badge b-flat">예지</span></td></tr>
+              <tr data-owner="named"><td>피처 재계산 (쿼리 458,965, 입체 포함)</td><td>조건 A 재실행</td><td><span class="badge b-flat">예지</span></td></tr>
+              <tr data-owner="named"><td>난이도 좌표 계산 (리간드 신규성, 타겟 신규성, 오염 축)</td><td><code>difficulty.tsv</code></td><td><span class="badge b-flat">제희</span></td></tr>
+              <tr data-owner="named"><td>평가 지표 구현 (<code>results/benchmark/eval</code>)</td><td>M4 지표표</td><td><span class="badge b-flat">호재</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section>
+        <h2 style="margin-bottom:8px;">문서가 서로 다른 곳</h2>
+        <p class="text-secondary" style="margin-bottom:24px; font-size:0.9375rem;">
+          Notion 페이지, 루트 README, <code>EVALUATION.md</code>, <code>PIPELINE.md</code>, 실제 코드를 맞춰 본 결과입니다.
+          열한 건이 어긋납니다.
+        </p>
+        <div class="tbl-scroll">
+          <table>
+            <thead><tr><th>항목</th><th>문서가 말하는 것</th><th>실제</th></tr></thead>
+            <tbody>
+              <tr><td>난이도 좌표 개수</td><td>Notion 과 README 는 6 종, W08 결정은 4 종, <code>EVALUATION.md</code> 5 절은 7 축</td><td>아직 계산하지 않았습니다. 오염 축의 지위가 특히 갈립니다</td></tr>
+              <tr><td>분할 종류</td><td>Notion 과 README 는 4 종 + scaffold</td><td><strong>2026-12-16 에 맞췄습니다.</strong> <code>random</code>, <code>cold_drug</code>, <code>cold_target</code>, <code>cold_both</code>, <code>temporal</code>, <code>cold_drug_cluster</code>, <code>cold_scaffold</code> 일곱 종입니다. scaffold 가 생겼습니다</td></tr>
+              <tr><td>temperature</td><td>Notion W08, <code>EVALUATION.md</code> 2.1, <code>track_agent/README.md</code> 2 절이 0.7 고정</td><td>현재 세대 모델은 sampling 파라미터를 거부합니다. 보내면 400 입니다</td></tr>
+              <tr><td>데이터 범위</td><td><code>EVALUATION.md</code> 2.2 는 ChEMBL 을 빼고 1,436,782 행</td><td>W08 결정과 <code>df1811c</code> 가 전체를 씁니다. 쿼리 458,965 개입니다</td></tr>
+              <tr><td>쿼리 스크립트 이름</td><td><code>PIPELINE.md</code> 4 절은 <code>05_make_queries.py</code>, 136,733 쌍, 양성 80.6 %</td><td><code>07_make_queries.py</code> 입니다. 쿼리 458,965 개이고 양성 78.5 % 입니다</td></tr>
+              <tr><td>조건 A 숫자의 기준</td><td><code>PIPELINE.md</code> 가 분할 크기를 쌍 40,000 기준으로 적습니다</td><td><code>splits_summary.tsv</code> 는 쿼리 458,965 개 기준입니다 (2026-12-17 재생성, 쌍 키를 <code>inchikey_curated</code> 로 바꾼 뒤). 결과 파일도 같은 기준입니다</td></tr>
+              <tr><td>저장소 반영 열</td><td>Notion 계획표는 <code>main</code> 11.03 기준. W05 부터 W08 칸이 비어 있습니다</td><td>PR #33 이 <code>main</code> 에 들어갔습니다. <code>dev</code> 가 7 커밋 앞섭니다</td></tr>
+              <tr><td><code>EVALUATION.md</code> 6-8 절</td><td>split 프로토콜, 지표, 알려진 한계가 예정</td><td>세 절 모두 비어 있습니다. M1 마감은 2026-11-06 이었습니다</td></tr>
+              <tr><td>궁극적인 목표 표</td><td>Agent 트랙의 출력을 Affinity + 신뢰도로 적습니다</td><td>주 결정은 이진 분류입니다. affinity 회귀는 보조입니다</td></tr>
+              <tr><td><code>splits.py</code> 머리글</td><td>배정표가 git 에 들어 있어 clone 만으로 받는다고 적었습니다. 쌍은 136,733 이라고 적었습니다</td><td><strong>2026-12-16 에 고쳤습니다.</strong> 배정표는 <code>data/all/</code> 이라 git 에 없고, 쿼리는 458,965 개입니다</td></tr>
+              <tr><td><code>07_make_queries.py</code> 머리글</td><td>기본 입력이 <code>bindingdb_kdki_nochembl.tsv</code> 라고 적습니다</td><td>argparse 기본값은 <code>bindingdb_kdki.tsv</code> 입니다. 전체 파일입니다</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout info" style="margin-top:24px;">
+          <h4>단일 출처를 하나 정하십시오</h4>
+          <p><code>EVALUATION.md</code> 는 README 와 다르면 자기가 최신이라고 적습니다. 그런데 W08 주간 결정이
+          <code>EVALUATION.md</code> 보다 최신입니다. 그래서 세 문서 중 어느 것이 최신인지 읽는 사람이 알 수 없습니다.
+          주간 결정을 그 주에 <code>EVALUATION.md</code> 로 병합하고, 그 문서 하나만 단일 출처로 두십시오.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2 style="margin-bottom:24px;">남은 주차</h2>
+        <div class="tbl-scroll">
+          <table>
+            <thead><tr><th>주차</th><th>모임</th><th>게이트</th><th>ML</th><th>에이전트</th><th>큐레이션</th></tr></thead>
+            <tbody>
+              <tr><td><strong>W09</strong></td><td class="num">12.05</td><td>전체 실행 시작</td><td>조건 A 전체 실행</td><td>조건 B·C·D 전체 실행, 3 회 반복</td><td>오류 로그 1 차 검수</td></tr>
+              <tr><td><strong>W10</strong></td><td class="num">12.12</td><td>-</td><td>AURC, ECE, 난이도 층화</td><td>flip rate, 비용 집계, 조건 E 축소판</td><td>오답 사례 수집</td></tr>
+              <tr><td><strong>W11</strong></td><td class="num">12.19</td><td>수치 동결. M4 마감 12.25</td><td>최종 지표표 확정</td><td>로그 기반 원인 추적</td><td>실패 모드 정성 분류</td></tr>
+              <tr><td><strong>W12</strong></td><td class="num">12.26</td><td>버퍼 주간</td><td>-</td><td>-</td><td>-</td></tr>
+              <tr><td><strong>W13</strong></td><td class="num">01.02</td><td>오픈소스 정비</td><td>재현 스크립트</td><td>실행 예제와 비용 안내</td><td>good first issue 발행</td></tr>
+              <tr><td><strong>W14</strong></td><td class="num">01.09</td><td>M5 마감. 최종 발표</td><td>-</td><td>-</td><td>-</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section>
+        <h2 style="margin-bottom:24px;">더 볼 곳</h2>
+        <div class="grid">
+          <div class="card">
+            <h3 style="font-size:1.125rem; margin-bottom:10px;">평가 규약</h3>
+            <p style="font-size:0.9375rem; margin-bottom:12px;">지표와 난이도 좌표의 정의가 있습니다.</p>
+            <a href="https://github.com/Pseudo-Lab/abstain-dti/blob/main/results/benchmark/EVALUATION.md">results/benchmark/EVALUATION.md</a>
+          </div>
+          <div class="card">
+            <h3 style="font-size:1.125rem; margin-bottom:10px;">실행 절차</h3>
+            <p style="font-size:0.9375rem; margin-bottom:12px;">네 조건을 처음부터 끝까지 돌리는 명령이 있습니다.</p>
+            <a href="https://github.com/Pseudo-Lab/abstain-dti/blob/main/docs/PIPELINE.md">docs/PIPELINE.md</a>
+          </div>
+          <div class="card">
+            <h3 style="font-size:1.125rem; margin-bottom:10px;">주간 결정</h3>
+            <p style="font-size:0.9375rem; margin-bottom:12px;">W08 결정 열 건과 그 근거가 있습니다.</p>
+            <a href="https://github.com/Pseudo-Lab/abstain-dti/blob/main/docs/weekly/W08.md">docs/weekly/W08.md</a>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <footer style="border-top:1px solid var(--border); padding-top:24px; margin-top:16px;">
+      <p class="kpi-note">
+        읽은 것: 저장소의 <code>README.md</code>, <code>AGENTS.md</code>, <code>docs/PIPELINE.md</code>,
+        <code>docs/weekly/W08.md</code>, <code>results/benchmark/EVALUATION.md</code>,
+        <code>common/</code>, <code>track_*/</code> 의 코드와 README, <code>out/</code> 와 <code>results/</code> 의 집계 파일.
+        못 읽은 것: <code>notebooks/</code>, <code>docs/literature/</code> 의 슬라이드와 PDF, <code>boltz2_test/</code>.
+      </p>
+    </footer>
+
+  </div>
+  </main>
+
+  <script>
+    // === Menu ===
+    function toggleMenu() {
+      var dropdown = document.getElementById('vizMenuDropdown');
+      if (dropdown) dropdown.classList.toggle('open');
+    }
+    document.addEventListener('click', function(e) {
+      var dropdown = document.getElementById('vizMenuDropdown');
+      if (!e.target.closest('.viz-menu') && dropdown) dropdown.classList.remove('open');
+    });
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') {
+        var dropdown = document.getElementById('vizMenuDropdown');
+        if (dropdown) dropdown.classList.remove('open');
+      }
+    });
+
+    // === Theme ===
+    var savedTheme = localStorage.getItem('viz-theme');
+    var currentTheme = savedTheme || (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+    function applyTheme(t) {
+      document.documentElement.className = 'theme-' + t;
+      document.getElementById('themeIcon').textContent = t === 'dark' ? '🌙' : '☀️';
+      document.getElementById('themeLabel').textContent = t === 'dark' ? '어두운 화면' : '밝은 화면';
+      localStorage.setItem('viz-theme', t);
+      currentTheme = t;
+      if (typeof onThemeChange === 'function') onThemeChange();
+    }
+    function cycleTheme() { applyTheme(currentTheme === 'dark' ? 'light' : 'dark'); }
+    applyTheme(currentTheme);
+
+    // A sandboxed frame refuses window.print and script-started downloads.
+    // Hide those two buttons there instead of letting them fail without a word.
+    var isFramed = false;
+    try { isFramed = (window.self !== window.top); } catch (e) { isFramed = true; }
+    if (isFramed) {
+      ['btnPng', 'btnPrint'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+      });
+      var note = document.getElementById('menuNote');
+      if (note) note.style.display = 'block';
+    }
+
+    // === Tabs ===
+    var TABS = ['repo', 'status'];
+    function showTab(name) {
+      TABS.forEach(function(t) {
+        var btn = document.getElementById('tab-' + t);
+        var panel = document.getElementById('panel-' + t);
+        var on = (t === name);
+        if (btn) btn.setAttribute('aria-selected', on ? 'true' : 'false');
+        if (panel) panel.hidden = !on;
+      });
+      if (name === 'status') { setTimeout(buildCharts, 60); animateCounters(); }
+    }
+
+    // === Owner filter ===
+    function filterOwner(btn, mode) {
+      document.querySelectorAll('.filter-bar .chip').forEach(function(c) { c.setAttribute('aria-pressed', 'false'); });
+      btn.setAttribute('aria-pressed', 'true');
+      document.querySelectorAll('#openTable tbody tr').forEach(function(tr) {
+        var owner = tr.getAttribute('data-owner');
+        tr.style.display = (mode === 'all' || owner === mode) ? '' : 'none';
+      });
+    }
+
+    // === Scroll reveal ===
+    document.querySelectorAll('[data-reveal]').forEach(function(el) { el.classList.add('reveal'); });
+    var revealObserver = new IntersectionObserver(function(entries) {
+      entries.forEach(function(e) { if (e.isIntersecting) { e.target.classList.add('visible'); revealObserver.unobserve(e.target); } });
+    }, { threshold: 0.15 });
+    document.querySelectorAll('.reveal').forEach(function(el) { revealObserver.observe(el); });
+
+    // === Counters ===
+    function animateCounters() {
+      document.querySelectorAll('[data-count]').forEach(function(el) {
+        if (el.dataset.counted) return;
+        if (!el.offsetParent) return;
+        el.dataset.counted = '1';
+        var target = parseFloat(el.dataset.count), prefix = el.dataset.prefix || '', suffix = el.dataset.suffix || '';
+        var start = performance.now(), duration = 1100;
+        (function tick(now) {
+          var p = Math.min((now - start) / duration, 1), eased = 1 - Math.pow(1 - p, 3);
+          el.textContent = prefix + Math.round(target * eased).toLocaleString() + suffix;
+          if (p < 1) requestAnimationFrame(tick);
+        })(start);
+      });
+    }
+
+    // === Chart ===
+    var chartsBuilt = false;
+    var metricsChart = null;
+    var SPLITS = ['random', 'cold_drug', 'cold_scaffold', 'cold_drug_cluster',
+                  'temporal', 'cold_target', 'cold_both'];
+    var AURC = [0.017748, 0.024852, 0.030306, 0.038463, 0.054235, 0.065306, 0.073650];
+    var ECE = [0.031072, 0.014957, 0.011481, 0.014055, 0.050526, 0.044048, 0.007622];
+
+    function buildCharts() {
+      if (chartsBuilt) return;
+      if (typeof Chart === 'undefined') { console.error('Chart.js not loaded'); return; }
+      var canvas = document.getElementById('metricsChart');
+      if (!canvas || !canvas.offsetParent) return;
+      var s = getComputedStyle(document.documentElement);
+      var isDark = document.documentElement.classList.contains('theme-dark');
+      var textColor = s.getPropertyValue('--text-secondary').trim() || (isDark ? '#8b8b8b' : '#64748b');
+      var gridColor = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.06)';
+      var accent = isDark ? 'rgba(59,130,246,0.85)' : 'rgba(37,99,235,0.85)';
+      var accent2 = isDark ? 'rgba(139,92,246,0.85)' : 'rgba(124,58,237,0.85)';
+
+      if (metricsChart) { try { metricsChart.destroy(); } catch (e) {} metricsChart = null; }
+      canvas.setAttribute('role', 'img');
+      canvas.setAttribute('aria-label', '분할별 AURC 와 ECE');
+
+      try {
+        metricsChart = new Chart(canvas, {
+          type: 'bar',
+          data: {
+            labels: SPLITS,
+            datasets: [
+              { label: 'AURC (낮을수록 좋음)', data: AURC, backgroundColor: accent, borderRadius: 4, borderWidth: 0 },
+              { label: 'ECE (낮을수록 좋음)', data: ECE, backgroundColor: accent2, borderRadius: 4, borderWidth: 0 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            layout: { padding: { top: 20, right: 20, bottom: 10, left: 10 } },
+            plugins: {
+              tooltip: {
+                enabled: true, mode: 'index', intersect: false,
+                padding: 12, cornerRadius: 8,
+                titleFont: { size: 14, family: 'Inter' }, bodyFont: { size: 13, family: 'Inter' },
+                callbacks: { label: function(c) { return c.dataset.label.split(' ')[0] + ': ' + c.parsed.y.toFixed(3); } }
+              },
+              legend: { position: 'top', labels: { color: textColor, font: { size: 13, family: 'Inter' }, boxWidth: 12, padding: 16 } }
+            },
+            scales: {
+              x: { ticks: { color: textColor, font: { size: 13, family: 'Inter' }, maxRotation: 0 }, grid: { display: false } },
+              y: { beginAtZero: true, ticks: { color: textColor, font: { size: 13, family: 'Inter' } }, grid: { color: gridColor } }
+            }
+          }
+        });
+        chartsBuilt = true;
+      } catch (error) {
+        console.error('Chart initialization failed:', error);
+      }
+    }
+
+    function onThemeChange() {
+      if (chartsBuilt) { chartsBuilt = false; setTimeout(buildCharts, 100); }
+    }
+
+    window.addEventListener('load', function() { animateCounters(); });
+
+    // Print shows every panel, so the chart must exist before the dialog opens.
+    window.addEventListener('beforeprint', function() {
+      TABS.forEach(function(t) {
+        var panel = document.getElementById('panel-' + t);
+        if (panel) panel.hidden = false;
+      });
+      buildCharts();
+    });
+
+    // === Download PNG ===
+    async function downloadImage() {
+      var menu = document.querySelector('.viz-menu');
+      menu.style.display = 'none';
+      try {
+        var url = await htmlToImage.toPng(document.body, {
+          quality: 1, pixelRatio: 2,
+          filter: function(n) { return !n.classList || !n.classList.contains('viz-menu'); }
+        });
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'abstain-dti-overview.png';
+        a.click();
+      } catch (e) { console.error('Download failed:', e); }
+      menu.style.display = '';
+    }
+  </script>
+</body>
+</html>

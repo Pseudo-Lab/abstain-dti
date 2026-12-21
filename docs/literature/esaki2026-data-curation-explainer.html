@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="ko" class="theme-light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>데이터 큐레이션 두 기둥</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script>Chart.defaults.animation = false;</script>
+  <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { interpolate-size: allow-keywords; }
+
+    /* layout idea: one reading column, three depth tabs, one figure per tab */
+    :root, html.theme-light {
+      --bg: #F7F6F2; --surface: #FFFFFF; --surface-hover: #F1EFE9;
+      --border: rgba(30, 41, 59, 0.10);
+      --text: #1B2430; --text-secondary: #5B6472;
+      --accent: #1F6F8B; --accent-secondary: #99582A;
+      --positive: #2E7D4F; --negative: #B3261E; --warning: #B7791F;
+      --pillar-a: #1F6F8B; --pillar-b: #99582A;
+      color-scheme: light;
+    }
+    html.theme-dark, :root[data-theme="dark"] {
+      --bg: #0F1419; --surface: #171D24; --surface-hover: #1F2730;
+      --border: rgba(226, 232, 240, 0.10);
+      --text: #E6E9EE; --text-secondary: #9AA4B2;
+      --accent: #5FB3CF; --accent-secondary: #D39A5C;
+      --positive: #4FBF7C; --negative: #F28B82; --warning: #E0B256;
+      --pillar-a: #5FB3CF; --pillar-b: #D39A5C;
+      color-scheme: dark;
+    }
+
+    body {
+      font-family: 'Noto Sans KR', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg); color: var(--text);
+      line-height: 1.7; -webkit-font-smoothing: antialiased;
+      transition: background 0.3s, color 0.3s;
+      scrollbar-gutter: stable;
+    }
+    h1, h2, h3, h4 { color: var(--text); letter-spacing: -0.02em; line-height: 1.2; text-wrap: balance; }
+    h1 { font-size: 2.6rem; font-weight: 700; }
+    h2 { font-size: 2rem; font-weight: 600; }
+    h3 { font-size: 1.5rem; font-weight: 500; }
+    p, li, td, th, span, label, figcaption { font-weight: 400; color: var(--text); }
+    .text-secondary { color: var(--text-secondary); }
+    a { color: var(--accent); }
+    code { font-family: 'Inter', ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; background: var(--surface-hover); padding: 0 5px; border-radius: 4px; }
+
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 48px 20px 96px; }
+    header.hero { margin-bottom: 48px; }
+    .eyebrow { font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-secondary); font-family: 'Inter', sans-serif; font-weight: 600; margin-bottom: 12px; }
+    .hero p.lead { font-size: 1.15rem; max-width: 68ch; margin-top: 16px; }
+    .meta { display: flex; flex-wrap: wrap; gap: 10px 24px; margin-top: 20px; font-size: 0.9rem; color: var(--text-secondary); }
+    .meta span { color: var(--text-secondary); }
+
+    /* tabs */
+    .tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--border); margin-bottom: 40px; overflow-x: auto; }
+    .tabs a {
+      text-decoration: none; padding: 12px 18px; border-radius: 8px 8px 0 0; color: var(--text-secondary);
+      font-weight: 500; border: 1px solid transparent; border-bottom: none; white-space: nowrap;
+    }
+    .tabs a:hover { background: var(--surface-hover); }
+    .tabs a.active { color: var(--text); background: var(--surface); border-color: var(--border); }
+    .tabs a small { display: block; font-size: 0.75rem; font-weight: 400; color: var(--text-secondary); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    section { margin-bottom: 56px; }
+    section > h2 { margin-bottom: 16px; }
+    section > h3 { margin: 28px 0 10px; }
+    section p { max-width: 70ch; margin-bottom: 12px; }
+    section ul, section ol { max-width: 70ch; padding-left: 1.4em; margin-bottom: 12px; }
+    section li { margin-bottom: 6px; }
+
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 24px; transition: box-shadow 0.2s ease; }
+    .card:hover { box-shadow: 0 0 0 1px var(--border), 0 8px 16px rgba(0,0,0,0.08); }
+    .grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin: 20px 0; }
+    .grid .card h3 { font-size: 1.15rem; margin: 0 0 10px; }
+    .grid .card p { margin: 0; font-size: 0.97rem; }
+
+    .stat { display: flex; flex-direction: column; gap: 4px; }
+    .stat .value { font-family: 'Inter', sans-serif; font-weight: 700; font-size: 2.2rem; font-variant-numeric: tabular-nums; color: var(--text); }
+    .stat .label { font-size: 0.9rem; color: var(--text-secondary); }
+
+    blockquote { border-left: 3px solid var(--accent); padding: 8px 16px; margin: 14px 0; color: var(--text); background: var(--surface); border-radius: 0 6px 6px 0; max-width: 70ch; }
+    blockquote p { margin: 0; font-size: 0.97rem; }
+    blockquote cite { display: block; margin-top: 6px; font-size: 0.82rem; color: var(--text-secondary); font-style: normal; }
+
+    table { border-collapse: collapse; width: 100%; font-size: 0.93rem; margin: 14px 0 20px; }
+    .table-wrap { overflow-x: auto; }
+    th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-weight: 600; color: var(--text-secondary); font-size: 0.85rem; letter-spacing: 0.02em; }
+    td.num { font-variant-numeric: tabular-nums; text-align: right; font-family: 'Inter', sans-serif; }
+    tr.hl td { background: var(--surface-hover); }
+
+    .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; font-family: 'Inter', sans-serif; }
+    .pill.a { background: color-mix(in srgb, var(--pillar-a) 15%, transparent); color: var(--pillar-a); }
+    .pill.b { background: color-mix(in srgb, var(--pillar-b) 15%, transparent); color: var(--pillar-b); }
+    .pill.ok { background: color-mix(in srgb, var(--positive) 15%, transparent); color: var(--positive); }
+    .pill.todo { background: color-mix(in srgb, var(--warning) 15%, transparent); color: var(--warning); }
+    .pill.gap { background: color-mix(in srgb, var(--negative) 12%, transparent); color: var(--negative); }
+
+    figure { margin: 24px 0 8px; }
+    figure svg { max-width: 100%; height: auto; display: block; color: var(--text); }
+    figcaption { font-size: 0.9rem; color: var(--text-secondary); margin-top: 10px; max-width: 70ch; }
+    .svg-wrap { overflow-x: auto; }
+
+    .chart-container { height: 360px; padding: 32px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); container-type: inline-size; }
+    @container (max-width: 400px) { .chart-container { padding: 16px; } }
+
+    details { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); margin-bottom: 10px; overflow: hidden; }
+    details summary { cursor: pointer; list-style: none; padding: 14px 18px; font-weight: 500; display: flex; justify-content: space-between; align-items: center; }
+    details summary::-webkit-details-marker { display: none; }
+    details summary::after { content: "+"; color: var(--text-secondary); font-family: 'Inter', sans-serif; }
+    details[open] summary::after { content: "–"; }
+    details .body { padding: 0 18px 16px; }
+    details .body p, details .body ul { margin-bottom: 8px; }
+
+    .note { font-size: 0.9rem; color: var(--text-secondary); max-width: 70ch; }
+
+    /* animations */
+    @keyframes fadeInUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+    .animate { animation: fadeInUp 0.5s ease-out both; }
+    .animate.delay-1 { animation-delay: 0.08s; }
+    .animate.delay-2 { animation-delay: 0.16s; }
+    .animate.delay-3 { animation-delay: 0.24s; }
+    .reveal { opacity: 0; transform: translateY(16px); transition: opacity 0.5s ease, transform 0.5s ease; }
+    .reveal.visible { opacity: 1; transform: none; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+      .reveal { opacity: 1; transform: none; }
+    }
+
+    /* menu */
+    .viz-menu { position: fixed; top: 16px; right: 16px; z-index: 9999; }
+    .viz-menu-toggle { width: 44px; height: 44px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); color: var(--text); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.2s; }
+    .viz-menu-toggle:hover { background: var(--surface-hover); }
+    .viz-menu-dropdown { position: absolute; top: 52px; right: 0; min-width: 200px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 8px; opacity: 0; visibility: hidden; transform: translateY(-8px); transition: all 0.2s; }
+    .viz-menu-dropdown.open { opacity: 1; visibility: visible; transform: translateY(0); }
+    .viz-menu-dropdown button { width: 100%; padding: 10px 14px; border: none; border-radius: 8px; background: transparent; color: var(--text); font-size: 14px; font-family: inherit; cursor: pointer; text-align: left; display: flex; align-items: center; gap: 10px; }
+    .viz-menu-dropdown button:hover { background: var(--surface-hover); }
+    .skip-to-content { position: absolute; top: -40px; left: 6px; background: var(--accent); color: white; padding: 8px 12px; text-decoration: none; border-radius: 4px; z-index: 10000; }
+    .skip-to-content:focus { top: 6px; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    @media print {
+      body { background: white !important; color: black !important; }
+      .viz-menu, .tabs { display: none; }
+      .tab-panel { display: block !important; page-break-before: always; }
+      .reveal { opacity: 1 !important; transform: none !important; }
+      .card { break-inside: avoid; border: 1px solid #ddd; box-shadow: none; }
+      * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    }
+    @page { margin: 1in; }
+    @media (max-width: 768px) { .grid { grid-template-columns: 1fr; gap: 14px; } .wrap { padding: 32px 16px 64px; } h1 { font-size: 2.1rem; } }
+    @media (max-width: 375px) { body { overflow-x: hidden; } .card { padding: 16px; } .stat .value { font-size: 1.8rem; } }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-to-content">본문으로 건너뛰기</a>
+
+  <div class="viz-menu">
+    <button class="viz-menu-toggle" onclick="toggleMenu()" aria-label="메뉴">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="5" x2="17" y2="5"/><line x1="3" y1="10" x2="17" y2="10"/><line x1="3" y1="15" x2="17" y2="15"/></svg>
+    </button>
+    <div class="viz-menu-dropdown" id="vizMenuDropdown">
+      <button onclick="cycleTheme()"><span id="themeIcon" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </span><span id="themeLabel">밝은 테마</span></button>
+      <button onclick="downloadImage()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M6 11l6 6 6-6M4 21h16"/></svg><span>PNG 저장</span></button>
+      <button onclick="window.print()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg><span>인쇄 / PDF</span></button>
+    </div>
+  </div>
+
+  <main id="main-content" role="main">
+  <div class="wrap">
+
+    <header class="hero animate" role="banner">
+      <div class="eyebrow">논문 해설 · into 논문 · 자세히</div>
+      <h1>데이터 큐레이션의 두 기둥</h1>
+      <p class="lead">Esaki와 Ikeda의 2026년 종설은 화학 데이터 큐레이션을 두 기둥으로 나눕니다. 구조를 바로잡는 일과 실험 조건을 가려 쓰는 일입니다. 두 저자가 든 사례에서는 정리한 작은 데이터셋이 정리하지 않은 큰 데이터셋보다 더 정확한 모델을 냈습니다.</p>
+      <div class="meta">
+        <span>Esaki T, Ikeda K. <em>J Cheminform</em> 18:43 (2026)</span>
+        <span>doi <a href="https://doi.org/10.1186/s13321-026-01174-w">10.1186/s13321-026-01174-w</a></span>
+        <span>PMC13059370 · Review · CC BY-NC-ND 4.0</span>
+        <span>접수 2025-09-29 · 채택 2026-02-20 · 공개 2026-03-02</span>
+      </div>
+    </header>
+
+    <nav class="tabs animate delay-1" aria-label="설명 단계">
+      <a href="#simple" data-tab="simple">간단히<small>5분. 무엇을 말하는 논문인가</small></a>
+      <a href="#general" data-tab="general">일반<small>15분. 규칙과 예진님 워크플로</small></a>
+      <a href="#detailed" data-tab="detailed">자세히<small>30분. 평가, 재현, 우리 데이터</small></a>
+    </nav>
+
+    <!-- ============================== 간단히 ============================== -->
+    <div class="tab-panel" id="panel-simple" role="region" aria-label="간단히">
+
+      <section class="animate delay-2">
+        <h2>한 줄 요약</h2>
+        <p>구조 오류와 실험 조건의 뒤섞임이 예측 정확도의 상한을 정하므로, 모델을 바꾸기 전에 데이터를 두 축에서 먼저 정리하라는 종설입니다. 새 알고리즘은 없고, 흩어진 관행을 하나의 체크리스트로 모았습니다.</p>
+      </section>
+
+      <section class="animate delay-3">
+        <h2>배경. 공개 데이터베이스에 오류가 얼마나 있나</h2>
+        <p>논문이 모은 감사 결과입니다. 숫자는 모두 다른 연구를 인용한 것이고, 저자가 새로 센 것은 아닙니다.</p>
+        <div class="grid">
+          <article class="card stat"><span class="value">~8%</span><span class="label">WOMBAT 데이터베이스의 활성-구조 오류율. 의약화학 논문 한 편에 평균 두 개의 잘못된 구조 [19]</span></article>
+          <article class="card stat"><span class="value">0.1 - 3.4%</span><span class="label">초기 데이터베이스 간 비교에서 보고된 구조 오류율. 출처와 endpoint 에 따라 다름 [20, 21]</span></article>
+          <article class="card stat"><span class="value">~9%</span><span class="label">ECHA, PubChem, CompTox 의 단일 성분 유기물 약 8,600 건 중 식별자가 어긋난 736 건과 정체가 불분명한 48 건 [22]</span></article>
+        </div>
+        <p class="note">여기서 "잘못된 구조" 는 측정값에 붙은 화학 구조가 틀린 경우입니다. 식별자 오배정, 잘못된 입체화학, 염과 모체의 혼동, 전사 오류가 원인으로 꼽힙니다 (Introduction).</p>
+      </section>
+
+      <section data-reveal>
+        <h2>핵심 결과. 정리한 작은 데이터가 이겼습니다</h2>
+        <p>종설이라 자체 실험은 없습니다. 논문이 핵심 사례로 든 것은 저자 자신의 2019년 대사 안정성(intrinsic clearance) 연구입니다 [29]. 실험 조건을 통일한 데이터셋은 통일하지 않은 것보다 작았지만 일반화 성능이 더 좋았습니다.</p>
+        <div role="img" aria-label="Esaki 2019 사례. 조건을 통일한 큐레이션 데이터셋은 5,581 건 5,443 화합물, 통일하지 않은 데이터셋은 9,348 건 8,741 화합물. 작은 쪽이 더 좋은 일반화 성능을 냈습니다.">
+          <div class="chart-container"><canvas id="chartEsaki2019"></canvas></div>
+        </div>
+        <p class="note">클래스 분포를 큐레이션 학습셋과 맞춘 뒤에도 비큐레이션 데이터로 학습한 모델의 테스트 정확도는 알고리즘에 따라 0.53 - 0.57 에 머물렀고, 저자는 이것이 큐레이션 데이터 모델보다 나빴다고 적었습니다 (Case studies, "Curation of experimental conditions"). 큐레이션 쪽의 정확도 숫자는 이 종설 본문에 없습니다.</p>
+      </section>
+
+      <section data-reveal>
+        <h2>방법. 화합물 하나가 겪는 일</h2>
+        <p>논문은 구조 큐레이션을 네 단계로 설명합니다. 예진님 노트의 9단계 워크플로는 이 네 단계를 RDKit 함수 수준으로 풀어 쓴 것입니다. 아래 그림은 BindingDB 한 행에 들어 있는 SMILES 하나가 지나가는 길입니다.</p>
+        <figure>
+          <div class="svg-wrap">
+          <svg viewBox="0 0 980 230" role="img" aria-label="구조 큐레이션 네 단계. 원본 SMILES 가 불필요 성분 제거, 표현 정규화, 중복 묶기, 충돌 해결과 감사 기록을 지나 큐레이션된 모체 구조와 하나의 대표값이 됩니다." xmlns="http://www.w3.org/2000/svg">
+            <defs><marker id="arr1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+            <g font-family="Noto Sans KR, Inter, sans-serif" font-size="13" fill="currentColor">
+              <rect x="10" y="70" width="150" height="70" rx="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+              <text x="85" y="99" text-anchor="middle" font-weight="600">원본 SMILES</text>
+              <text x="85" y="120" text-anchor="middle" font-size="11.5" opacity="0.75">염, 용매, 전하 섞임</text>
+
+              <line x1="160" y1="105" x2="212" y2="105" stroke="currentColor" stroke-width="1.4" marker-end="url(#arr1)"/>
+              <text x="186" y="94" text-anchor="middle" font-size="11" opacity="0.8">parse</text>
+
+              <rect x="214" y="70" width="160" height="70" rx="8" fill="none" stroke="var(--pillar-a)" stroke-width="1.6"/>
+              <text x="294" y="99" text-anchor="middle" font-weight="600">불필요 성분 제거</text>
+              <text x="294" y="120" text-anchor="middle" font-size="11.5" opacity="0.75">모체 하나만 남김</text>
+
+              <line x1="374" y1="105" x2="426" y2="105" stroke="currentColor" stroke-width="1.4" marker-end="url(#arr1)"/>
+              <text x="400" y="94" text-anchor="middle" font-size="11" opacity="0.8">parent</text>
+
+              <rect x="428" y="70" width="160" height="70" rx="8" fill="none" stroke="var(--pillar-a)" stroke-width="1.6"/>
+              <text x="508" y="99" text-anchor="middle" font-weight="600">표현 정규화</text>
+              <text x="508" y="120" text-anchor="middle" font-size="11.5" opacity="0.75">방향족, 전하, tautomer</text>
+
+              <line x1="588" y1="105" x2="640" y2="105" stroke="currentColor" stroke-width="1.4" marker-end="url(#arr1)"/>
+              <text x="614" y="94" text-anchor="middle" font-size="11" opacity="0.8">InChIKey</text>
+
+              <rect x="642" y="70" width="160" height="70" rx="8" fill="none" stroke="var(--pillar-a)" stroke-width="1.6"/>
+              <text x="722" y="99" text-anchor="middle" font-weight="600">중복 묶기</text>
+              <text x="722" y="120" text-anchor="middle" font-size="11.5" opacity="0.75">같은 키 = 같은 분자</text>
+
+              <line x1="802" y1="105" x2="854" y2="105" stroke="currentColor" stroke-width="1.4" marker-end="url(#arr1)"/>
+              <text x="828" y="94" text-anchor="middle" font-size="11" opacity="0.8">값 여럿</text>
+
+              <rect x="856" y="70" width="114" height="70" rx="8" fill="none" stroke="var(--pillar-b)" stroke-width="1.6"/>
+              <text x="913" y="99" text-anchor="middle" font-weight="600">충돌 해결</text>
+              <text x="913" y="120" text-anchor="middle" font-size="11.5" opacity="0.75">median, 플래그</text>
+
+              <line x1="913" y1="140" x2="913" y2="178" stroke="currentColor" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arr1)"/>
+              <text x="913" y="200" text-anchor="middle" font-size="12">감사 기록 (retained / merged / flagged)</text>
+
+              <text x="85" y="40" text-anchor="middle" font-size="11.5" opacity="0.75">예진님 노트 2-4 단계</text>
+              <text x="401" y="40" text-anchor="middle" font-size="11.5" opacity="0.75">5-8 단계</text>
+              <text x="722" y="40" text-anchor="middle" font-size="11.5" opacity="0.75">9 단계</text>
+              <text x="913" y="40" text-anchor="middle" font-size="11.5" opacity="0.75">병합 규칙</text>
+            </g>
+          </svg>
+          </div>
+          <figcaption>구조 큐레이션 네 단계와 그 뒤의 병합. 파란 상자가 논문 2절 "Curation of structural data" 의 세 소절이고, 갈색 상자가 "Duplicate removal and conflict resolution" 입니다. 선 위 글자는 단계 사이를 오가는 것입니다.</figcaption>
+        </figure>
+      </section>
+
+      <section data-reveal>
+        <h2>한계. 이 논문이 말하지 않는 것</h2>
+        <ul>
+          <li><strong>결합 친화도 벤치마크에 꼭 필요한 세 가지가 없습니다.</strong> 부등호 값(">1000 nM" 같은 검열값) 처리, Kd 와 Ki 를 한 척도로 합칠지, 단백질 서열이나 변이체 처리. 본문을 통째로 읽었을 때 이 주제의 문장은 없었습니다. 단위는 "harmonizing units" 수준으로만 다룹니다.</li>
+          <li><strong>큐레이션 방법들을 수치로 비교한 적이 없습니다.</strong> 저자도 "Remaining gaps" 에서 감사 기록이 딸린 QSAR-ready 벤치마크가 없어 큐레이션 프로토콜을 정량 비교할 수 없다고 인정합니다.</li>
+        </ul>
+      </section>
+    </div>
+
+    <!-- ============================== 일반 ============================== -->
+    <div class="tab-panel" id="panel-general" role="region" aria-label="일반">
+
+      <section>
+        <h2>두 기둥</h2>
+        <p>논문의 틀입니다. 구조 쪽은 "무엇을 측정했나" 를, 조건 쪽은 "어떻게 측정했나" 를 바로잡습니다. 결론은 둘 중 하나만 하면 모자란다는 것입니다.</p>
+        <blockquote><p>Structural standardization alone is not sufficient; models trained on structurally curated but condition-agnostic data still inherit the noise and bias of heterogeneous experimental protocols.</p><cite>Conclusions</cite></blockquote>
+        <figure>
+          <div class="svg-wrap">
+          <svg viewBox="0 0 900 300" role="img" aria-label="두 기둥 그림. 여러 출처의 원본 데이터가 구조 큐레이션과 실험 조건 큐레이션을 거쳐 QSAR-ready 데이터셋이 되고, 그것으로 모델을 만듭니다. 구조 큐레이션은 염 제거, 정규화, 중복 묶기, 충돌 해결을 하고, 조건 큐레이션은 호환 측정 선택, 단위 통일, 메타데이터 기록, 거르기와 층화를 합니다." xmlns="http://www.w3.org/2000/svg">
+            <defs><marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+            <g font-family="Noto Sans KR, Inter, sans-serif" font-size="13" fill="currentColor">
+              <rect x="20" y="105" width="170" height="90" rx="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+              <text x="105" y="140" text-anchor="middle" font-weight="600">원본 데이터</text>
+              <text x="105" y="162" text-anchor="middle" font-size="11.5" opacity="0.75">ChEMBL, BindingDB, 논문</text>
+              <text x="105" y="180" text-anchor="middle" font-size="11.5" opacity="0.75">구조 오류 + 조건 뒤섞임</text>
+
+              <line x1="190" y1="130" x2="260" y2="75" stroke="currentColor" stroke-width="1.4" marker-end="url(#arr2)"/>
+              <line x1="190" y1="170" x2="260" y2="225" stroke="currentColor" stroke-width="1.4" marker-end="url(#arr2)"/>
+              <text x="222" y="92" text-anchor="middle" font-size="11" opacity="0.8">SMILES</text>
+              <text x="222" y="212" text-anchor="middle" font-size="11" opacity="0.8">측정값, assay</text>
+
+              <rect x="262" y="20" width="300" height="110" rx="8" fill="none" stroke="var(--pillar-a)" stroke-width="1.8"/>
+              <text x="412" y="46" text-anchor="middle" font-weight="700" fill="var(--pillar-a)">기둥 1. 구조 큐레이션</text>
+              <text x="412" y="70" text-anchor="middle" font-size="12">염·용매·혼합물 제거, 모체 추출</text>
+              <text x="412" y="90" text-anchor="middle" font-size="12">방향족·전하·tautomer·입체 정규화</text>
+              <text x="412" y="110" text-anchor="middle" font-size="12">InChIKey 로 중복 묶기, 충돌 해결</text>
+
+              <rect x="262" y="170" width="300" height="110" rx="8" fill="none" stroke="var(--pillar-b)" stroke-width="1.8"/>
+              <text x="412" y="196" text-anchor="middle" font-weight="700" fill="var(--pillar-b)">기둥 2. 실험 조건 큐레이션</text>
+              <text x="412" y="220" text-anchor="middle" font-size="12">호환되는 assay·pH·온도·시간만 선택</text>
+              <text x="412" y="240" text-anchor="middle" font-size="12">단위·임계값·readout 통일</text>
+              <text x="412" y="260" text-anchor="middle" font-size="12">조건을 열로 기록, 결측·이상치 거르기</text>
+
+              <line x1="562" y1="75" x2="640" y2="130" stroke="currentColor" stroke-width="1.4" marker-end="url(#arr2)"/>
+              <line x1="562" y1="225" x2="640" y2="170" stroke="currentColor" stroke-width="1.4" marker-end="url(#arr2)"/>
+              <text x="604" y="92" text-anchor="middle" font-size="11" opacity="0.8">표준 모체</text>
+              <text x="604" y="212" text-anchor="middle" font-size="11" opacity="0.8">호환 라벨</text>
+
+              <rect x="642" y="105" width="130" height="90" rx="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+              <text x="707" y="143" text-anchor="middle" font-weight="600">QSAR-ready</text>
+              <text x="707" y="165" text-anchor="middle" font-size="11.5" opacity="0.75">구조 + 조건 쌍</text>
+
+              <line x1="772" y1="150" x2="818" y2="150" stroke="currentColor" stroke-width="1.4" marker-end="url(#arr2)"/>
+              <rect x="820" y="120" width="70" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+              <text x="855" y="155" text-anchor="middle" font-weight="600">모델</text>
+            </g>
+          </svg>
+          </div>
+          <figcaption>논문 Fig. 1 과 Fig. 2 를 한 장으로 합친 그림입니다. 원문 그림은 CC BY-NC-ND 라서 옮겨 그리지 않고 글의 내용으로 다시 그렸습니다.</figcaption>
+        </figure>
+      </section>
+
+      <section data-reveal>
+        <h2>비교 조건. 표준화 파이프라인이 정해야 하는 다섯 가지</h2>
+        <p>논문은 표준화 파이프라인이 반드시 명시해야 하는 다섯 항목을 들고, 각각에 대해 이점과 알려진 손실을 함께 문서화하라고 권합니다 (Molecular standardization 절, [42, 52]).</p>
+        <div class="table-wrap">
+        <table>
+          <thead><tr><th>항목</th><th>바꾸는 것</th><th>이점</th><th>손실 위험 (논문이 든 예)</th></tr></thead>
+          <tbody>
+            <tr><td>(i) 방향족 모델</td><td>방향족 고리의 표기 방식</td><td>같은 고리가 같은 문자열이 됨</td><td>툴킷마다 모델이 달라 교차 비교가 어긋남</td></tr>
+            <tr><td>(ii) 전하 중화와 쌍성이온</td><td>양성자화 상태</td><td>염 형태와 자유염기가 하나로 묶임</td><td>pH 의존 endpoint 에서 정보 손실</td></tr>
+            <tr><td>(iii) tautomer 규칙</td><td>수소 위치와 결합 배치</td><td>같은 분자의 다른 tautomer 가 중복으로 잡히지 않음</td><td>모두 하나의 표준형으로 접으면 "chemically meaningful distinctions" 가 사라질 수 있음</td></tr>
+            <tr><td>(iv) 입체화학 검증과 복구</td><td>3차원 배치 표기</td><td>잘못 기록된 입체를 잡아냄</td><td>불확실한 입체를 지우면 서로 다르게 결합하는 이성질체가 합쳐짐</td></tr>
+            <tr><td>(v) 모체/자식 정책</td><td>염, 용매화물의 처리</td><td>한 레코드 = 한 화학 개체</td><td>염 형태가 용해도 같은 측정값에 실제로 영향을 주는 경우 (예진님 노트의 메모)</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <blockquote><p>over-aggressive normalization [...] can obscure chemically meaningful distinctions and, for some endpoints, blur genuine structure–activity relationships</p><cite>Molecular standardization: concepts, benefits, and shortcomings</cite></blockquote>
+      </section>
+
+      <section data-reveal>
+        <h2>저자의 해석. 무엇을 키로 쓰고, 값이 여럿이면 어떻게 하나</h2>
+        <h3>키는 InChIKey, SMILES 는 보조 확인</h3>
+        <p>Canonical SMILES 는 한 툴킷 안에서는 중복을 잡기 편하지만 방향족, tautomer, 입체 모델에 따라 달라집니다. 표준 InChI 는 사양으로 정의된 정규화 절차에서 나오므로 데이터베이스 사이 비교에 더 안정적입니다.</p>
+        <blockquote><p>cross-source pipelines typically use the standard InChIKey as the primary clustering key and rely on normalized SMILES only as a secondary verification [22, 43, 57]</p><cite>Duplicate removal and conflict resolution</cite></blockquote>
+        <h3>같은 구조에 값이 여럿이면 세 단계</h3>
+        <ol>
+          <li>표준 InChIKey 로 레코드를 묶습니다.</li>
+          <li>이름, SMILES, 등록번호 같은 구조 메타데이터를 통일하되 원본 레코드로 가는 링크를 모두 남깁니다.</li>
+          <li>수치는 프로토콜이 호환되는 측정만 모아 합의 통계(median 또는 trimmed mean)를 내거나, 우선순위가 높은 출처(큐레이션 DB &gt; 단일 논문)의 값을 고릅니다.</li>
+        </ol>
+        <p>그래도 맞지 않는 레코드는 수동 검토용으로 플래그하고, 모든 병합 작업을 감사 기록에 남깁니다. 예진님 노트의 retained / merged / flagged 세 분류가 이 감사 기록입니다.</p>
+      </section>
+
+      <section data-reveal>
+        <h2>결과가 달라지는 조건. 실험 조건 큐레이션 네 가지</h2>
+        <p>논문은 "실험 조건 큐레이션" 을 이미 생긴 데이터의 후처리로 정의하고 네 가지 일로 나눕니다 (Curation of experimental data 절).</p>
+        <div class="grid">
+          <article class="card"><h3><span class="pill b">(i)</span> 호환 측정 선택</h3><p>여러 출처를 합칠 때 assay 종류, 온도, pH, 배양 시간이 맞는 측정만 고릅니다.</p></article>
+          <article class="card"><h3><span class="pill b">(ii)</span> 조화</h3><p>단위, 임계값, readout 을 프로토콜 사이에서 통일합니다.</p></article>
+          <article class="card"><h3><span class="pill b">(iii)</span> 메타데이터 기록</h3><p>조건을 구조화된 열로 넣어 비교 가능한 부분집합을 찾을 수 있게 합니다.</p></article>
+          <article class="card"><h3><span class="pill b">(iv)</span> 거르기와 층화</h3><p>조건이 없거나 호환되지 않거나 명백히 틀린 레코드, 비슷한 조건의 다른 측정과 어긋나는 이상치를 빼거나 따로 둡니다.</p></article>
+        </div>
+        <p>조건이 본문에 묻혀 있을 때는 원논문을 봐야 하고, 그 일을 ChemEx 같은 정보 추출 시스템과 BioBERT 류 도메인 언어모델, 최근에는 LLM 이 돕습니다 [77, 82, 83, 87]. 다만 저자는 사람이 규칙을 설계하고 충돌과 이상치를 검토하는 human-in-the-loop 를 가장 견고한 방식으로 꼽습니다.</p>
+      </section>
+
+      <section data-reveal>
+        <h2>활용. 예진님의 9단계 워크플로</h2>
+        <p>예진님 노트는 논문의 구조 큐레이션 절을 RDKit 함수 단위의 절차로 옮긴 것입니다. 왼쪽이 노트, 오른쪽이 논문에서 대응하는 자리입니다. 노트의 1단계는 TDC 다운로드이지만 우리 소스는 raw BindingDB 라서 그 단계만 바뀝니다.</p>
+        <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>예진님 노트</th><th>RDKit</th><th>논문의 자리</th></tr></thead>
+          <tbody>
+            <tr><td class="num">1</td><td>데이터셋 내려받기</td><td>-</td><td>(우리는 BindingDB 202610 의 Kd·Ki 722,720 건)</td></tr>
+            <tr><td class="num">2</td><td>고유 SMILES 추출. 한 리간드가 수백 쌍에 나오므로 한 번만 표준화</td><td>-</td><td>구현 효율. 논문에는 없음</td></tr>
+            <tr><td class="num">3</td><td>SMILES 검증, 실패는 검토용 플래그</td><td><code>Chem.MolFromSmiles</code></td><td>"correcting genuinely erroneous records (e.g., invalid valence...)"</td></tr>
+            <tr><td class="num">4</td><td>원본 InChI, InChIKey 생성</td><td><code>MolToInchi</code>, <code>MolToInchiKey</code></td><td>원본과 표준형을 둘 다 남겨 붕괴를 추적</td></tr>
+            <tr><td class="num">5</td><td>표현 정규화</td><td><code>rdMolStandardize.Cleanup</code></td><td>Normalization of chemical representation (방향족, 작용기, 전하)</td></tr>
+            <tr><td class="num">6</td><td>염 식별과 모체 추출</td><td><code>rdMolStandardize.FragmentParent</code></td><td>Removal of extraneous components. 모체/자식 정책 (v)</td></tr>
+            <tr><td class="num">7</td><td>전하, tautomer, 입체 처리</td><td>Uncharger, TautomerEnumerator, 입체 검증</td><td>표준화 항목 (ii)(iii)(iv). 과도한 정규화 경고가 여기 걸림</td></tr>
+            <tr><td class="num">8</td><td>큐레이션 InChI, InChIKey 생성</td><td><code>MolToInchiKey</code></td><td>primary clustering key</td></tr>
+            <tr><td class="num">9</td><td>중복 탐지, 구조 문제 플래그</td><td>groupby InChIKey</td><td>Duplicate removal and conflict resolution, 감사 기록</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <p class="note">RDKit 함수 이름은 예진님 노트가 든 것(<code>Cleanup</code>, <code>fragmentParent</code>)과 RDKit 문서의 <code>rdMolStandardize</code> 모듈 이름을 따랐습니다. 논문 본문은 "Standardization tools are available in RDKit [49] and Standardizer (Chemaxon) [63]" 까지만 말하고 함수 이름은 들지 않습니다. 각 단계의 구체 규칙은 참고문헌 49 (ChEMBL 파이프라인) 와 57 (QSAR-ready 워크플로) 에서 가져와야 하고, 그 조사는 맵 티켓 01 입니다.</p>
+      </section>
+
+      <section data-reveal>
+        <h2>최신성</h2>
+        <p>2025-09-29 접수, 2026-02-20 채택, 2026-03-02 온라인 공개. Journal of Cheminformatics 의 동료심사를 거친 Review 입니다. 2026-12-01 기준 Europe PMC 인용 3건. 라이선스는 CC BY-NC-ND 4.0 이므로 그림을 그대로 옮기거나 본문을 개작해 배포할 수 없고, 이 해설도 짧은 인용과 다시 그린 그림만 씁니다.</p>
+      </section>
+    </div>
+
+    <!-- ============================== 자세히 ============================== -->
+    <div class="tab-panel" id="panel-detailed" role="region" aria-label="자세히">
+
+      <section>
+        <h2>다섯 가지 평가</h2>
+        <div class="grid">
+          <article class="card"><h3>종류</h3><p>narrative review. 저자가 초록에서 직접 "Rather than introducing a new predictive method or performing a formal statistical meta-analysis" 라고 밝힙니다. 메타분석도, 새 데이터도 없습니다 ("No datasets were generated or analysed").</p></article>
+          <article class="card"><h3>이어지는 연구</h3><p>Fourches, Muratov, Tropsha 의 "Trust, but verify" (2010, 2016) 가 뿌리이고, ChEMBL RDKit 파이프라인 (Bento 2020), canSARchem (Dolciami 2022), QSAR-ready 워크플로 (Mansouri 2024), 저자 자신의 ADME 큐레이션 연구 (2019, 2023, 2024) 를 묶습니다.</p></article>
+          <article class="card"><h3>가정이 맞나</h3><p>"정리한 작은 데이터가 낫다" 의 근거는 대부분 ADMET 사례 (용해도, 투과도, 대사 안정성) 입니다. 결합 친화도에 대해서는 Hernández-Garrido 2023 과 Parrondo-Pizarro 2025 를 인용해 라벨 노이즈가 상한을 정한다고만 말합니다. 우리 Kd·Ki 데이터에 그대로 옮기려면 그 두 편을 직접 읽어야 합니다.</p></article>
+          <article class="card"><h3>새로 보탠 것</h3><p>구조와 실험 조건을 같은 무게의 두 기둥으로 놓은 틀, 그리고 Table 1 의 다섯 범주 (구조 원칙, 구조 도구, 조건 원칙, 조건 AI 도구, 일반 권고) 로 문헌을 정리한 것. 저자도 "no review has systematically discussed experimental-condition curation alongside structural curation" 이 기여라고 씁니다.</p></article>
+          <article class="card"><h3>글이 분명한가</h3><p>규칙은 분명하지만 임계값이 없습니다. "compatible conditions" 가 pH 몇 차이까지인지, "irreconcilable discrepancies" 가 몇 log 인지는 말하지 않습니다. 실제로 돌릴 수치는 인용 문헌에서 찾아야 합니다.</p></article>
+        </div>
+      </section>
+
+      <section data-reveal>
+        <h2>재현. 논문의 권고를 돌릴 수 있는 형태로</h2>
+        <p>결론 절의 세 권고를 우리 작업에 맞게 풀면 이렇습니다.</p>
+        <ol>
+          <li><strong>재현 가능한 표준화 파이프라인을 정의하고 버전을 붙입니다.</strong> 방향족 모델, 전하와 tautomer 규칙, 입체 검증, 모체/자식 정책. RDKit 버전 (우리 env <code>tdc</code> 는 2023.09.6) 과 각 규칙의 선택을 README 에 적습니다.</li>
+          <li><strong>투명한 중복과 충돌 해결 전략을 둡니다.</strong> 어떤 측정이 "호환" 인지, 대표값이 무엇인지, 몇 이상 어긋나면 플래그인지, 그리고 retained / merged / flagged 의 감사 표.</li>
+          <li><strong>조건 메타데이터를 최소한이라도 붙이고 프로토콜로 층화합니다.</strong> 우리는 pH 와 온도 열이 있지만 채움율이 각 5.61 %, 4.82 % 라 거르는 용도로는 못 쓰고 "값이 다른 이유를 설명하는" 용도로만 쓸 수 있습니다.</li>
+        </ol>
+        <h3>숨은 가정</h3>
+        <ul>
+          <li>표준화는 결정적이어야 합니다. 같은 입력에 같은 InChIKey. tautomer 열거는 RDKit 버전에 따라 결과가 달라질 수 있으므로 버전을 고정합니다.</li>
+          <li>"큐레이션 DB &gt; 단일 논문" 우선순위는 우리 데이터에 바로 쓰기 어렵습니다. BindingDB 의 66 % 가 ChEMBL 유래이고 나머지가 특허와 BindingDB 자체 큐레이션이라 출처가 곧 라이선스 구분이기도 합니다.</li>
+        </ul>
+      </section>
+
+      <section data-reveal>
+        <h2>약점</h2>
+        <ul>
+          <li><strong>표본.</strong> 핵심 수치 사례가 저자 자신의 2019년 연구 한 편입니다. 독립된 재현 사례는 Meng 2021/2022 (용해도, BBB) 처럼 "개선되었다" 수준으로만 인용됩니다.</li>
+          <li><strong>측정.</strong> 큐레이션 전후의 성능 차이를 같은 지표로 나란히 보인 표가 종설 안에는 없습니다. 비큐레이션 쪽 0.53 - 0.57 만 있고 큐레이션 쪽 숫자는 원논문을 봐야 합니다.</li>
+          <li><strong>통계.</strong> 메타분석이 아니므로 효과 크기를 합산하지 않았습니다. 저자가 "Remaining gaps" 에서 공유 벤치마크가 없어 프로토콜 간 정량 비교가 불가능하다고 인정한 것이 그 이유이기도 합니다.</li>
+          <li><strong>라이선스.</strong> CC BY-NC-ND 는 개작 배포를 막습니다. 체크리스트를 우리 README 에 "따라 쓰는" 것은 가능하지만, 논문 표와 그림을 가공해 싣는 것은 안 됩니다.</li>
+        </ul>
+      </section>
+
+      <section data-reveal>
+        <h2>우리 BindingDB 데이터에 대면</h2>
+        <p>아래는 논문 체크리스트의 각 항목에 대해 <code>track_curation/benchmark/</code> 가 2026-11-27 기준 어디까지 와 있는지입니다. 숫자는 그 폴더 README 와 <code>file_guide.html</code> 에서 가져왔고, 2026-11-24 와 27 에 스크립트로 직접 센 값입니다.</p>
+        <div role="img" aria-label="우리 데이터 규모. 측정 722,720 건, 고유 쌍 523,790, 고유 리간드 InChIKey 259,570, 고유 단백질 서열 6,628. 라벨이 정해진 쿼리는 458,965.">
+          <div class="chart-container"><canvas id="chartOurs"></canvas></div>
+        </div>
+        <div class="table-wrap">
+        <table>
+          <thead><tr><th>논문 항목</th><th>우리 상태</th><th>근거</th></tr></thead>
+          <tbody>
+            <tr><td>InChIKey 를 primary key 로</td><td><span class="pill ok">있음</span> 원본 BindingDB 의 <code>Ligand InChI Key</code> 열, 채움율 100 %</td><td>TDC 3종 파일에는 InChIKey 가 없어 RDKit 으로 계산해야 했음. raw 를 고른 이유 중 하나</td></tr>
+            <tr><td>SMILES 를 보조 확인으로</td><td><span class="pill ok">일부</span> 분할 때 InChIKey 와 SMILES 를 둘 다 보고 묶음</td><td>같은 SMILES 가 InChIKey 두 개를 들고 있는 행 2 건이 cold_drug 누수를 냈고 ML 트랙 점검이 잡음</td></tr>
+            <tr><td>표준화 파이프라인 (i)-(v)</td><td><span class="pill todo">아직</span> 원본 InChIKey 그대로. Cleanup, FragmentParent, 전하·tautomer·입체 미적용</td><td>고유 SMILES 259,570 개가 입력. 맵 <code>benchmark-curation</code> 티켓 03-04</td></tr>
+            <tr><td>중복 묶기와 합의 통계</td><td><span class="pill todo">아직</span> 측정 722,720 건이 쌍 523,790 개에 들어 있으나 대표값 규칙 미정</td><td>README "다음 단계에서 정할 것". 2026-11-13 맵에서는 비검열 median 을 썼음</td></tr>
+            <tr><td>충돌 플래그와 감사 기록</td><td><span class="pill todo">아직</span> 라벨이 갈린 쌍 1,261 개는 현재 제외</td><td>논문은 제거보다 "flagged for manual review" 를 권함</td></tr>
+            <tr><td>조건 (ii) 단위 통일</td><td><span class="pill ok">있음</span> 모두 nM. 값 0 이 62 건, 범위 0 - 4.0e9 nM</td><td>p-scale 로 바꿀 때 0 은 따로 처리</td></tr>
+            <tr><td>조건 (iii) 메타데이터 열</td><td><span class="pill ok">일부</span> pH 5.61 %, 온도 4.82 %, assay 출처·날짜·PMID 는 있음</td><td>채움율이 낮아 거르기 (i) 의 기준으로는 못 씀</td></tr>
+            <tr><td>조건 (iv) 거르기·층화</td><td><span class="pill ok">일부</span> 다중 사슬 4.3 % 제외, 회색 구간 제외, 날짜 못 읽는 행 drop</td><td>출처(<code>curation_source</code>)별 층화는 라이선스 때문에 이미 하고 있음</td></tr>
+            <tr class="hl"><td>검열값 (부등호)</td><td><span class="pill gap">논문에 없음</span> 측정의 17.43 % 가 부등호 값</td><td>TDC 는 이 정보를 지웠고 raw 에만 있음. 규칙은 다른 문헌에서 가져와야 함</td></tr>
+            <tr class="hl"><td>Kd 와 Ki 를 합칠지</td><td><span class="pill gap">논문에 없음</span> Kd 128,381 / Ki 594,339, 미결</td><td>"rather than indiscriminately pooling" 이라는 일반 경고만 있음</td></tr>
+            <tr class="hl"><td>단백질 쪽 (서열, construct, 변이체)</td><td><span class="pill gap">논문에 없음</span> 서열 exact 가 키. UniProt 과 서열이 다른 construct 를 가리키는 경우 있음</td><td>HIV 프로테아제 행이 예. 별도 조사 티켓</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <figure>
+          <div class="svg-wrap">
+          <svg viewBox="0 0 980 250" role="img" aria-label="우리 파이프라인에 큐레이션 단계를 끼우는 자리. 02 build kdki 가 만든 722,720 건 측정표가 새 단계 03 리간드 표준화, 04 단백질 묶기, 05 쌍 병합을 지나 기존 06 라이선스 분리, 07 쿼리, 08 분할로 이어집니다." xmlns="http://www.w3.org/2000/svg">
+            <defs><marker id="arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+            <g font-family="Inter, Noto Sans KR, sans-serif" font-size="12.5" fill="currentColor">
+              <rect x="10" y="80" width="120" height="64" rx="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+              <text x="70" y="106" text-anchor="middle" font-weight="600">02 build_kdki</text>
+              <text x="70" y="126" text-anchor="middle" font-size="11" opacity="0.75">722,720 측정</text>
+
+              <line x1="130" y1="112" x2="168" y2="112" stroke="currentColor" stroke-width="1.4" marker-end="url(#arr3)"/>
+              <text x="149" y="102" text-anchor="middle" font-size="10.5" opacity="0.8">tsv</text>
+
+              <rect x="170" y="80" width="140" height="64" rx="8" fill="none" stroke="var(--pillar-a)" stroke-width="1.8" stroke-dasharray="5 3"/>
+              <text x="240" y="106" text-anchor="middle" font-weight="600">03 standardize</text>
+              <text x="240" y="126" text-anchor="middle" font-size="11" opacity="0.75">259,570 고유 SMILES</text>
+
+              <line x1="310" y1="112" x2="348" y2="112" stroke="currentColor" stroke-width="1.4" marker-end="url(#arr3)"/>
+              <text x="329" y="102" text-anchor="middle" font-size="10.5" opacity="0.8">큐레이션 키</text>
+
+              <rect x="350" y="80" width="140" height="64" rx="8" fill="none" stroke="var(--pillar-a)" stroke-width="1.8" stroke-dasharray="5 3"/>
+              <text x="420" y="106" text-anchor="middle" font-weight="600">04 group_proteins</text>
+              <text x="420" y="126" text-anchor="middle" font-size="11" opacity="0.75">6,628 고유 서열</text>
+
+              <line x1="490" y1="112" x2="528" y2="112" stroke="currentColor" stroke-width="1.4" marker-end="url(#arr3)"/>
+              <text x="509" y="102" text-anchor="middle" font-size="10.5" opacity="0.8">플래그</text>
+
+              <rect x="530" y="80" width="130" height="64" rx="8" fill="none" stroke="var(--pillar-b)" stroke-width="1.8" stroke-dasharray="5 3"/>
+              <text x="595" y="106" text-anchor="middle" font-weight="600">05 merge_pairs</text>
+              <text x="595" y="126" text-anchor="middle" font-size="11" opacity="0.75">523,790 쌍, 대표값</text>
+
+              <line x1="660" y1="112" x2="698" y2="112" stroke="currentColor" stroke-width="1.4" marker-end="url(#arr3)"/>
+              <text x="679" y="102" text-anchor="middle" font-size="10.5" opacity="0.8">감사표</text>
+
+              <rect x="700" y="80" width="80" height="64" rx="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+              <text x="740" y="116" text-anchor="middle" font-weight="600">06 license</text>
+              <line x1="780" y1="112" x2="798" y2="112" stroke="currentColor" stroke-width="1.4" marker-end="url(#arr3)"/>
+              <rect x="800" y="80" width="80" height="64" rx="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+              <text x="840" y="116" text-anchor="middle" font-weight="600">07 queries</text>
+              <line x1="880" y1="112" x2="898" y2="112" stroke="currentColor" stroke-width="1.4" marker-end="url(#arr3)"/>
+              <rect x="900" y="80" width="70" height="64" rx="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+              <text x="935" y="116" text-anchor="middle" font-weight="600">08 splits</text>
+
+              <text x="415" y="40" text-anchor="middle" font-size="12" opacity="0.8">점선 = 아직 없는 단계 (번호 03, 04, 05 가 비어 있음)</text>
+              <text x="415" y="200" text-anchor="middle" font-size="12" opacity="0.8">실선 = 2026-11-27 현재 돌아가는 단계. 08 은 identity 기준 5 종 분할, 유사도 분할은 다음 티켓</text>
+            </g>
+          </svg>
+          </div>
+          <figcaption>큐레이션 세 단계가 들어갈 자리입니다. 02 의 출력 행 수는 바뀌지 않고 키와 플래그 열만 늘어나므로, 06 이후는 입력 열 이름만 맞추면 그대로 돕니다.</figcaption>
+        </figure>
+      </section>
+
+      <section data-reveal>
+        <h2>다음 읽을 것</h2>
+        <h3>이 논문이 기댄 글 (구조 규칙을 실제로 적은 문헌)</h3>
+        <ul>
+          <li>Bento AP et al. (2020) An open source chemical structure curation pipeline using RDKit. <em>J Cheminform</em> 12:51. doi 10.1186/s13321-020-00456-1. ChEMBL 이 실제로 쓰는 단계와 규칙.</li>
+          <li>Mansouri K et al. (2024) Free and open-source QSAR-ready workflow for automated standardization of chemical structures. <em>J Cheminform</em> 16:19. doi 10.1186/s13321-024-00814-3. 논문의 [57]. InChIKey 키와 충돌 해결의 출처.</li>
+          <li>Dolciami D et al. (2022) CanSAR chemistry registration and standardization pipeline. <em>J Cheminform</em> 14:28. doi 10.1186/s13321-022-00606-7. 다섯 항목 문서화 권고의 출처.</li>
+          <li>Fourches D, Muratov E, Tropsha A (2010) Trust, but verify. <em>J Chem Inf Model</em> 50:1189. doi 10.1021/ci100176x. 그리고 (2016) Trust, but verify II. <em>J Chem Inf Model</em> 56:1243. doi 10.1021/acs.jcim.6b00129.</li>
+          <li>Sitzmann M, Ihlenfeldt WD, Nicklaus MC (2010) Tautomerism in large databases. <em>J Comput Aided Mol Des</em> 24:521. doi 10.1007/s10822-010-9346-4.</li>
+        </ul>
+        <h3>결합 친화도 쪽 (이 논문이 짧게만 인용한 것)</h3>
+        <ul>
+          <li>Hernández-Garrido CA, Sánchez-Cruz N (2023) Experimental uncertainty in training data for protein-ligand binding affinity prediction models. <em>Artif Intell Life Sci</em> 4:100087. doi 10.1016/j.ailsci.2023.100087.</li>
+          <li>Parrondo-Pizarro R et al. (2025) Enhancing molecular property prediction through data integration and consistency assessment. <em>J Cheminform</em> 17:163. doi 10.1186/s13321-025-01103-3.</li>
+          <li>Tiikkainen P et al. (2013) Estimating error rates in bioactivity databases. <em>J Chem Inf Model</em> 53:2499. doi 10.1021/ci400099q.</li>
+        </ul>
+        <h3>반대쪽 주장</h3>
+        <ul>
+          <li>Hersey A et al. (2015) Chemical databases: curation or integration by user-defined equivalence? <em>Drug Discov Today Technol</em> 14:17. doi 10.1016/j.ddtec.2015.01.005. 표준화를 DB 가 미리 정하지 말고 사용자가 동일성 기준을 고르게 하자는 입장.</li>
+          <li>Cretu MT et al. (2023) Standardizing chemical compounds with language models. <em>Mach Learn Sci Technol</em>. doi 10.1088/2632-2153/ace878. 규칙 대신 모델로 표준화를 배우는 쪽. 논문이 과도한 정규화 경고 [52] 의 출처로도 인용.</li>
+        </ul>
+      </section>
+
+      <section data-reveal>
+        <h2>무엇을 읽고 무엇을 못 읽었나</h2>
+        <p class="note">읽은 것. 논문 전문 (Europe PMC fullTextXML, PMC13059370, 2026-12-01 접근, 약 91,000 자, 참고문헌 98 건 포함). 예진님의 노트 전문. <code>track_curation/benchmark/README.md</code> 와 <code>.scratch/</code> 의 맵과 조사 파일. 못 읽은 것. 논문의 Fig. 1, Fig. 2, graphical abstract 이미지 (XML 에 캡션만 있음). 참고문헌 49, 57 의 본문 (다음 티켓). Springer 와 BMC 원 페이지는 로그인으로 막혀 Europe PMC 사본을 썼습니다.</p>
+      </section>
+    </div>
+
+  </div>
+  </main>
+
+  <script>
+    // === Menu ===
+    function toggleMenu() { var d = document.getElementById('vizMenuDropdown'); if (d) d.classList.toggle('open'); }
+    document.addEventListener('click', function (e) { if (!e.target.closest('.viz-menu')) { var d = document.getElementById('vizMenuDropdown'); if (d) d.classList.remove('open'); } });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var d = document.getElementById('vizMenuDropdown'); if (d) d.classList.remove('open'); } });
+
+    // === Theme (class-based, follows host data-theme if set) ===
+    var savedTheme = null;
+    try { savedTheme = localStorage.getItem('viz-theme'); } catch (e) {}
+    var hostTheme = document.documentElement.getAttribute('data-theme');
+    var currentTheme = savedTheme || hostTheme || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    function applyTheme(t) {
+      document.documentElement.className = 'theme-' + t;
+      var lbl = document.getElementById('themeLabel');
+      if (lbl) lbl.textContent = t === 'dark' ? '어두운 테마' : '밝은 테마';
+      try { localStorage.setItem('viz-theme', t); } catch (e) {}
+      currentTheme = t;
+      if (typeof onThemeChange === 'function') onThemeChange();
+    }
+    function cycleTheme() { applyTheme(currentTheme === 'dark' ? 'light' : 'dark'); }
+    applyTheme(currentTheme);
+
+    // === Tabs (hash routed: #simple, #general, #detailed) ===
+    var TABS = ['simple', 'general', 'detailed'];
+    function showTab(name) {
+      if (TABS.indexOf(name) < 0) name = 'simple';
+      TABS.forEach(function (t) {
+        var p = document.getElementById('panel-' + t);
+        var a = document.querySelector('.tabs a[data-tab="' + t + '"]');
+        if (p) p.classList.toggle('active', t === name);
+        if (a) { a.classList.toggle('active', t === name); a.setAttribute('aria-current', t === name ? 'page' : 'false'); }
+      });
+      // reveal everything in the shown panel that is already in view
+      document.querySelectorAll('#panel-' + name + ' .reveal').forEach(function (el) { el.classList.add('visible'); });
+      setTimeout(buildCharts, 50);
+    }
+    function tabFromHash() { var h = (location.hash || '').replace('#', ''); return TABS.indexOf(h) >= 0 ? h : 'simple'; }
+    window.addEventListener('hashchange', function () { showTab(tabFromHash()); });
+
+    // === Scroll reveal ===
+    document.querySelectorAll('[data-reveal]').forEach(function (el) { el.classList.add('reveal'); });
+    var revealObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('visible'); revealObserver.unobserve(e.target); } });
+    }, { threshold: 0.1 });
+    document.querySelectorAll('.reveal').forEach(function (el) { revealObserver.observe(el); });
+
+    // === Download PNG ===
+    async function downloadImage() {
+      var menu = document.querySelector('.viz-menu');
+      menu.style.display = 'none';
+      try {
+        var url = await htmlToImage.toPng(document.body, { quality: 1, pixelRatio: 2, filter: function (n) { return !n.classList || !n.classList.contains('viz-menu'); } });
+        var a = document.createElement('a'); a.href = url;
+        a.download = 'esaki2026-data-curation.png'; a.click();
+      } catch (e) { console.error('Download failed:', e); }
+      menu.style.display = '';
+    }
+
+    // === Charts ===
+    var charts = {};
+    function chartColors() {
+      var s = getComputedStyle(document.documentElement);
+      return {
+        text: s.getPropertyValue('--text').trim(),
+        sub: s.getPropertyValue('--text-secondary').trim(),
+        grid: s.getPropertyValue('--border').trim(),
+        a: s.getPropertyValue('--pillar-a').trim(),
+        b: s.getPropertyValue('--pillar-b').trim()
+      };
+    }
+    function resetCanvas(id) {
+      var old = document.getElementById(id);
+      if (!old) return null;
+      if (charts[id]) { try { charts[id].destroy(); } catch (e) {} delete charts[id]; }
+      var c = document.createElement('canvas'); c.id = id; c.setAttribute('role', 'img');
+      c.setAttribute('aria-label', old.getAttribute('aria-label') || 'chart');
+      old.parentNode.replaceChild(c, old);
+      return c;
+    }
+    function baseOptions(col, yTitle) {
+      return {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        layout: { padding: 12 },
+        plugins: {
+          legend: { labels: { color: col.text, font: { family: 'Inter, Noto Sans KR', size: 13 } } },
+          tooltip: { enabled: true, padding: 12, cornerRadius: 8, titleFont: { size: 14 }, bodyFont: { size: 13 },
+            callbacks: { label: function (ctx) { return ctx.dataset.label + ': ' + ctx.parsed.y.toLocaleString(); } } }
+        },
+        scales: {
+          x: { ticks: { color: col.text, font: { family: 'Inter, Noto Sans KR', size: 13 }, maxRotation: 0 }, grid: { display: false } },
+          y: { beginAtZero: true, title: { display: !!yTitle, text: yTitle || '', color: col.sub, font: { size: 13 } },
+               ticks: { color: col.sub, font: { family: 'Inter', size: 12 }, callback: function (v) { return v.toLocaleString(); } },
+               grid: { color: col.grid } }
+        }
+      };
+    }
+    function buildCharts() {
+      if (typeof Chart === 'undefined') { console.error('Chart.js not loaded'); return; }
+      var col = chartColors();
+
+      var c1 = document.getElementById('chartEsaki2019');
+      if (c1 && c1.offsetParent !== null) {
+        var ctx1 = resetCanvas('chartEsaki2019');
+        charts.chartEsaki2019 = new Chart(ctx1, {
+          type: 'bar',
+          data: {
+            labels: ['레코드 수 (entries)', '화합물 수 (compounds)'],
+            datasets: [
+              { label: '조건 통일 (curated)', data: [5581, 5443], backgroundColor: col.a, borderRadius: 4 },
+              { label: '통일 안 함 (non-curated)', data: [9348, 8741], backgroundColor: col.b, borderRadius: 4 }
+            ]
+          },
+          options: baseOptions(col, 'Esaki et al. 2019, intrinsic clearance [29]')
+        });
+      }
+
+      var c2 = document.getElementById('chartOurs');
+      if (c2 && c2.offsetParent !== null) {
+        var ctx2 = resetCanvas('chartOurs');
+        var opt2 = baseOptions(col, 'BindingDB 202610, Kd·Ki (2026-11-27 집계)');
+        opt2.plugins.legend.display = false;
+        opt2.scales.y.type = 'logarithmic';
+        opt2.scales.y.beginAtZero = false;
+        opt2.scales.y.min = 1000;
+        opt2.scales.y.ticks.callback = function (v) { return [1000, 10000, 100000, 1000000].indexOf(v) >= 0 ? v.toLocaleString() : ''; };
+        charts.chartOurs = new Chart(ctx2, {
+          type: 'bar',
+          data: {
+            labels: ['측정', '고유 쌍', '라벨 정해진 쌍', '고유 리간드 (InChIKey)', '고유 단백질 (서열)'],
+            datasets: [{ label: '개수', data: [722720, 523790, 412973, 259570, 6628],
+              backgroundColor: [col.b, col.a, col.a, col.a, col.a], borderRadius: 4 }]
+          },
+          options: opt2
+        });
+      }
+    }
+    function onThemeChange() { setTimeout(buildCharts, 60); }
+
+    document.addEventListener('DOMContentLoaded', function () { showTab(tabFromHash()); });
+    window.addEventListener('load', function () { setTimeout(buildCharts, 100); });
+  </script>
+</body>
+</html>

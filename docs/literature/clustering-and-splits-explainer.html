@@ -1,0 +1,2150 @@
+<!DOCTYPE html>
+<html lang="ko" class="theme-dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>클러스터링과 split - DTI 친화도 벤치마크 문헌 조사</title>
+<meta name="claude:search" content="약물-표적 상호작용(DTI) 친화도 예측에서 리간드와 단백질을 어떻게 클러스터링하고 어떻게 train/test 로 가르는지를 간단히·일반·자세히 세 깊이로 설명하는 문헌 조사 문서입니다. ECFP4 sphere exclusion, MMseqs2 서열 identity, scaffold split, cold-drug/cold-target/cold-both, LOCO, temporal split 을 다루고, 우리 방식(클러스터 먼저 만들고 클러스터 단위로 가르기)과 같은 논문이 있는지를 비교표로 답합니다. 논문 figure 를 inline SVG 로 다시 그렸습니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root { interpolate-size: allow-keywords; }
+
+html.theme-dark {
+  --bg: #0A0A0A; --surface: #141414; --surface-hover: #1C1C1C;
+  --border: rgba(255,255,255,0.08);
+  --text: #EDEDED; --text-secondary: #888;
+  --accent: #3b82f6; --accent-secondary: #8b5cf6;
+  --positive: #10b981; --negative: #f43f5e; --warning: #f59e0b;
+  --code-bg: #0E1116;
+}
+html.theme-light {
+  --bg: #FAFAF9; --surface: #FFFFFF; --surface-hover: #F5F5F4;
+  --border: rgba(0,0,0,0.09);
+  --text: #0f172a; --text-secondary: #64748b;
+  --accent: #2563eb; --accent-secondary: #7c3aed;
+  --positive: #059669; --negative: #e11d48; --warning: #d97706;
+  --code-bg: #F4F5F7;
+}
+
+body {
+  font-family: 'Inter','Noto Sans KR',-apple-system,BlinkMacSystemFont,sans-serif;
+  background: var(--bg); color: var(--text);
+  line-height: 1.7; -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.01em;
+  transition: background .3s, color .3s;
+  scrollbar-gutter: stable;
+}
+h1,h2,h3,h4 { color: var(--text); letter-spacing: -0.03em; line-height: 1.12; text-wrap: balance; }
+h1 { font-weight: 700; font-size: 3rem; }
+h2 { font-weight: 600; font-size: 2rem; }
+h3 { font-weight: 500; font-size: 1.5rem; }
+body,p,li,td,th,span,label { font-weight: 400; }
+p,li,td,th { color: var(--text); }
+.ts { color: var(--text-secondary); }
+code, .mono { font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: .88em; }
+code { background: var(--code-bg); padding: .15em .4em; border-radius: 4px; }
+
+.wrap { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+section { padding: 48px 0; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 24px; transition: box-shadow .2s ease; }
+.card:hover { box-shadow: 0 0 0 1px var(--border), 0 8px 16px rgba(0,0,0,.08); }
+
+@keyframes fadeInUp { from { opacity:0; transform: translateY(24px);} to {opacity:1; transform:none;} }
+.animate { animation: fadeInUp .6s ease-out both; }
+.animate.delay-1{animation-delay:.1s}.animate.delay-2{animation-delay:.2s}
+.animate.delay-3{animation-delay:.3s}.animate.delay-4{animation-delay:.4s}
+.reveal { opacity:0; transform: translateY(24px); transition: opacity .6s ease, transform .6s ease; }
+.reveal.visible { opacity:1; transform:none; }
+@media (prefers-reduced-motion: reduce){ *,*::before,*::after{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none} }
+
+@media print {
+  body{background:#fff!important;color:#000!important}
+  .viz-menu,.depthbar{display:none!important}
+  .reveal{opacity:1!important;transform:none!important}
+  .card{break-inside:avoid;border:1px solid #ddd;box-shadow:none}
+  .lvl-2,.lvl-3{display:block!important}
+  tr.lvl-2,tr.lvl-3{display:table-row!important}
+  .dgm{break-inside:avoid}
+  *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
+@page { margin: 1in; }
+
+.viz-menu{position:fixed;top:16px;right:16px;z-index:9999}
+.viz-menu-toggle{width:44px;height:44px;border-radius:12px;background:var(--surface);border:1px solid var(--border);color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(12px);transition:all .2s}
+.viz-menu-toggle:hover{background:var(--surface-hover)}
+.viz-menu-dropdown{position:absolute;top:52px;right:0;min-width:200px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px;opacity:0;visibility:hidden;transform:translateY(-8px);transition:all .2s}
+.viz-menu-dropdown.open{opacity:1;visibility:visible;transform:none}
+.viz-menu-dropdown button{width:100%;padding:10px 14px;border:none;border-radius:8px;background:transparent;color:var(--text);font-size:14px;font-family:inherit;cursor:pointer;text-align:left;display:flex;align-items:center;gap:10px}
+.viz-menu-dropdown button:hover{background:var(--surface-hover)}
+.skip-to-content{position:absolute;top:-40px;left:6px;background:var(--accent);color:#fff;padding:8px 12px;text-decoration:none;border-radius:4px;opacity:0;pointer-events:none;transition:all .2s;z-index:10000}
+.skip-to-content:focus{top:6px;opacity:1;pointer-events:auto}
+
+/* depth control */
+.depthbar{position:sticky;top:0;z-index:900;background:color-mix(in srgb, var(--bg) 88%, transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--border);padding:12px 0}
+.depthbar .wrap{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.depth-label{font-size:.78rem;text-transform:uppercase;letter-spacing:.1em;color:var(--text-secondary);font-weight:600}
+.seg{display:flex;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:4px}
+.seg button{font-family:inherit;font-size:.9rem;font-weight:500;padding:8px 18px;border:none;border-radius:7px;background:transparent;color:var(--text-secondary);cursor:pointer;transition:all .18s}
+.seg button:hover{color:var(--text)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.depth-hint{font-size:.85rem;color:var(--text-secondary)}
+.lvl-2,.lvl-3{display:none}
+body[data-depth="2"] .lvl-2{display:block}
+body[data-depth="3"] .lvl-2,body[data-depth="3"] .lvl-3{display:block}
+tr.lvl-2,tr.lvl-3{display:none}
+body[data-depth="2"] tr.lvl-2{display:table-row}
+body[data-depth="3"] tr.lvl-2,body[data-depth="3"] tr.lvl-3{display:table-row}
+
+/* flow diagram */
+.flow{display:grid;grid-template-columns:1fr auto 1fr;gap:18px;align-items:center}
+.flow-box{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:18px}
+.flow-box h4{font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--text-secondary);margin-bottom:10px;font-weight:600}
+.flow-arrow{color:var(--accent);font-size:1.6rem;text-align:center}
+.flow-arrow small{display:block;font-size:.7rem;color:var(--text-secondary);letter-spacing:.04em}
+
+table{width:100%;border-collapse:collapse;font-size:.92rem;margin:14px 0}
+th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--border);vertical-align:top}
+th{font-size:.76rem;text-transform:uppercase;letter-spacing:.07em;color:var(--text-secondary);font-weight:600}
+td.num,th.num{text-align:right;font-family:'JetBrains Mono',monospace}
+tbody tr:hover{background:var(--surface-hover)}
+.tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tscroll table{min-width:720px}
+
+.bar{height:6px;background:var(--accent);border-radius:3px;min-width:2px;display:block}
+.bar.warn{background:var(--warning)} .bar.neg{background:var(--negative)} .bar.sec{background:var(--text-secondary)}
+
+.note{border-left:3px solid var(--accent);padding:14px 18px;background:var(--surface);border-radius:0 8px 8px 0;margin:18px 0}
+.note.warn{border-left-color:var(--warning)}
+.note.bad{border-left-color:var(--negative)}
+.note.ok{border-left-color:var(--positive)}
+.note h4{font-size:.95rem;margin-bottom:7px;font-weight:600}
+.note p{font-size:.92rem}
+.note p + p { margin-top: 8px; }
+
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:18px}
+.stat{font-family:'JetBrains Mono',monospace;font-size:2.1rem;font-weight:700;letter-spacing:-.03em;display:block;line-height:1.1}
+.stat.warn{color:var(--warning)} .stat.bad{color:var(--negative)} .stat.ok{color:var(--positive)}
+.stat-l{font-size:.8rem;color:var(--text-secondary);display:block;margin-top:5px}
+
+details{border:1px solid var(--border);border-radius:8px;margin:10px 0;background:var(--surface);overflow:hidden}
+details summary{cursor:pointer;list-style:none;padding:14px 18px;font-weight:500;font-size:.95rem;display:flex;justify-content:space-between;align-items:center;gap:12px}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:'+';font-family:monospace;font-size:1.3rem;color:var(--accent);font-weight:400}
+details[open] summary::after{content:'\2212'}
+details summary:hover{background:var(--surface-hover)}
+.dbody{padding:0 18px 18px}
+::details-content{transition:block-size .3s ease,opacity .3s ease;block-size:0;opacity:0;overflow:hidden}
+details[open]::details-content{block-size:auto;opacity:1}
+
+.eyebrow{font-size:.76rem;text-transform:uppercase;letter-spacing:.14em;color:var(--accent);font-weight:700;margin-bottom:12px}
+.lede{font-size:1.2rem;color:var(--text-secondary);max-width:64ch}
+hr.sep{border:none;border-top:1px solid var(--border);margin:0}
+.srcline{font-family:'JetBrains Mono',monospace;font-size:.76rem;color:var(--text-secondary);word-break:break-word}
+.pill{display:inline-block;font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:20px;border:1px solid var(--border);color:var(--text-secondary)}
+.pill.l2{border-color:var(--accent);color:var(--accent)}
+.pill.l3{border-color:var(--accent-secondary);color:var(--accent-secondary)}
+
+/* diagrams */
+.dgm{margin:26px 0}
+.dgm svg{max-width:100%;height:auto;display:block;color:var(--text)}
+.dgm svg text{font-size:12.5px;fill:currentColor}
+.dgm svg .m{font-family:'JetBrains Mono',ui-monospace,monospace}
+.dgm svg .tt{font-weight:600}
+.dgm svg .s{font-size:11px;opacity:.62}
+.dgm svg .lb{font-size:10.5px;opacity:.68}
+.dgm svg .bx{fill:var(--surface);stroke:currentColor;stroke-width:1.1;stroke-opacity:.45}
+.dgm svg .hi{stroke:var(--accent);stroke-width:1.9;stroke-opacity:1}
+.dgm svg .bad{stroke:var(--negative);stroke-opacity:.8;stroke-dasharray:4 3}
+.dgm svg .ln{stroke:currentColor;stroke-width:1.1;stroke-opacity:.5;fill:none}
+.dgm svg .dash{stroke:currentColor;stroke-width:1.1;stroke-opacity:.42;fill:none;stroke-dasharray:5 4}
+.dgm svg .tr{fill:var(--accent);fill-opacity:.30;stroke:var(--accent);stroke-width:1.2}
+.dgm svg .ca{fill:var(--warning);fill-opacity:.30;stroke:var(--warning);stroke-width:1.2}
+.dgm svg .te{fill:var(--negative);fill-opacity:.30;stroke:var(--negative);stroke-width:1.2}
+.dgm svg .dr{fill:var(--surface);stroke:currentColor;stroke-width:1;stroke-opacity:.35}
+.dgm svg .ac{fill:var(--accent);fill-opacity:.18;stroke:var(--accent);stroke-width:1.2}
+.dgm svg .ac2{fill:var(--accent-secondary);fill-opacity:.18;stroke:var(--accent-secondary);stroke-width:1.2}
+.dgm svg .ng{fill:var(--negative);fill-opacity:.16;stroke:var(--negative);stroke-width:1.2}
+.dgm figcaption{font-size:.88rem;color:var(--text-secondary);margin-top:14px;max-width:74ch;overflow-wrap:anywhere}
+.dgm figcaption a{color:var(--accent)}
+.dgm svg [data-ex]{cursor:pointer}
+.dgm svg [data-ex] rect{transition:stroke-opacity .15s,stroke-width .15s}
+.dgm svg [data-ex]:hover rect{stroke-opacity:1;stroke-width:1.8}
+.dgm svg [data-ex]:focus{outline:none}
+.dgm svg [data-ex]:focus-visible rect{stroke:var(--accent);stroke-opacity:1;stroke-width:2.2}
+.dgm svg [data-ex][aria-current="true"] rect{stroke:var(--accent);stroke-opacity:1;stroke-width:2.2}
+.exhint{font-size:.85rem;color:var(--text-secondary);margin-top:10px}
+.exout{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:0 8px 8px 0;padding:15px 18px;margin:14px 0 0;min-height:104px}
+.exout h4{font-size:.95rem;font-weight:600;margin-bottom:8px}
+.exout p{font-size:.9rem}
+.exout p + p{margin-top:7px}
+.exout.bad{border-left-color:var(--negative)}
+.exc{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.78rem;display:block;background:var(--code-bg);border:1px solid var(--border);border-radius:5px;padding:9px 11px;margin:8px 0;overflow-x:auto;white-space:pre-wrap;line-height:1.55}
+.glg{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;font-size:.78rem;color:var(--text-secondary)}
+.glg b{display:inline-flex;align-items:center;gap:6px;font-weight:400}
+.gdot{width:12px;height:12px;border-radius:3px;display:inline-block;border:1.6px solid currentColor;flex:none}
+.gdot.tr{background:var(--accent);border-color:var(--accent);opacity:.65}
+.gdot.ca{background:var(--warning);border-color:var(--warning);opacity:.65}
+.gdot.te{background:var(--negative);border-color:var(--negative);opacity:.65}
+.gdot.dp{background:var(--surface);border-color:var(--text-secondary)}
+
+@media (max-width: 860px){
+  h1{font-size:2.5rem} h2{font-size:1.75rem}
+  .flow{grid-template-columns:1fr} .flow-arrow{transform:rotate(90deg)}
+}
+@media (max-width: 375px){ body{overflow-x:hidden} .wrap{padding:0 16px} h1{font-size:1.9rem} h2{font-size:1.5rem} }
+</style>
+</head>
+<body data-depth="1">
+<a href="#main-content" class="skip-to-content">본문으로</a>
+
+<div class="viz-menu">
+  <button class="viz-menu-toggle" onclick="toggleMenu()" aria-label="메뉴">
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="5" x2="17" y2="5"/><line x1="3" y1="10" x2="17" y2="10"/><line x1="3" y1="15" x2="17" y2="15"/></svg>
+  </button>
+  <div class="viz-menu-dropdown" id="vizMenuDropdown">
+    <button onclick="cycleTheme()"><span id="themeIcon">🌙</span><span id="themeLabel">Dark</span></button>
+  </div>
+</div>
+
+<main id="main-content" role="main">
+
+<header class="wrap" style="padding:72px 24px 40px">
+  <div class="eyebrow animate">docs / literature</div>
+  <h1 class="animate delay-1">클러스터링과 split</h1>
+  <p class="lede animate delay-2" style="margin-top:18px">
+    클러스터링은 <strong>닮은 리간드끼리, 닮은 단백질끼리 묶어 하나의 덩어리로 만드는 일</strong>이고,
+    split 은 <strong>그 덩어리를 통째로 train 과 test 중 한쪽에만 넣는 일</strong>입니다.
+  </p>
+
+  <div class="note ok animate delay-3" style="margin-top:26px">
+    <h4>우리 방식을 그대로 한 논문이 있습니까</h4>
+    <p><strong>없습니다.</strong> ECFP4 지문의 sphere exclusion 리간드 클러스터와 MMseqs2 서열
+      identity 단백질 클러스터를 <strong>같은 데이터셋의 두 축에 함께</strong> 걸어
+      cold-drug-cluster / cold-target-cluster / cold-both-cluster 를 만든 논문은 찾지 못했습니다.</p>
+    <p>가장 가까운 셋입니다.</p>
+    <p><strong>Chung et al. 2026</strong> (arXiv:2610.03456) 은 <strong>리간드 축이 우리와 같습니다.</strong>
+      2048 bit ECFP4, sphere exclusion, Tanimoto 0.60, 클러스터를 통째로 한 분할에 배정까지 같습니다.
+      단백질 축만 다릅니다. 서열 정렬이 아니라 amino-acid 3-mer 집합의 Jaccard 0.40 입니다.</p>
+    <p><strong>CurvFlow-DTA</strong> (arXiv:2609.22862) 는 <strong>구조가 우리와 같습니다.</strong>
+      cold-drug, cold-target, dual-cold 셋을 만들고 단백질을 MMseqs2 로 묶습니다.
+      리간드 축이 sphere exclusion 이 아니라 Bemis-Murcko scaffold 이고, MMseqs2 임계값이 40 % 이며,
+      데이터가 BindingDB 전체가 아니라 Davis 와 KIBA 입니다.</p>
+    <p><strong>DataSAIL</strong> (Nat Commun 2025) 의 S2 분할도 <strong>구조가 같습니다.</strong>
+      두 축을 각각 묶고, 양쪽 배정이 어긋나는 상호작용을 버립니다. 다만 리간드를 묶는 대상이
+      분자 전체가 아니라 <strong>Murcko scaffold 의</strong> ECFP 이고, 묶는 기준이 유사도 임계값이 아니라
+      클러스터 <strong>개수</strong> (K = 50) 이며, 배정이 greedy 가 아니라 ILP 입니다.</p>
+    <p>세 논문 모두 한 축씩 어긋납니다. 깊이를 <strong>일반</strong>으로 올리면 <a href="#compare">비교표</a>가 나옵니다. 어디가 어떻게 다른지를 줄 단위로 적었습니다.</p>
+  </div>
+
+  <p class="srcline animate delay-4" style="margin-top:22px">
+    조사 2026-12-08 &middot; 인용은 전부 이 조사에서 직접 연 페이지에서 나왔습니다 &middot;
+    출처 원장 .scratch/benchmark-curation/research/11-clustering-and-split-literature.md
+  </p>
+</header>
+
+<div class="depthbar">
+  <div class="wrap">
+    <span class="depth-label">깊이</span>
+    <div class="seg" role="group" aria-label="설명 깊이 선택">
+      <button onclick="setDepth(1)" aria-pressed="true" id="d1">간단히</button>
+      <button onclick="setDepth(2)" aria-pressed="false" id="d2">일반</button>
+      <button onclick="setDepth(3)" aria-pressed="false" id="d3">자세히</button>
+    </div>
+    <span class="depth-hint" id="depthHint">하는 일, 그림 하나, 예시 하나, 숫자 네 개, 우리 수</span>
+  </div>
+</div>
+
+<!-- ======================= 왜 있나 ======================= -->
+<section class="wrap">
+  <h2>왜 있나</h2>
+
+  <div class="grid2" style="margin-top:22px">
+    <div class="card">
+      <h3 style="font-size:1.1rem">클러스터링이 없으면</h3>
+      <p style="margin-top:10px;font-size:.95rem">
+        test 분자가 train 분자와 원자 하나만 다를 수 있습니다. 그래도 "처음 보는 분자" 로 셉니다.
+        모델은 외운 값을 돌려줍니다. 점수가 올라갑니다.
+      </p>
+      <p class="srcline" style="margin-top:12px">
+        우리 데이터에서: <code>cold_drug</code> 의 test 리간드 가운데 <strong>63.8 %</strong> 가
+        train 에 Tanimoto 0.6 이 넘는 상대를 가지고 있습니다 (out/leakage_check.csv)
+      </p>
+    </div>
+    <div class="card">
+      <h3 style="font-size:1.1rem">split 을 안 고르면</h3>
+      <p style="margin-top:10px;font-size:.95rem">
+        무작위 분할은 같은 약을 train 과 test 양쪽에 넣습니다. 단백질도 양쪽에 넣습니다.
+        그 점수는 "새 표적에 쓸 수 있는가" 에 답하지 않습니다.
+      </p>
+      <p class="srcline" style="margin-top:12px">
+        Park &amp; Marcotte 2012: 보통의 교차검증에서 <strong>C1 (양쪽 다 본 쌍) 이 test 의
+        99 % 가 넘습니다.</strong> 모집단에서 C1 은 19.2 % 입니다
+      </p>
+    </div>
+  </div>
+
+  <div class="note warn lvl-2" style="margin-top:22px">
+    <h4>왜 하필 "클러스터 먼저" 인가</h4>
+    <p>정체 기준 분할 (같은 InChIKey 는 한쪽에만) 은 <strong>이름이 다르면 통과</strong>시킵니다.
+      유사도 기준 분할은 그 구멍을 막습니다. 두 방식의 간격은 숫자로 보입니다.</p>
+    <p class="srcline">Bai et al. 2021, MolTrans AUROC: random 0.946 &rarr; cold drug 0.921 &rarr;
+      scaffold 0.893 &rarr; HDBSCAN 0.821 &rarr; single-linkage 0.768.
+      "clustering-based splits lead to more challenging tasks"</p>
+    <p class="srcline">Chung et al. 2026, mean validation RMSE: scaffold OOD 0.950,
+      fingerprint-cluster OOD 0.945, protein-cluster OOD 1.299, dual OOD 1.321</p>
+  </div>
+</section>
+
+<hr class="sep">
+
+<!-- ======================= 전체 구조 ======================= -->
+<section class="wrap">
+  <h2>전체 구조</h2>
+  <p style="margin-top:12px;max-width:70ch">
+    상자를 누르면 그 단계의 실제 숫자가 오른쪽에 나옵니다. 화살표 위의 글자가 그 선을 타고 흐르는 것입니다.
+  </p>
+
+  <figure class="dgm">
+    <svg viewBox="0 0 1000 380" role="img" aria-label="우리 파이프라인의 구조. 측정 표에서 리간드 쪽은 ECFP4 지문과 LeaderPicker sphere exclusion으로 클러스터를 만들고, 단백질 쪽은 FASTA와 MMseqs2 서열 identity 클러스터에 UniProt accession을 합쳐 그룹을 만든 다음, 05 단계가 두 클러스터 열을 받아 여덟 가지 분할을 만듭니다.">
+      <g data-ex="a0" tabindex="0" role="button" aria-label="입력 측정 표" onclick="showEx('a0')" onkeypress="keyEx(event,'a0')">
+        <rect class="bx" x="14" y="150" width="150" height="80" rx="7"/>
+        <text class="tt" x="30" y="180">측정 표</text>
+        <text class="m s" x="30" y="200">bindingdb_kdki.tsv</text>
+        <text class="m s" x="30" y="216">722,720 행</text>
+      </g>
+
+      <path class="ln" d="M164 178 L236 100" marker-end="url(#ar)"/>
+      <text class="lb" x="168" y="126">SMILES</text>
+      <path class="ln" d="M164 202 L236 280" marker-end="url(#ar)"/>
+      <text class="lb" x="168" y="264">서열</text>
+
+      <g data-ex="a1" tabindex="0" role="button" aria-label="03 리간드 클러스터링" onclick="showEx('a1')" onkeypress="keyEx(event,'a1')">
+        <rect class="bx" x="238" y="36" width="210" height="112" rx="7"/>
+        <text class="tt" x="254" y="62">03 리간드 클러스터링</text>
+        <text class="m s" x="254" y="82">ECFP4  r=2  2048 bit</text>
+        <text class="m s" x="254" y="100">LeaderPicker</text>
+        <text class="m s" x="254" y="118">threshold = 1 - 0.60</text>
+        <text class="m s" x="254" y="136">+ Murcko scaffold</text>
+      </g>
+
+      <g data-ex="a2" tabindex="0" role="button" aria-label="04 단백질 클러스터링" onclick="showEx('a2')" onkeypress="keyEx(event,'a2')">
+        <rect class="bx" x="238" y="232" width="210" height="112" rx="7"/>
+        <text class="tt" x="254" y="258">04 단백질 클러스터링</text>
+        <text class="m s" x="254" y="278">MMseqs2 easy-cluster</text>
+        <text class="m s" x="254" y="296">--min-seq-id 0.3</text>
+        <text class="m s" x="254" y="314">-c 0.8 --cov-mode 0</text>
+        <text class="m s" x="254" y="332">+ UniProt accession</text>
+      </g>
+
+      <path class="ln hi" d="M448 92 L560 150" marker-end="url(#arh)"/>
+      <text class="lb" x="456" y="112">ligand_cluster</text>
+      <text class="lb" x="456" y="126">scaffold_id</text>
+      <path class="ln hi" d="M448 288 L560 230" marker-end="url(#arh)"/>
+      <text class="lb" x="456" y="282">protein_group</text>
+
+      <g data-ex="a3" tabindex="0" role="button" aria-label="05 분할 배정" onclick="showEx('a3')" onkeypress="keyEx(event,'a3')">
+        <rect class="bx" x="562" y="128" width="190" height="124" rx="7"/>
+        <text class="tt" x="578" y="154">05 분할 배정</text>
+        <text class="m s" x="578" y="174">쌍 557,177 개</text>
+        <text class="m s" x="578" y="192">그룹을 큰 것부터</text>
+        <text class="m s" x="578" y="210">가장 모자란 칸에</text>
+        <text class="m s" x="578" y="228">greedy, 결정적</text>
+        <text class="m s" x="578" y="244">seed 20261203</text>
+      </g>
+
+      <path class="ln" d="M752 166 L836 120" marker-end="url(#ar)"/>
+      <path class="ln" d="M752 190 L836 190" marker-end="url(#ar)"/>
+      <path class="ln" d="M752 214 L836 262" marker-end="url(#ar)"/>
+      <text class="lb" x="760" y="134">클러스터 id</text>
+
+      <g data-ex="a4" tabindex="0" role="button" aria-label="train cal test 세 칸" onclick="showEx('a4')" onkeypress="keyEx(event,'a4')">
+        <rect class="tr" x="838" y="96" width="140" height="44" rx="6"/>
+        <text class="tt" x="854" y="124">train 70 %</text>
+        <rect class="ca" x="838" y="168" width="140" height="44" rx="6"/>
+        <text class="tt" x="854" y="196">cal 15 %</text>
+        <rect class="te" x="838" y="240" width="140" height="44" rx="6"/>
+        <text class="tt" x="854" y="268">test 15 %</text>
+      </g>
+
+      <g data-ex="a5" tabindex="0" role="button" aria-label="버려지는 교차 쌍" onclick="showEx('a5')" onkeypress="keyEx(event,'a5')">
+        <rect class="dr" x="838" y="306" width="140" height="42" rx="6" stroke-dasharray="5 4"/>
+        <text class="tt" x="854" y="332">drop</text>
+        <text class="m s" x="902" y="332">45.2 %</text>
+      </g>
+      <text class="lb" x="760" y="306">cold_both* 만</text>
+
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" fill-opacity="0.55"/>
+        </marker>
+        <marker id="arh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--accent)"/>
+        </marker>
+      </defs>
+    </svg>
+    <figcaption>
+      우리 파이프라인입니다. 논문 figure 가 아니라 직접 그린 그림입니다.
+      숫자는 <span class="mono">out/ligand_curation_summary.csv</span>,
+      <span class="mono">out/protein_groups_summary.csv</span>,
+      <span class="mono">data/all/splits/splits_summary.tsv</span> 에서 읽었습니다.
+    </figcaption>
+  </figure>
+
+  <div class="exout" id="exout"><h4>상자를 누르십시오</h4><p>각 단계의 실제 설정과 건수가 여기에 나옵니다.</p></div>
+</section>
+
+<hr class="sep">
+
+<!-- ======================= 예시 ======================= -->
+<section class="wrap">
+  <h2>예시</h2>
+  <p style="margin-top:12px;max-width:70ch">
+    리간드 하나를 끝까지 따라갑니다. 클러스터를 받고 분할로 들어가는 길입니다.
+    줄은 실제 파일에서 뽑았습니다.
+  </p>
+
+  <div class="card" style="margin-top:20px">
+    <p class="srcline">1 &middot; 큐레이션된 구조 하나 (data/all/ligand_clusters.tsv 첫 줄)</p>
+    <span class="exc">inchikey_curated   AAADQEFQWNJHOZ-UHFFFAOYSA-N
+curated_smiles     OC1(c2ccc(Cl)cc2)c2cccc(F)c2C2=NCCN21</span>
+
+    <p class="srcline" style="margin-top:16px">2 &middot; ECFP4 지문을 뜹니다</p>
+    <span class="exc">GetMorganGenerator(radius=2, fpSize=2048)      03_standardize_ligands.py:282
+-> 2048 비트 가운데 켜진 비트의 집합</span>
+
+    <p class="srcline" style="margin-top:16px">3 &middot; LeaderPicker 가 리더를 고릅니다</p>
+    <span class="exc">threshold = 1.0 - 0.60 = 0.40 (거리)           03_standardize_ligands.py:324
+-> 리더 61,062 개. 리더끼리는 Tanimoto 가 0.60 을 넘지 않습니다</span>
+
+    <p class="srcline" style="margin-top:16px">4 &middot; 가장 가까운 리더에 붙습니다</p>
+    <span class="exc">sphere_cluster        SPH0000000
+similarity_to_leader  1.0000
+is_leader             1                       이 분자가 바로 리더입니다</span>
+
+    <p class="srcline" style="margin-top:16px">5 &middot; 그 클러스터가 통째로 한 칸에 들어갑니다</p>
+    <span class="exc">05_build_split_tables.py:485
+buckets = assign_groups(group_stats(pair_rows, "ligand_cluster", ...))
+-> SPH0000000 의 모든 쌍이 같은 train/cal/test 칸으로 갑니다</span>
+    <p style="margin-top:14px;font-size:.95rem">
+      이 분자가 test 로 갔다고 하겠습니다. 그러면 이 분자와 Tanimoto 0.60 이상 닮은 분자도
+      <strong>전부 test 로 갑니다.</strong> 분할의 목적은 하나입니다. train 에 유사체를 남기지 않습니다.
+    </p>
+  </div>
+
+  <div class="note bad lvl-2">
+    <h4>그런데 목적이 전부 이루어지지는 않습니다</h4>
+    <p>sphere exclusion 이 보장하는 것은 "모든 분자는 자기 리더로부터 0.60 이내" 이지
+      "다른 클러스터의 아무 분자와도 0.60 미만" 이 아닙니다. 서로 다른 리더에 붙은 두 분자가
+      서로는 0.60 넘게 닮을 수 있습니다.</p>
+    <p>우리가 실제로 재 보았습니다. <code>cold_drug_cluster</code> 의 test 리간드 가운데
+      <strong>31.0 %</strong> 가 train 에 Tanimoto 0.6 이 넘는 상대를 여전히 가지고 있습니다.
+      <code>random</code> 의 70.9 % 보다는 낮지만 0 이 아닙니다.</p>
+    <p class="srcline">out/leakage_check.csv (2026-12-03), 측정 방법은 05c_leakage_check.py:15-29</p>
+  </div>
+</section>
+
+<hr class="sep">
+
+<!-- ======================= 예가 아닌 것 ======================= -->
+<section class="wrap lvl-2">
+  <h2>예가 아닌 것 <span class="pill l2">일반</span></h2>
+
+  <div class="grid2" style="margin-top:20px">
+    <div class="card">
+      <h3 style="font-size:1.05rem">scaffold split 은 클러스터링이 아닙니다</h3>
+      <p style="margin-top:10px;font-size:.95rem">
+        Bemis-Murcko scaffold 는 분자에서 곁가지를 떼어 남는 뼈대입니다.
+        뼈대가 글자까지 같아야 같은 묶음입니다. 닮은 정도를 재지 않습니다.
+      </p>
+      <p style="margin-top:10px;font-size:.95rem">
+        그래서 <strong>아주 닮았는데 뼈대가 다르면 갈립니다.</strong>
+        Pat Walters 가 같은 지적을 합니다. "one challenge with this approach arises when
+        two highly similar molecules have distinct scaffolds."
+      </p>
+      <p class="srcline" style="margin-top:10px">
+        우리 숫자: scaffold 묶음 104,661 개 vs sphere 클러스터 61,062 개.
+        scaffold 쪽이 훨씬 잘게 부서집니다
+      </p>
+    </div>
+    <div class="card">
+      <h3 style="font-size:1.05rem">PCA 로 자르는 것은 분할이 아닙니다</h3>
+      <p style="margin-top:10px;font-size:.95rem">
+        2 차원 투영 그림에서 왼쪽을 train, 오른쪽을 test 로 가르는 것은 우리 파이프라인이
+        하는 일이 아닙니다. 경계는 sphere exclusion 과 MMseqs2 가 만들고,
+        그림은 그 경계가 어떻게 보이는지만 보여 줍니다.
+      </p>
+      <p class="srcline" style="margin-top:10px">
+        05_build_split_tables.py:684-687 &middot; "PCA 는 분할 수단이 아닙니다.
+        DTI 문맥에서 지문 PCA 로 train/test 를 가른 1 차 문헌을 찾지 못했습니다"
+      </p>
+    </div>
+  </div>
+</section>
+
+<hr class="sep">
+
+<!-- ======================= 쓰임 ======================= -->
+<section class="wrap">
+  <h2>쓰임</h2>
+  <p style="margin-top:12px;max-width:72ch">
+    질문 하나가 분할을 정합니다. <strong>배치할 때 무엇이 새로운가.</strong> 경우가 네 개입니다.
+  </p>
+
+  <div class="tscroll">
+  <table>
+    <thead>
+      <tr><th>배치 상황</th><th>새로운 것</th><th>맞는 분할</th><th>우리 열</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>이미 아는 표적, 이미 아는 화학 계열의 값을 메움</td><td>없음</td><td>random</td><td><code>random</code></td></tr>
+      <tr><td>아는 표적에 새 화학 계열을 올림</td><td>리간드</td><td>cold-drug-cluster</td><td><code>cold_drug_cluster</code></td></tr>
+      <tr><td>새 표적에 기존 라이브러리를 돌림</td><td>단백질</td><td>cold-target-cluster</td><td><code>cold_target_cluster</code></td></tr>
+      <tr><td>새 표적에 새 화학 계열</td><td>둘 다</td><td>cold-both-cluster</td><td><code>cold_both_cluster</code></td></tr>
+      <tr class="lvl-2"><td>정체만 가리고 유사체는 허용</td><td>식별자</td><td>cold-drug / cold-target</td><td><code>cold_drug</code>, <code>cold_target</code></td></tr>
+      <tr class="lvl-2"><td>뼈대 기준으로만 가림</td><td>scaffold</td><td>scaffold split</td><td><code>cold_scaffold</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="note lvl-2">
+    <h4>네 경우를 다 보고해야 한다는 말의 출처</h4>
+    <p>Park &amp; Marcotte 2012 가 그렇게 적었습니다. "In the case of protein-drug interaction
+      prediction methods, one should report four independent predictive performances, as either
+      the protein or drug component of a test pair might each be found in training data."</p>
+    <p class="srcline">Nature Methods 9, 1134-1136 (2012) &middot; DOI 10.1038/nmeth.2259 &middot;
+      전문 PMC3531800</p>
+  </div>
+
+  <figure class="dgm">
+    <svg viewBox="0 0 980 400" role="img" aria-label="Park와 Marcotte 2012 Figure 1 재현. 단백질 9개 가운데 1번에서 5번까지만 훈련 쌍에 나타납니다. 나머지 28개 시험 쌍을 삼각형으로 그리고, 양쪽 단백질이 모두 훈련에 있는 C1 영역, 한쪽만 있는 C2 영역, 어느 쪽도 없는 C3 영역으로 나눕니다.">
+      <text class="tt" x="20" y="28">Training set (8 data points)</text>
+      <line class="ln" x1="20" y1="42" x2="330" y2="42"/>
+      <text class="s" x="34" y="66">Interacting protein pairs</text>
+      <text class="s" x="212" y="66">Non-interacting</text>
+      <line class="ln" x1="20" y1="78" x2="330" y2="78"/>
+      <line class="ln" x1="196" y1="48" x2="196" y2="176"/>
+      <text class="m" x="42" y="104">1 - 2</text><text class="m" x="226" y="104">1 - 4</text>
+      <text class="m" x="42" y="126">1 - 3</text><text class="m" x="226" y="126">2 - 3</text>
+      <text class="m" x="42" y="148">1 - 5</text><text class="m" x="226" y="148">3 - 5</text>
+      <text class="m" x="42" y="170">2 - 4</text><text class="m" x="226" y="170">4 - 5</text>
+      <line class="ln" x1="20" y1="184" x2="330" y2="184"/>
+      <text class="s" x="20" y="208">단백질 1 - 5 만 훈련에 나타납니다. 6 - 9 는 한 번도 나오지 않습니다.</text>
+
+      <path class="ln" d="M348 110 L420 110" marker-end="url(#ar2)" stroke-width="2"/>
+
+      <text class="tt" x="470" y="28">Partitioning of the test pair space</text>
+      <text class="tt" x="470" y="46">into 3 classes</text>
+
+      <text class="lb" x="500" y="78">1</text><text class="lb" x="530" y="78">2</text>
+      <text class="lb" x="560" y="78">3</text><text class="lb" x="590" y="78">4</text>
+      <text class="lb" x="620" y="78">5</text><text class="lb" x="650" y="78">6</text>
+      <text class="lb" x="680" y="78">7</text><text class="lb" x="710" y="78">8</text>
+      <text class="lb" x="740" y="78">9</text>
+      <text class="lb" x="772" y="104">1</text><text class="lb" x="772" y="134">2</text>
+      <text class="lb" x="772" y="164">3</text><text class="lb" x="772" y="194">4</text>
+      <text class="lb" x="772" y="224">5</text><text class="lb" x="772" y="254">6</text>
+      <text class="lb" x="772" y="284">7</text><text class="lb" x="772" y="314">8</text>
+      <text class="lb" x="772" y="344">9</text>
+
+      <path class="ac" d="M492 88 L642 88 L642 238 Z"/>
+      <path class="ac2" d="M642 88 L762 88 L762 238 L642 238 Z"/>
+      <path class="ng" d="M642 238 L762 238 L762 358 Z"/>
+      <path class="ln" d="M492 88 L762 88 L762 358 Z" stroke-opacity=".8"/>
+
+      <text class="tt" x="540" y="140">C1</text>
+      <text class="tt" x="690" y="170">C2</text>
+      <text class="tt" x="716" y="316">C3</text>
+
+      <text class="s" x="20" y="252">C1  두 단백질이 모두 훈련에 있는 시험 쌍</text>
+      <text class="m s" x="300" y="252">예: 2-5, 3-4</text>
+      <text class="s" x="20" y="280">C2  한쪽만 훈련에 있는 시험 쌍</text>
+      <text class="m s" x="300" y="280">예: 1-7, 4-8</text>
+      <text class="s" x="20" y="308">C3  어느 쪽도 훈련에 없는 시험 쌍</text>
+      <text class="m s" x="300" y="308">예: 6-7, 8-9</text>
+      <text class="s" x="20" y="344">DTI 로 옮기면 C1 = random, C2 = cold-drug 또는 cold-target, C3 = cold-both 입니다.</text>
+      <text class="s" x="20" y="368">보통의 교차검증에서 C1 이 시험 집합의 99 % 를 넘습니다. 모집단에서는 19.2 % 입니다.</text>
+
+      <defs>
+        <marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" fill-opacity="0.6"/>
+        </marker>
+      </defs>
+    </svg>
+    <figcaption>
+      Park &amp; Marcotte 2012, Figure 1 을 다시 그렸습니다.
+      원본: <a href="https://pmc.ncbi.nlm.nih.gov/articles/instance/3531800/bin/nihms-419955-f0001.jpg">https://pmc.ncbi.nlm.nih.gov/articles/instance/3531800/bin/nihms-419955-f0001.jpg</a>
+      (이 비트맵을 직접 열어 보고 그렸습니다. 본문은 EuropePMC 의 PMC3531800 전문 XML 에서 읽었습니다).
+      원본은 단백질-단백질 상호작용 예입니다. 맨 아래 두 줄은 원본에 없는 우리 주석입니다.
+    </figcaption>
+  </figure>
+</section>
+
+<hr class="sep">
+
+<!-- ======================= 숫자 네 개 ======================= -->
+<section class="wrap">
+  <h2>숫자 네 개</h2>
+  <p class="lede" style="margin-top:12px">설계 전체가 숫자 네 개에 걸려 있습니다.
+  세 개는 묶는 문턱입니다. 하나는 규칙입니다.</p>
+
+  <div class="tscroll">
+  <table>
+    <thead><tr><th>숫자</th><th>어디에</th><th>무엇을 뜻하는가</th></tr></thead>
+    <tbody>
+      <tr><td><strong>0.60</strong></td><td>리간드</td>
+        <td>ECFP4 Tanimoto 가 0.60 을 넘으면 한 묶음입니다</td></tr>
+      <tr><td><strong>30 %</strong></td><td>단백질</td>
+        <td>서열 identity 가 30 % 를 넘으면 한 묶음입니다</td></tr>
+      <tr><td><strong>0.8</strong></td><td>단백질</td>
+        <td>정렬이 긴 쪽 서열의 80 % 를 덮어야 합니다</td></tr>
+      <tr><td><strong>같은 분포</strong></td><td>보정</td>
+        <td>cal 은 test 와 같은 분포에서 와야 합니다</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="note ok">
+    <h4>30 % 는 Rost 1999 이 그은 선입니다</h4>
+    <p>초록 원문입니다. "above a cut-off roughly corresponding to <strong>30 % sequence identity,
+    90 % of the pairs were homologous</strong>; below 25 % less than 10 % were."</p>
+    <p>30 % 위는 90 % 가 상동입니다. 25 % 아래는 10 % 미만이 상동입니다.
+    <strong>30 % 는 "닮았다" 가 "같은 집안이다" 로 바뀌는 선입니다.</strong></p>
+    <p class="srcline">Protein Engineering 12(2):85-94 (1999) &middot; DOI 10.1093/protein/12.2.85</p>
+  </div>
+
+  <div class="note">
+    <h4>0.8 은 MMseqs2 문서가 그대로 적어 둔 값입니다</h4>
+    <p>wiki 원문입니다. "The <strong>multi domain structure of proteins will be most likely
+    preserved</strong> when using a coverage &gt; 80% (<code>-c 0.8</code>)."</p>
+    <p class="srcline">github.com/soedinglab/MMseqs2/wiki</p>
+  </div>
+
+  <div class="note bad">
+    <h4>0.60 은 근거가 약합니다</h4>
+    <p>우리 코드의 출처가 Chung et al. 2026 하나입니다. 그 논문은 이미 워크숍에 붙었습니다.
+    "그들이 썼으니 우리도 썼다" 를 논문에 적을 수는 없습니다.</p>
+    <p>쓸 수 있는 것은 측정입니다. <code>cold_drug</code> 의 test 리간드 <strong>4.13 %</strong> 가
+    train 에 Tanimoto 0.9 이상 쌍둥이를 가집니다. 0.60 묶음으로 자르면 <strong>0.10 %</strong> 가
+    됩니다. <strong>40 배입니다.</strong></p>
+    <p class="srcline">out/leakage_check.csv</p>
+  </div>
+
+  <div class="note bad">
+    <h4>네 번째 숫자가 제일 자주 빠집니다</h4>
+    <p>test 를 어렵게 만들면 test 는 train 과 다른 분포입니다. 그런데 cal 을 무작위로 뽑으면
+    cal 은 train 쪽 분포입니다. 그러면 구간이 좁게 나옵니다.
+    <strong>coverage 가 목표 아래로 떨어집니다.</strong> 분할을 어렵게 만든 노력이 무효가 됩니다.</p>
+    <p>Morger et al. 2021 이 이렇게 적습니다. "<strong>For a 'perfect' calibration, it is required
+    that the calibration and the test set stem from the same distribution.</strong>"</p>
+    <p>우리 코드는 이미 맞게 합니다. cal 을 test 와 같은 신규성 영역에서 뽑습니다
+    (<code>05_build_split_tables.py:53</code>).</p>
+    <p class="srcline">J Cheminform 13:35 (2021) &middot; PMC8082859</p>
+  </div>
+
+  <p class="srcline" style="margin-top:18px">네 숫자의 근거 전체와 다른 논문들의 비율은
+  깊이 <strong>일반</strong>에 있습니다.</p>
+</section>
+
+<hr class="sep">
+
+<!-- ======================= 임계값의 근거 ======================= -->
+<section class="wrap lvl-2">
+  <h2>임계값의 근거 <span class="pill l2">일반</span></h2>
+  <p class="lede" style="margin-top:12px">숫자 세 개가 모든 것을 정합니다. 리간드 쪽 <strong>Tanimoto 0.60</strong>,
+  단백질 쪽 <strong>identity 30 %</strong>, 그리고 <strong>커버리지 0.8</strong> 입니다.
+  세 개의 출처가 서로 다릅니다. 하나는 튼튼하고, 하나는 공식 문서에 그대로 있고, 하나는 약합니다.</p>
+
+  <h3 style="margin-top:28px">30 % - Rost 1999 이 그 선을 그었습니다</h3>
+  <p style="max-width:74ch">서열이 몇 % 닮으면 "같은 집안" 이라고 말할 수 있는지를 센 논문입니다.
+  알려진 구조끼리 정렬을 170 만 건 돌려 선을 찾았습니다.</p>
+
+  <div class="note ok">
+    <h4>초록 원문</h4>
+    <p>"above a cut-off roughly corresponding to <strong>30 % sequence identity, 90 % of the pairs
+    were homologous</strong>; below 25 % less than 10 % were."</p>
+    <p>"The signal gets blurred in the <strong>twilight zone of 20-35 % sequence identity</strong>."</p>
+    <p>"more than a million sequence alignments were analysed between protein pairs of known structures"
+    (방법 절: "about <strong>1.7 million</strong> pairwise alignments", 1997 년 초 FSSP 판)</p>
+    <p class="srcline">Burkhard Rost. "Twilight zone of protein sequence alignments."
+    Protein Engineering 12(2):85-94 (1999) &middot; DOI 10.1093/protein/12.2.85 &middot;
+    academic.oup.com/peds/article/12/2/85/1550637</p>
+  </div>
+
+  <p style="max-width:74ch">30 % 위는 90 % 가 상동이고 25 % 아래는 10 % 미만이 상동입니다.
+  <strong>30 % 는 "닮았다" 가 "같은 집안이다" 를 뜻하기 시작하는 선입니다.</strong>
+  이것이 <code>--min-seq-id 0.3</code> 의 근거입니다.</p>
+
+  <div class="note bad">
+    <h4>같은 논문이 평평한 30 % 컷을 경고합니다</h4>
+    <p>결과 절 원문: "When applying a cut-off according to <strong>mere sequence identity (ignoring
+    alignment length)</strong>, accuracy dropped below 10 % at levels of 30 % sequence identity".</p>
+    <p>짧은 정렬에서는 30 % 가 우연히도 나옵니다. 그래서 Rost 는 Sander &amp; Schneider (1991) 의
+    길이 의존 임계값을 씁니다 (서론: "roughly proportional to the inverse square-root of the length
+    for alignments between 7 and 80 residues"). 공식 자체는 페이지에 이미지로만 있어 원문을 읽지 못했습니다.</p>
+    <p><strong>우리 해석입니다.</strong> <code>-c 0.8</code> 이 이 경고에 답을 줍니다. 정렬이 긴 쪽 서열의
+    80 % 를 덮어야 하므로 짧은 우연 정렬은 애초에 통과를 못 합니다.
+    <strong>커버리지가 Rost 의 길이 의존성 자리를 대신합니다.</strong>
+    Chung et al. 의 3-mer Jaccard 는 정렬을 안 하므로 이 논의에 들어올 수 없습니다.</p>
+  </div>
+
+  <h3 style="margin-top:32px">플래그 세 개가 각각 다른 일을 합니다</h3>
+  <div class="tscroll">
+  <table>
+    <thead><tr><th>플래그</th><th>MMseqs2 wiki 원문</th><th>하는 일</th></tr></thead>
+    <tbody>
+      <tr><td><code>--min-seq-id 0.3</code></td>
+        <td>"the number of identical aligned residues divided by the number of aligned columns
+        including internal gap columns" (<code>--alignment-mode 3</code> 일 때)</td>
+        <td><strong>정렬된 부분 안에서만</strong> 센 identity</td></tr>
+      <tr><td><code>--cov-mode 0</code></td>
+        <td>"(0) bidirectional ... only sequences are clustered that have a sequence length overlap
+        greater than X% of the <strong>longer</strong> of the two sequences" = <code>alnRes/max(qLen,tLen)</code></td>
+        <td>긴 쪽 기준. wiki: "should be used to cluster <strong>full length</strong> protein sequences"</td></tr>
+      <tr><td><code>-c 0.8</code></td>
+        <td>"The <strong>multi domain structure of proteins will be most likely preserved</strong>
+        when using a coverage &gt; 80% (<code>-c 0.8</code>)"</td>
+        <td>도메인 구성 보존. 이것이 0.8 을 쓸 이유 그 자체입니다</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="srcline">github.com/soedinglab/MMseqs2/wiki &middot; Clustering criteria 절과
+  FAQ "How to set the right alignment coverage to cluster" 절에서 직접 읽었습니다.</p>
+
+  <div class="note lvl-2">
+    <h4>30 % 가 MMseqs2 저자들 본인의 선이기도 합니다</h4>
+    <p>wiki Summary 절: "We use MMseqs2 to regularly update versions of the <strong>UniProtKB</strong>
+    database, which have been clustered down to a <strong>30 % sequence similarity threshold</strong>."</p>
+    <p>분야 선례 가운데 직접 열어 확인한 것은 MIRAGE (MMseqs2 30 %, 커버리지 90 %),
+    PepBenchmark (MMseqs2 30 %), BioXArena (MMseqs2 30 %) 입니다. 50 % 쪽은 LP-PDBBind 0.5 하나만
+    확인했습니다.</p>
+  </div>
+
+  <div class="note bad lvl-2">
+    <h4>우리 코드 주석에 출처가 없는 문장이 있습니다</h4>
+    <p><code>04_group_proteins.py:45</code> 의 "CD-HIT 는 0.4 가 하한이라 30 % 를 쓰려면 MMseqs2 여야
+    합니다 (MMseqs2 논문)" 는 <strong>wiki 에 없습니다.</strong> wiki 가 CD-HIT 에 대해 적은 것은
+    "CD-HIT in default computes the sequence identity <strong>globally</strong> (<code>-G 1</code>),
+    while MMseqs2 computes it <strong>locally</strong>" 뿐입니다. 이쪽이 더 정확한 근거이니
+    주석을 바꾸어야 합니다. <code>04:42</code> 가 인용하는 ATOM3D 와 Kanakala 도 아직 직접 열지
+    않았습니다.</p>
+  </div>
+
+  <h3 style="margin-top:32px">0.60 - 근거가 약합니다</h3>
+  <p style="max-width:74ch">우리 코드의 유일한 출처가 Chung et al. 2026 입니다
+  (<code>03_standardize_ligands.py:43, 74</code>). 그 논문이 이미 NeurIPS 2026 AI4DD 에 붙었으니
+  <strong>"그들이 썼으니 우리도 썼다" 를 논문에 적을 수는 없습니다.</strong>
+  쓸 수 있는 것은 우리가 직접 잰 값입니다.</p>
+
+  <div class="tscroll">
+  <table>
+    <thead><tr><th>분할</th><th>test 리간드의 train 최대 Tanimoto 중앙값</th>
+      <th class="num">0.6 초과</th><th class="num">0.9 초과</th></tr></thead>
+    <tbody>
+      <tr><td><code>random</code></td><td>0.702</td><td class="num">70.90 %</td><td class="num">14.10 %</td></tr>
+      <tr><td><code>cold_drug</code> (InChIKey)</td><td>0.667</td><td class="num">63.75 %</td><td class="num">4.13 %</td></tr>
+      <tr><td><code>cold_scaffold</code></td><td>0.614</td><td class="num">52.57 %</td><td class="num">3.37 %</td></tr>
+      <tr><td><code>cold_drug_cluster</code> (0.60 sphere)</td><td><strong>0.527</strong></td>
+        <td class="num">31.03 %</td><td class="num"><strong>0.10 %</strong></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p style="max-width:74ch">InChIKey 만 바꾸는 <code>cold_drug</code> 은 test 리간드 4.13 % 가 train 에
+  Tanimoto 0.9 이상 쌍둥이를 그대로 가지고 있습니다. 0.60 클러스터로 자르면 0.10 % 가 됩니다.
+  <strong>40 배입니다.</strong> 여기에 Bai et al. 2021 의 MolTrans AUROC
+  random 0.946 / scaffold 0.893 / single-linkage 0.768 을 붙이면 주장이 인용과 측정 양쪽으로 섭니다.</p>
+  <p class="srcline">track_curation/benchmark/out/leakage_check.csv &middot;
+  Bai et al. 수치는 IEEE BIBM 2021 TABLE I 과 대조 확인했습니다.</p>
+</section>
+
+<!-- ======================= 같은 단백질이 갈립니다 ======================= -->
+<section class="wrap lvl-2">
+  <h2>같은 단백질이 갈립니다 <span class="pill l2">일반</span></h2>
+  <p class="lede" style="margin-top:12px">클러스터만으로 자르면 같은 단백질이 train 과 test 양쪽에
+  남습니다. 측정 <strong>86,057 건 (11.91 %)</strong> 이 이 문제에 걸려 있습니다.
+  accession union 이 고치는 것이 이것입니다.</p>
+
+  <h3 style="margin-top:26px">accession 이 무엇인가</h3>
+  <p style="max-width:74ch"><strong>UniProt 등록번호</strong>입니다. 단백질 하나에 UniProt 이 매긴 고유
+  번호이고, <code>P29597</code> 처럼 생겼습니다. (우리 코드 주석이 이것을 "계정" 이라 적어 두었는데,
+  계정은 로그인 계정을 뜻하므로 나쁜 번역입니다. 등록번호가 맞습니다.)</p>
+  <p style="max-width:74ch"><strong>등록번호와 서열은 1:1 이 아닙니다.</strong> 등록번호는 "어떤
+  단백질인가" 를 가리키고 서열은 "어떤 글자열인가" 를 가리킵니다. 우리 데이터에 등록번호 5,583 개와
+  서열 6,628 개가 있고, 서열이 둘 이상인 등록번호가 199 개입니다.</p>
+
+  <h3 style="margin-top:26px">왜 갈리는가 - 산수 한 줄</h3>
+  <span class="exc">전장 1,187 잔기  vs  [556-888] 조각 333 잔기
+정렬은 333 잔기 전부 완벽히 맞습니다.  identity 100 %
+커버리지 = 333 / max(1187, 333) = 333 / 1187 = 28 %
+28 % &lt; 80 %   ->   같은 클러스터로 안 들어갑니다</span>
+  <p style="max-width:74ch">조각이 전장의 28 % 밖에 안 덮으니 커버리지 조건에서 탈락합니다.
+  <strong>identity 는 100 % 인데 탈락합니다.</strong> 커버리지가 긴 쪽 기준이기 때문입니다.</p>
+
+  <h3 style="margin-top:26px">우리 데이터의 실제 예 - 등록번호 P29597 하나</h3>
+  <div class="tscroll">
+  <table>
+    <thead><tr><th class="num">서열 길이</th><th class="num">측정 수</th><th>30 % 클러스터</th>
+      <th>표적 이름</th></tr></thead>
+    <tbody>
+      <tr><td class="num">1,187</td><td class="num">2,610</td><td><code>C30_1c6644...</code></td><td>TYK2 (전장)</td></tr>
+      <tr><td class="num">1,187</td><td class="num">218</td><td><code>C30_1c6644...</code></td><td>TYK2 [V731I]</td></tr>
+      <tr><td class="num"><strong>333</strong></td><td class="num"><strong>7,995</strong></td>
+        <td><code>C30_adf755...</code></td><td>TYK2 <strong>[556-888]</strong></td></tr>
+      <tr><td class="num">316</td><td class="num">120</td><td><code>C30_adf755...</code></td><td>TYK2 [556-871]</td></tr>
+      <tr><td class="num">295</td><td class="num">30</td><td><code>C30_adf755...</code></td><td>TYK2 [575-869]</td></tr>
+      <tr><td class="num">300</td><td class="num">50</td><td><code>C30_bf7aa6...</code></td><td>TYK2 <strong>[888-1187]</strong></td></tr>
+      <tr><td class="num">317</td><td class="num">1</td><td><code>C30_bf7aa6...</code></td><td>TYK2 [871-1187]</td></tr>
+      <tr><td class="num">280</td><td class="num">1</td><td><code>C30_bf7aa6...</code></td><td>TYK2 [897-1176]</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p style="max-width:74ch"><strong>같은 단백질, 같은 등록번호입니다. 30 % 클러스터가 3 개로 갈렸습니다.</strong>
+  클러스터 기준으로만 자르면 측정 7,995 건과 2,610 건이 train 과 test 로 갈릴 수 있습니다.
+  모델은 "처음 보는 표적" 으로 평가받습니다.</p>
+  <p class="srcline">track_curation/benchmark/data/all/proteins_grouped.tsv 에서 직접 꺼냈습니다.</p>
+
+  <div class="grid2" style="margin-top:22px">
+    <div class="card"><span class="stat bad">93</span>
+      <span class="stat-l">서열이 30 % 클러스터 여러 개로 갈린 등록번호</span></div>
+    <div class="card"><span class="stat bad">86,057</span>
+      <span class="stat-l">그 서열에 붙은 측정 (전체 722,720 의 11.91 %)</span></div>
+    <div class="card"><span class="stat">3,500 &rarr; 3,405</span>
+      <span class="stat-l">union 으로 합쳐진 뒤의 묶음 수 (pairs.tsv 기준)</span></div>
+  </div>
+
+  <h3 style="margin-top:28px">union 이 하는 일</h3>
+  <p style="max-width:74ch">꼬리표 세 종류를 하나의 union-find 에 던져 넣습니다.
+  <strong>30 % 클러스터가 같거나, 등록번호를 공유하면 한 그룹</strong>입니다.
+  분할은 <code>cluster_30</code> 이 아니라 이 <code>protein_group</code> 을 단위로 자릅니다.</p>
+  <span class="exc">P:{protein_id}   서열 해시           &#9516;
+C:{cluster_rep}  MMseqs2 30 % 대표   &#9532;&rarr;  한 그룹 G_xxxx
+U:{accession}    UniProt 등록번호     &#9524;
+
+등록번호가 없는 서열 490 개는 자기 클러스터만 따릅니다.</span>
+  <p class="srcline">05_build_split_tables.py:238-274, 함수 <code>build_protein_groups</code></p>
+
+  <div class="note lvl-2">
+    <h4>반대 경우도 있습니다 - union 이 필요 없는 쪽</h4>
+    <p>등록번호 P41145 (Kappa-type opioid receptor) 는 서열이 27 개인데 26 개가
+    <strong>같은</strong> 클러스터입니다. 길이가 380 으로 다 같은 점돌연변이라 커버리지 100 % 를
+    넘깁니다. <strong>길이가 다른 조각일 때만 문제가 됩니다.</strong></p>
+  </div>
+
+  <div class="note bad lvl-2">
+    <h4>주석의 숫자가 파일과 다릅니다</h4>
+    <p><code>05_build_split_tables.py:247</code> 은 union 의 근거로 "test 서열의 <strong>12.9 %</strong>
+    가 train 에 identity 90 % 이상" 이라 적고 <code>out/leakage_check.csv</code> 를 가리킵니다.
+    그런데 커밋된 그 csv 는 <code>cold_target_cluster</code> 에서 <strong>10.10 %</strong> 입니다
+    (둘 다 커밋 <code>b8bd443</code> 에 같이 들어갔습니다). 12.9 가 union 이전, 10.1 이 이후로 보이지만
+    주석에 그 구분이 없습니다. 논문 본문에 그대로 들어갈 숫자이니 라벨을 달아야 합니다.</p>
+  </div>
+
+  <div class="note">
+    <h4>Chung et al. 에는 이 장치가 없습니다</h4>
+    <p>그 논문은 단백질을 3-mer 집합으로만 보고 등록번호를 쓰지 않습니다. 정렬도 커버리지도 없으니
+    이 문제를 볼 수조차 없습니다. <strong>지금 우리에게 남은 차별점 두 개 중 하나입니다.</strong></p>
+  </div>
+</section>
+
+<!-- ======================= 리더 ======================= -->
+<section class="wrap lvl-2">
+  <h2>리더가 무엇인가 <span class="pill l2">일반</span></h2>
+  <p class="lede" style="margin-top:12px">리더는 <strong>실제로 존재하는 분자 하나</strong>입니다.
+  평균이 아니고, 계산해서 만든 가상의 점이 아닙니다. 생물정보학에 정확한 대응이 있습니다.
+  <strong>CD-HIT 의 대표 서열</strong>입니다.</p>
+
+  <h3 style="margin-top:26px">이름이 셋, 같은 것입니다</h3>
+  <p style="max-width:74ch"><strong>sphere exclusion clustering</strong> (화학정보학),
+  <strong>leader algorithm</strong> (통계), <strong>greedy incremental clustering</strong> (생물정보학).
+  MMseqs2 wiki 원문이 둘을 직접 잇습니다: "Greedy incremental (<code>--cluster-mode 2</code>)
+  works <strong>analogous to CD-HIT clustering algorithm</strong>."</p>
+
+  <div class="tscroll">
+  <table>
+    <thead><tr><th></th><th>CD-HIT (서열)</th><th>우리 (RDKit LeaderPicker, 분자)</th></tr></thead>
+    <tbody>
+      <tr><td>대상</td><td>서열</td><td>분자</td></tr>
+      <tr><td>닮은 정도 자</td><td>서열 identity</td><td>ECFP4 Tanimoto</td></tr>
+      <tr><td>임계값</td><td>0.9 등</td><td><strong>0.60</strong></td></tr>
+      <tr><td>중심</td><td><strong>representative sequence</strong> (대표 서열)</td><td><strong>리더 분자</strong></td></tr>
+      <tr><td>처리 순서</td><td>긴 서열부터</td><td>입력 파일 순서</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 style="margin-top:26px">중심이 무엇이냐가 방법을 가릅니다</h3>
+  <div class="tscroll">
+  <table>
+    <thead><tr><th>방법</th><th>중심이 무엇인가</th></tr></thead>
+    <tbody>
+      <tr><td>k-means</td><td>계산한 평균점. 실제 데이터가 아닙니다. k 를 정해야 합니다</td></tr>
+      <tr><td>Leiden / Louvain (단일세포)</td><td>중심이 없습니다. 그래프 덩어리를 찾습니다</td></tr>
+      <tr><td><strong>CD-HIT / sphere exclusion</strong></td><td><strong>실제 구성원 하나. 그게 리더입니다</strong></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 style="margin-top:26px">알고리즘 세 줄</h3>
+  <span class="exc">1. 목록을 위에서부터 훑는다.
+2. 지금 분자가 이미 뽑힌 리더 전부와 0.60 미만으로 닮았으면 새 리더로 세운다.
+   하나라도 0.60 넘게 닮았으면 리더로 세우지 않는다.
+3. 리더가 아닌 분자는 가장 닮은 리더에 붙인다.</span>
+  <p class="srcline">3 번이 03_standardize_ligands.py:344-350 의 <code>_assign_worker</code> 입니다.
+  <strong>가장 닮은</strong> 리더에 붙입니다.</p>
+
+  <h3 style="margin-top:26px">리더 갯수는 우리가 정하지 않습니다</h3>
+  <p style="max-width:74ch">RDKit 2026.03.6 의 docstring 원문입니다.</p>
+  <span class="exc">LazyBitVectorPick(self, objects, poolSize, threshold
+                  [, pickSize=0 [, firstPicks=() [, numThreads=1]]])
+
+"The threshold value is a *distance* (i.e. 1-similarity)."</span>
+  <p style="max-width:74ch"><code>pickSize</code> 가 "리더를 몇 개 뽑을까" 입니다.
+  <strong>우리 코드는 이 값을 넘기지 않습니다.</strong> 기본값 0 이 들어가고, 0 은 제한 없음입니다.
+  모든 분자가 어느 리더엔가 닿을 때까지 뽑습니다. 그래서 리더 수를 정하는 것은
+  <strong>임계값, 데이터의 퍼짐, 그리고 입력 순서</strong> 세 가지입니다.
+  우리 결과는 분자 280,017 개에서 리더 61,062 개입니다.</p>
+
+  <div class="note bad">
+    <h4>입력 순서가 결과를 바꿉니다 - 측정했습니다</h4>
+    <p><code>ligands_curated.tsv</code> 앞 5,000 개로 돌렸습니다. 같은 분자, 같은 임계값입니다.</p>
+    <p class="srcline">원래 순서 2,350 &middot; 섞음 seed 1 &rarr; 2,333 &middot;
+    seed 2 &rarr; 2,347 &middot; seed 3 &rarr; 2,318</p>
+    <p>폭이 1.4 % 입니다. 리더가 달라지면 클러스터 경계가 달라지고, 경계가 달라지면 분할이 달라집니다.
+    <strong>다시 돌릴 때 입력 순서를 고정해야 합니다.</strong> 지금은 TSV 를 읽은 순서라 입력 파일이
+    바뀌면 같이 바뀝니다. InChIKey 로 정렬해 넣으면 재현됩니다. 한 줄입니다.</p>
+  </div>
+
+  <div class="note bad">
+    <h4>보장이 생각보다 약합니다</h4>
+    <p>보장되는 것은 <strong>"리더끼리 0.60 미만"</strong> 뿐입니다. 서로 다른 리더에 붙은 두
+    일반 구성원은 각자 경계 근처에 있으면 얼마든지 닮을 수 있습니다.</p>
+    <span class="exc">리더 A &#9679;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9679; 리더 B      A-B 0.60 미만  (보장됨)
+         &#9675; a      b &#9675;
+      A 클러스터 &#9474; B 클러스터          a-b 0.75 가능  (막는 것 없음)</span>
+    <p><code>cold_drug_cluster</code> 의 <code>share_over_0.6</code> 이 <strong>0.3103</strong> 입니다.
+    <strong>test 분자의 31 % 가 train 에 0.60 넘는 상대를 가지고 있습니다.</strong>
+    설계상 0 이어야 하는 값입니다. 0.9 를 넘는 것은 0.10 % 뿐이라 치명적이지는 않지만,
+    <code>03_standardize_ligands.py:48-50</code> 이 적은 "서로 0.60 이상 닮은 분자는 같은 그룹" 은
+    <strong>틀렸습니다.</strong></p>
+    <p>Chung et al. 도 같은 알고리즘 같은 0.60 을 쓰니 같은 구멍이 있습니다. 그들의 fingerprint OOD
+    최근접 Tanimoto 중앙값 0.676 이 그 흔적인데, 설계 위반으로 다루지 않았습니다.
+    <strong>우리가 쓸 수 있는 세 번째 각입니다.</strong></p>
+  </div>
+</section>
+
+<!-- ======================= 자세히: 두 번째 예 ======================= -->
+<section class="wrap lvl-2">
+  <h2>두 번째 예 <span class="pill l2">일반</span></h2>
+  <p style="margin-top:12px;max-width:72ch">
+    같은 일을 단백질 쪽에서 합니다. 같은 것은 "묶어서 통째로 배정한다" 이고,
+    다른 것은 <strong>묶는 도구와 무엇이 묶이지 않는가</strong> 입니다.
+  </p>
+
+  <div class="tscroll">
+  <table>
+    <thead><tr><th></th><th>리간드</th><th>단백질</th></tr></thead>
+    <tbody>
+      <tr><td>표현</td><td>ECFP4 (Morgan r=2, 2048 bit)</td><td>아미노산 서열 그대로</td></tr>
+      <tr><td>유사도</td><td>Tanimoto</td><td>정렬 후 서열 identity</td></tr>
+      <tr><td>도구</td><td>RDKit <code>LeaderPicker</code></td><td>MMseqs2 <code>easy-cluster</code></td></tr>
+      <tr><td>기준값</td><td>Tanimoto 0.60</td><td><code>--min-seq-id 0.3 -c 0.8 --cov-mode 0</code></td></tr>
+      <tr><td>개체 수</td><td>큐레이션 키 277,696</td><td>고유 서열 6,628</td></tr>
+      <tr><td>클러스터 수</td><td>61,062 (최대 317, 단독 20,338)</td><td>3,502 (최대 87, 단독 2,544)</td></tr>
+      <tr><td>후처리</td><td>없음</td><td><strong>UniProt accession 으로 한 번 더 묶음</strong></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="note warn">
+    <h4>단백질 쪽에만 후처리가 붙은 이유</h4>
+    <p>MMseqs2 를 <code>-c 0.8</code> 로 돌리면 정렬이 양쪽 길이의 80 % 를 덮어야 같은 클러스터가 됩니다.
+      BindingDB 의 construct 는 같은 단백질의 조각이라 이 조건을 못 넘기고 다른 클러스터로 갈립니다.
+      그러면 사실상 같은 단백질이 train 과 test 양쪽에 남습니다.</p>
+    <p>그래서 같은 accession 을 공유하면 한 그룹으로 합칩니다 (union-find).
+      accession 이 없는 서열 490 개는 자기 클러스터만 따릅니다.</p>
+    <p class="srcline">05_build_split_tables.py:238-274 &middot;
+      <code>construct_sibling</code> 플래그가 붙은 서열 761 개, 서열을 둘 이상 가진 accession 199 개
+      (out/protein_groups_summary.csv)</p>
+  </div>
+
+  <div class="note bad">
+    <h4>그래도 단백질 쪽은 리간드 쪽만큼 깨끗해지지 않습니다</h4>
+    <p>잰 값입니다. test 서열의 train 대비 최대 identity 중앙값입니다.</p>
+    <span class="exc">cold_target           0.8330      identity 0.9 초과 26.0 %
+cold_target_cluster   0.7770      identity 0.9 초과 10.1 %</span>
+    <p><code>cold_target_cluster</code> 조차 test 서열 열에 하나꼴로 train 에 90 % 이상 닮은 상대가
+      있습니다. 30 % 클러스터링은 먼 동족만 묶고, 커버리지 조건 때문에 가까운 변이체를 놓칩니다.</p>
+    <p class="srcline">out/leakage_check.csv (2026-12-03)</p>
+  </div>
+</section>
+
+<hr class="sep">
+
+<!-- ======================= 흔한 오해 ======================= -->
+<section class="wrap lvl-2">
+  <h2>흔한 오해 <span class="pill l2">일반</span></h2>
+
+  <details open>
+    <summary>"cold 라고 이름 붙었으면 test 가 train 과 다르다"</summary>
+    <div class="dbody">
+      <p><strong>실제:</strong> 이름은 묶음 단위만 말합니다. 격차는 따로 재야 압니다.
+        우리 <code>cold_target</code> 의 test 서열 중 99.3 % 가 train 에 identity 0.6 이 넘는 상대를
+        가지고 있습니다. <code>random</code> (99.1 %) 과 거의 같습니다.</p>
+      <p>Chung et al. 2026 도 같은 측정을 하고 "split-severity audit" 이라 부릅니다.
+        그들의 protein OOD 에서 median nearest-training ECFP4 Tanimoto 가 <strong>1.000</strong> 입니다.
+        즉 단백질만 가린 분할은 화학 쪽을 그대로 익숙하게 남깁니다.</p>
+      <p class="srcline">out/leakage_check.csv &middot; Chung et al. 2026, Appendix A.1</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>"sphere exclusion 은 Butina 클러스터링이다"</summary>
+    <div class="dbody">
+      <p><strong>실제:</strong> 우리가 쓰는 RDKit <code>LeaderPicker</code> 는
+        Butina 1999 가 아니라 <strong>Roger Sayle 의 Leader 알고리즘</strong>입니다.
+        RDKit 문서가 직접 그렇게 적습니다. "A class for diversity picking of items using
+        Roger Sayle's Leader algorithm (analogous to sphere exclusion)" 이고
+        "The algorithm is currently unpublished" 입니다.</p>
+      <p>둘은 같은 계열이고 "구 안쪽은 한 묶음" 이라는 발상이 같지만 같은 알고리즘은 아닙니다.
+        인용할 때 구분해야 합니다.</p>
+      <p class="srcline">https://www.rdkit.org/docs/source/rdkit.SimDivFilters.rdSimDivPickers.html</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>"Tanimoto 0.60 으로 묶었으니 서로 다른 클러스터는 0.60 미만이다"</summary>
+    <div class="dbody">
+      <p><strong>실제:</strong> 보장되는 것은 "모든 분자는 자기 리더로부터 0.60 이내" 뿐입니다.
+        리더 A 에 붙은 분자와 리더 B 에 붙은 분자가 서로 0.60 넘게 닮는 일은 막히지 않습니다.</p>
+      <p>우리 측정에서 <code>cold_drug_cluster</code> test 리간드의 31.0 % 가 그렇습니다.
+        <strong>분할의 이름이 아니라 잰 값을 보고해야 합니다.</strong></p>
+      <p class="srcline">out/leakage_check.csv &middot; RDKit 문서의 threshold 정의
+        ("The threshold value is a <em>distance</em> (i.e. 1-similarity)")</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>"지문이 입체도 본다"</summary>
+    <div class="dbody">
+      <p><strong>실제:</strong> 우리 코드는
+        <code>GetMorganGenerator(radius=2, fpSize=2048)</code> 만 넘깁니다
+        (03_standardize_ligands.py:282). RDKit 문서의 기본값은
+        <code>includeChirality=False</code> 이므로 <strong>지문은 입체를 무시합니다.</strong></p>
+      <p>반대로 큐레이션 InChIKey 는 입체를 봅니다. 그래서 거울상 이성질체는
+        <code>cold_drug</code> 에서는 갈릴 수 있고 <code>cold_drug_cluster</code> 에서는 반드시 함께 묶입니다.
+        둘 다 보고하는 이유입니다.</p>
+      <p class="srcline">https://www.rdkit.org/docs/source/rdkit.Chem.rdFingerprintGenerator.html &middot;
+        <code>GetMorganGenerator([radius=3, countSimulation=False, includeChirality=False, useBondTypes=True, fpSize=2048, ...])</code></p>
+    </div>
+  </details>
+
+  <details>
+    <summary>"서열 identity 임계값을 낮추면 누출이 사라진다"</summary>
+    <div class="dbody">
+      <p><strong>실제:</strong> Mattsson &amp; Walters 2026 이 그렇지 않다고 적습니다.
+        "splitting by protein-sequence identity is inherently insufficient to prevent data leakage"
+        이고 "leakage persists for sequence-identity thresholds as low as 0.2" 입니다.</p>
+      <p>이유로 <strong>target mirroring</strong> 을 듭니다.
+        "homologous proteins with low overall sequence identity still exhibit highly correlated
+        binding profiles" 입니다. 서열이 멀어도 결합 프로파일이 닮으면 답이 새어 나갑니다.</p>
+      <p class="srcline">DOI 10.64898/2026.06.29.735309 &middot;
+        열어 본 페이지 https://www.alphaxiv.org/abs/10.64898/2026.06.29.735309 &middot;
+        bioRxiv 전문은 HTTP 403 이라 방법 본문은 읽지 못했습니다 (추정 아님, 못 읽음)</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>"TDC 를 쓰면 클러스터 기반 분할이 따라온다"</summary>
+    <div class="dbody">
+      <p><strong>실제:</strong> TDC 의 분할 문서에 있는 것은 네 개뿐입니다.
+        <code>'random'</code> (기본값), <code>'scaffold'</code>, <code>'cold_split'</code>,
+        <code>'combination'</code>. <code>cold_split</code> 은 식별자 기준이고
+        "It first splits on one entity type into train/valid/test" 입니다.</p>
+      <p><strong>클러스터 기반 분할도, 서열 identity 기반 분할도, time split 도 그 페이지에 없습니다.</strong>
+        DataSAIL 논문의 Table 1 도 TDC, DeepChem, sklearn, LoHi, GraphPart, astartes 가 모두
+        2D split 을 지원하지 않는다고 적습니다.</p>
+      <p class="srcline">http://tdcommons.ai/functions/data_split/ &middot;
+        Joeres et al. 2025, Table 1</p>
+    </div>
+  </details>
+</section>
+
+<hr class="sep">
+
+<!-- ======================= 가장 가까운 논문 ======================= -->
+<section class="wrap lvl-2">
+  <h2>가장 가까운 논문 <span class="pill l2">일반</span></h2>
+  <p style="margin-top:12px;max-width:72ch">
+    리간드 축에서 우리와 설정이 같은 논문입니다. 2026 년 10 월 2 일 arXiv 에 올라왔습니다.
+    우리 <code>03_standardize_ligands.py:43</code> 이 Tanimoto 0.60 의 근거로 인용하는 그 논문입니다.
+    즉 리간드 축이 같은 것은 우연이 아니고, <strong>우리가 이 논문에서 가져온 것</strong>입니다.
+  </p>
+
+  <div class="note bad">
+    <h4>제출 전에 알아야 할 것 - 이 논문은 이미 워크숍에 붙었고, 데이터도 거의 같습니다</h4>
+    <p>arXiv 페이지의 comments 줄입니다. "Accepted to the NeurIPS 2026 Workshop on AI for Drug
+    Discovery (AI4DD)". 소속은 Georgia Institute of Technology 입니다.</p>
+    <table style="margin-top:10px">
+      <thead><tr><th style="width:26%"></th><th>Chung et al. 2026</th><th>우리</th></tr></thead>
+      <tbody>
+        <tr><td>원천</td><td>ChEMBL + BindingDB, Ki</td><td>BindingDB, Kd/Ki</td></tr>
+        <tr><td>규모</td><td>718,800 쌍 / 화합물 273,528 / 단백질 3,704</td>
+            <td>측정 722,656 / 구조 280,017</td></tr>
+        <tr><td>리간드 축</td><td>ECFP4 2048 bit, sphere exclusion, Tanimoto 0.60</td>
+            <td><strong>같습니다</strong> (여기서 가져왔습니다)</td></tr>
+        <tr><td>단백질 축</td><td>amino-acid 3-mer 집합의 Jaccard 0.40. <strong>서열 정렬을 쓰지 않습니다</strong></td>
+            <td>MMseqs2 <code>--min-seq-id 0.3/0.5 -c 0.8</code></td></tr>
+        <tr><td>accession 처리</td><td><strong>없습니다.</strong> UniProt accession 이 본문에 나오지 않습니다</td>
+            <td>accession union 으로 construct 분산을 막습니다</td></tr>
+        <tr><td>분할 이름</td><td>Scaffold OOD, Fingerprint-cluster OOD, Protein-cluster OOD, Dual OOD</td>
+            <td>cold_drug, cold_target, cold_drug_cluster, cold_both_cluster 등 8 개</td></tr>
+        <tr><td>"처음" 주장</td><td>"To our knowledge, we provide the first systematic DTA evaluation framework"
+            - 다만 architecture-selection stability 에 한정됩니다</td>
+            <td>-</td></tr>
+      </tbody>
+    </table>
+    <p><strong>그래서 벤치마크 설계 자체를 차별점으로 내세울 수 없습니다.</strong>
+    남는 차별점은 두 가지입니다. (1) 단백질 축을 3-mer Jaccard 가 아니라 <strong>정렬 기반
+    서열 identity 와 커버리지</strong>로 잡은 것. 3-mer 집합 Jaccard 는 정렬도 커버리지도 보지 않아서,
+    조성이 비슷한 무관한 단백질이 닮아 보이고 긴 단백질 안의 짧은 도메인은 잡히지 않습니다.
+    (2) <strong>UniProt accession union</strong> 으로 같은 단백질의 construct 변종이 train 과 test 에
+    갈라지는 것을 막은 것. 이쪽은 Chung et al. 에 아예 없습니다.</p>
+    <p class="srcline">https://arxiv.org/abs/2610.03456 &middot; https://arxiv.org/html/2610.03456v1 &middot;
+    abs 페이지의 comments 줄과 본문 2.1, 2.2 절을 직접 열어 확인했습니다 (2026-12-08)</p>
+  </div>
+
+  <figure class="dgm">
+    <svg viewBox="0 0 1000 320" role="img" aria-label="Chung 등 2026 Figure 1 재현. 네 패널로 된 벤치마크 설계도입니다. 1번은 ChEMBL과 BindingDB를 합친 718,800 쌍, 2번은 Scaffold OOD, Fingerprint OOD, Protein OOD, Dual OOD 네 가지 평가 체제, 3번은 베이스라인과 4곱하기3 구조 행렬, 4번은 Kendall tau와 체제별 RMSE 분석입니다.">
+      <rect class="dash" x="12" y="12" width="236" height="252" rx="8"/>
+      <text class="tt" x="28" y="38">Harmonized dataset</text>
+      <circle class="bx" cx="226" cy="32" r="11"/><text class="m lb" x="222" y="36">1</text>
+      <ellipse class="bx" cx="66" cy="78" rx="34" ry="10"/>
+      <path class="bx" d="M32 78 L32 108 A34 10 0 0 0 100 108 L100 78"/>
+      <text class="m s" x="42" y="130">ChEMBL</text>
+      <ellipse class="bx" cx="66" cy="168" rx="34" ry="10"/>
+      <path class="bx" d="M32 168 L32 198 A34 10 0 0 0 100 198 L100 168"/>
+      <text class="m s" x="36" y="220">BindingDB</text>
+      <path class="ln" d="M104 100 L148 124" marker-end="url(#ar3)"/>
+      <path class="ln" d="M104 180 L148 152" marker-end="url(#ar3)"/>
+      <rect class="bx" x="150" y="104" width="86" height="68" rx="5"/>
+      <text class="m s" x="158" y="128">718,800</text>
+      <text class="m s" x="158" y="146">harmonized</text>
+      <text class="m s" x="158" y="164">pairs</text>
+      <text class="m s" x="28" y="246">Ki -&gt; pKi, Standardized + Deduplicated</text>
+
+      <rect class="dash" x="258" y="12" width="222" height="252" rx="8"/>
+      <text class="tt" x="274" y="38">Evaluation regimes</text>
+      <circle class="bx" cx="458" cy="32" r="11"/><text class="m lb" x="454" y="36">2</text>
+      <rect class="ac" x="300" y="58" width="166" height="38" rx="6"/>
+      <text class="tt" x="316" y="82">Scaffold OOD</text>
+      <rect class="ac" x="300" y="106" width="166" height="38" rx="6"/>
+      <text class="tt" x="316" y="130">Fingerprint OOD</text>
+      <rect class="ng" x="300" y="154" width="166" height="38" rx="6"/>
+      <text class="tt" x="316" y="178">Protein OOD</text>
+      <rect class="ac2" x="300" y="202" width="166" height="38" rx="6"/>
+      <text class="tt" x="316" y="226">Dual OOD</text>
+      <path class="ln" d="M278 68 L288 78 L278 88 L288 94" stroke-width="1"/>
+      <path class="ln" d="M278 116 L288 126 L278 136 L288 142" stroke-width="1"/>
+      <path class="ln" d="M276 166 q8 8 0 16 q-8 8 0 16" stroke-width="1"/>
+      <path class="ln" d="M276 214 q8 8 0 16 q-8 8 0 16" stroke-width="1"/>
+
+      <rect class="dash" x="490" y="12" width="268" height="252" rx="8"/>
+      <text class="tt" x="506" y="38">Architectures</text>
+      <circle class="bx" cx="736" cy="32" r="11"/><text class="m lb" x="732" y="36">3</text>
+      <rect class="bx" x="506" y="52" width="236" height="56" rx="5"/>
+      <text class="s" x="516" y="70">Baseline</text>
+      <circle class="bx" cx="542" cy="88" r="8"/><circle class="bx" cx="572" cy="88" r="8"/>
+      <line class="ln" x1="550" y1="88" x2="564" y2="88"/>
+      <text class="m s" x="588" y="92">Morgan FP + Protein CNN</text>
+      <rect class="bx" x="506" y="118" width="236" height="134" rx="5"/>
+      <text class="s" x="516" y="136">Core</text>
+      <text class="lb" x="596" y="152">Mean</text>
+      <text class="lb" x="648" y="152">Attn</text>
+      <text class="lb" x="696" y="152">Cross</text>
+      <text class="lb" x="516" y="176">ECFP4</text>
+      <text class="lb" x="516" y="198">ChemBERTa</text>
+      <text class="lb" x="516" y="220">GCN</text>
+      <text class="lb" x="516" y="242">GCN+ChemBERTa</text>
+      <rect class="ac" x="592" y="164" width="38" height="16" rx="3"/>
+      <rect class="ac" x="640" y="164" width="38" height="16" rx="3"/>
+      <rect class="ac" x="688" y="164" width="38" height="16" rx="3"/>
+      <rect class="ac" x="592" y="186" width="38" height="16" rx="3"/>
+      <rect class="ac" x="640" y="186" width="38" height="16" rx="3"/>
+      <rect class="ac" x="688" y="186" width="38" height="16" rx="3"/>
+      <rect class="ac" x="592" y="208" width="38" height="16" rx="3"/>
+      <rect class="ac" x="640" y="208" width="38" height="16" rx="3"/>
+      <rect class="ac" x="688" y="208" width="38" height="16" rx="3"/>
+      <rect class="ac" x="592" y="230" width="38" height="16" rx="3"/>
+      <rect class="ac" x="640" y="230" width="38" height="16" rx="3"/>
+      <rect class="ac" x="688" y="230" width="38" height="16" rx="3"/>
+
+      <rect class="dash" x="768" y="12" width="220" height="252" rx="8"/>
+      <text class="tt" x="784" y="38">Analysis</text>
+      <circle class="bx" cx="966" cy="32" r="11"/><text class="m lb" x="962" y="36">4</text>
+      <circle class="bx" cx="800" cy="84" r="11"/><path class="ln hi" d="M795 84 L799 89 L806 79"/>
+      <text class="s" x="822" y="89">Kendall tau</text>
+      <circle class="bx" cx="800" cy="134" r="11"/><path class="ln hi" d="M795 134 L799 139 L806 129"/>
+      <text class="s" x="822" y="139">RMSE by regime</text>
+      <circle class="bx" cx="800" cy="184" r="11"/><path class="ln hi" d="M795 184 L799 189 L806 179"/>
+      <text class="s" x="822" y="189">Seed + size controls</text>
+
+      <rect class="ac" x="16" y="282" width="16" height="16" rx="3"/>
+      <text class="s" x="40" y="295">Chemical-Space Shift</text>
+      <rect class="ng" x="198" y="282" width="16" height="16" rx="3"/>
+      <text class="s" x="222" y="295">Target-Space Shift</text>
+      <text class="s" x="380" y="295">OOD = Out-of-distribution</text>
+
+      <defs>
+        <marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" fill-opacity="0.55"/>
+        </marker>
+      </defs>
+    </svg>
+    <figcaption>
+      Chung et al. 2026, Figure 1 을 다시 그렸습니다.
+      원본: <a href="https://arxiv.org/abs/2610.03456">https://arxiv.org/abs/2610.03456</a>
+      (PDF 2 쪽의 비트맵을 꺼내 직접 보고 그렸습니다).
+      원문 caption: "Benchmark design. The same architecture family is evaluated under four
+      generalization regimes to independently analyze absolute error and model-selection stability."
+    </figcaption>
+  </figure>
+
+  <div class="tscroll">
+  <table>
+    <thead><tr><th>Chung et al. 2026 의 네 체제</th><th>원문 정의</th><th>우리 열</th></tr></thead>
+    <tbody>
+      <tr><td>Scaffold OOD</td><td>"Bemis-Murcko scaffolds are computed using RDKit and assigned group-wise to train, validation, or test partitions."</td><td><code>cold_scaffold</code></td></tr>
+      <tr><td>Fingerprint-cluster OOD</td><td>"2048-bit extended-connectivity fingerprints with a maximum diameter of 4 bonds (ECFP4). Sequential sphere-exclusion clustering uses a Tanimoto similarity threshold of 0.60... Entire clusters are assigned to one partition."</td><td><code>cold_drug_cluster</code> <strong>(같음)</strong></td></tr>
+      <tr><td>Protein-cluster OOD</td><td>"Protein sequences are represented by amino-acid 3-mer sets and clustered using Jaccard similarity at threshold 0.40."</td><td><code>cold_target_cluster</code> <strong>(다름)</strong></td></tr>
+      <tr><td>Dual OOD</td><td>"We retain an interaction only when both assignments agree... Conflicting assignments are removed, which reduces the retained training set."</td><td><code>cold_both_cluster</code> <strong>(같음)</strong></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="note">
+    <h4>그들이 그 분할로 얻은 결과</h4>
+    <p>mean validation RMSE 가 scaffold 0.950, fingerprint-cluster 0.945 에서
+      protein-cluster 1.299, dual 1.321 로 뜁니다.
+      그리고 <strong>모델 순위가 뒤집힙니다.</strong> scaffold OOD 와의 Kendall tau 가
+      fingerprint 0.79, protein 0.39, dual -0.55 입니다.</p>
+    <p>저자들의 결론입니다. "architecture selection depends on the form of extrapolation,
+      not only on average error or training-set size."</p>
+    <p class="srcline">arXiv:2610.03456v1, Abstract &middot; 열어 본 PDF 에서 직접 인용</p>
+  </div>
+</section>
+
+<hr class="sep">
+
+<!-- ======================= 두 축을 모두 묶는 쪽 ======================= -->
+<section class="wrap lvl-2">
+  <h2>두 축을 모두 묶는 쪽 <span class="pill l2">일반</span></h2>
+  <p style="margin-top:12px;max-width:72ch">
+    약물과 표적 두 축을 각각 묶고, 두 배정이 어긋나는 쌍을 버리는 구조입니다.
+    DataSAIL 이 이것을 S2 라 부르고, 우리 <code>cold_both_cluster</code> 가 같은 모양입니다.
+  </p>
+
+  <figure class="dgm">
+    <svg viewBox="0 0 980 340" role="img" aria-label="DataSAIL 2025 Figure 1의 2차원 부분 재현. 왼쪽은 정보 누출이 큰 무작위 상호작용 분할 R, 가운데는 식별자 기준 2차원 분할 I2, 오른쪽은 유사도 기준 2차원 분할 S2입니다. 각 행렬의 칸은 train, validation, test 색으로 칠해지고 어느 쪽에도 배정할 수 없는 칸은 비어 있습니다.">
+      <path class="ln" d="M40 36 L940 36" stroke-width="1.6" marker-end="url(#ar4)" marker-start="url(#ar4)"/>
+      <text class="s" x="40" y="24">high information leakage</text>
+      <text class="s" x="800" y="24">low information leakage</text>
+
+      <text class="tt" x="40" y="72">R</text>
+      <g>
+        <rect class="tr" x="60" y="80" width="34" height="34"/><text class="m lb" x="72" y="102">Y</text>
+        <rect class="te" x="94" y="80" width="34" height="34"/><text class="m lb" x="106" y="102">Y</text>
+        <rect class="tr" x="128" y="80" width="34" height="34"/><text class="m lb" x="140" y="102">Y</text>
+        <rect class="ca" x="162" y="80" width="34" height="34"/><text class="m lb" x="174" y="102">Y</text>
+        <rect class="tr" x="60" y="114" width="34" height="34"/><text class="m lb" x="72" y="136">Y</text>
+        <rect class="tr" x="94" y="114" width="34" height="34"/><text class="m lb" x="106" y="136">Y</text>
+        <rect class="ca" x="128" y="114" width="34" height="34"/><text class="m lb" x="140" y="136">Y</text>
+        <rect class="dr" x="162" y="114" width="34" height="34"/>
+        <rect class="te" x="60" y="148" width="34" height="34"/><text class="m lb" x="72" y="170">Y</text>
+        <rect class="tr" x="94" y="148" width="34" height="34"/><text class="m lb" x="106" y="170">Y</text>
+        <rect class="dr" x="128" y="148" width="34" height="34"/>
+        <rect class="tr" x="162" y="148" width="34" height="34"/><text class="m lb" x="174" y="170">Y</text>
+        <rect class="tr" x="60" y="182" width="34" height="34"/><text class="m lb" x="72" y="204">Y</text>
+        <rect class="ca" x="94" y="182" width="34" height="34"/><text class="m lb" x="106" y="204">Y</text>
+        <rect class="te" x="128" y="182" width="34" height="34"/><text class="m lb" x="140" y="204">Y</text>
+        <rect class="tr" x="162" y="182" width="34" height="34"/><text class="m lb" x="174" y="204">Y</text>
+      </g>
+      <text class="s" x="56" y="238">상호작용을 하나씩</text>
+      <text class="s" x="56" y="256">무작위로 나눕니다</text>
+
+      <path class="ln" d="M212 148 L300 148" marker-end="url(#ar4)"/>
+      <text class="lb" x="218" y="140">두 축을 각각</text>
+      <text class="lb" x="218" y="170">묶어서 배정</text>
+
+      <text class="tt" x="330" y="72">I2</text>
+      <g>
+        <path class="ln" d="M322 84 L314 84 L314 148 L322 148 M314 116 L306 116 M306 116 L306 184 L322 184 M322 218 L306 218" stroke-width="1"/>
+        <path class="ln" d="M368 72 L368 64 L436 64 L436 72 M402 64 L402 56 M470 72 L470 56 L402 56" stroke-width="1"/>
+        <rect class="tr" x="350" y="80" width="34" height="34"/><text class="m lb" x="362" y="102">Y</text>
+        <rect class="tr" x="384" y="80" width="34" height="34"/><text class="m lb" x="396" y="102">Y</text>
+        <rect class="dr" x="418" y="80" width="34" height="34"/>
+        <rect class="dr" x="452" y="80" width="34" height="34"/>
+        <rect class="tr" x="350" y="114" width="34" height="34"/><text class="m lb" x="362" y="136">Y</text>
+        <rect class="tr" x="384" y="114" width="34" height="34"/><text class="m lb" x="396" y="136">Y</text>
+        <rect class="dr" x="418" y="114" width="34" height="34"/>
+        <rect class="dr" x="452" y="114" width="34" height="34"/>
+        <rect class="dr" x="350" y="148" width="34" height="34"/>
+        <rect class="dr" x="384" y="148" width="34" height="34"/>
+        <rect class="ca" x="418" y="148" width="34" height="34"/><text class="m lb" x="430" y="170">Y</text>
+        <rect class="dr" x="452" y="148" width="34" height="34"/>
+        <rect class="dr" x="350" y="182" width="34" height="34"/>
+        <rect class="dr" x="384" y="182" width="34" height="34"/>
+        <rect class="dr" x="418" y="182" width="34" height="34"/>
+        <rect class="te" x="452" y="182" width="34" height="34"/><text class="m lb" x="464" y="204">Y</text>
+      </g>
+      <text class="s" x="346" y="238">식별자로 묶습니다.</text>
+      <text class="s" x="346" y="256">어긋난 칸은 비웁니다</text>
+
+      <path class="ln" d="M502 148 L590 148" marker-end="url(#ar4)"/>
+      <text class="lb" x="508" y="140">유사도를</text>
+      <text class="lb" x="508" y="170">보고 묶으면</text>
+
+      <text class="tt" x="620" y="72">S2</text>
+      <g>
+        <path class="ln" d="M612 84 L604 84 L604 148 L612 148 M604 116 L596 116 M596 116 L596 184 L612 184 M612 218 L596 218" stroke-width="1"/>
+        <path class="ln" d="M658 72 L658 64 L726 64 L726 72 M692 64 L692 56 M760 72 L760 56 L692 56" stroke-width="1"/>
+        <rect class="tr" x="640" y="80" width="34" height="34"/><text class="m lb" x="652" y="102">Y</text>
+        <rect class="tr" x="674" y="80" width="34" height="34"/><text class="m lb" x="686" y="102">Y</text>
+        <rect class="dr" x="708" y="80" width="34" height="34"/>
+        <rect class="dr" x="742" y="80" width="34" height="34"/>
+        <rect class="tr" x="640" y="114" width="34" height="34"/><text class="m lb" x="652" y="136">Y</text>
+        <rect class="tr" x="674" y="114" width="34" height="34"/><text class="m lb" x="686" y="136">Y</text>
+        <rect class="dr" x="708" y="114" width="34" height="34"/>
+        <rect class="dr" x="742" y="114" width="34" height="34"/>
+        <rect class="dr" x="640" y="148" width="34" height="34"/>
+        <rect class="dr" x="674" y="148" width="34" height="34"/>
+        <rect class="ca" x="708" y="148" width="34" height="34"/><text class="m lb" x="720" y="170">Y</text>
+        <rect class="ca" x="742" y="148" width="34" height="34"/><text class="m lb" x="754" y="170">Y</text>
+        <rect class="dr" x="640" y="182" width="34" height="34"/>
+        <rect class="dr" x="674" y="182" width="34" height="34"/>
+        <rect class="te" x="708" y="182" width="34" height="34"/><text class="m lb" x="720" y="204">Y</text>
+        <rect class="te" x="742" y="182" width="34" height="34"/><text class="m lb" x="754" y="204">Y</text>
+      </g>
+      <text class="s" x="636" y="238">닮은 것끼리 묶어서</text>
+      <text class="s" x="636" y="256">배정합니다</text>
+
+      <text class="s" x="820" y="100">행 = 단백질</text>
+      <text class="s" x="820" y="122">열 = 약물</text>
+      <text class="s" x="820" y="152">Y = 측정이 있는 칸</text>
+      <text class="s" x="820" y="182">축 옆 선 = 유사도</text>
+      <text class="s" x="820" y="202">나무 (dendrogram)</text>
+
+      <defs>
+        <marker id="ar4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" fill-opacity="0.55"/>
+        </marker>
+      </defs>
+    </svg>
+    <figcaption>
+      DataSAIL (Joeres et al. 2025), Figure 1 의 2 차원 부분을 다시 그렸습니다.
+      원본: <a href="https://pmc.ncbi.nlm.nih.gov/articles/instance/11978981/bin/41467_2025_58606_Fig1_HTML.jpg">https://pmc.ncbi.nlm.nih.gov/articles/instance/11978981/bin/41467_2025_58606_Fig1_HTML.jpg</a>
+      (이 비트맵을 직접 열어 보고 그렸습니다. 본문은 EuropePMC 의 PMC11978981 전문 XML 에서 읽었습니다).
+      원본은 1 차원 행 (I1, S1) 과 중간 단계까지 포함한 더 큰 그림입니다. 여기서는 R, I2, S2 세 패널만 옮겼습니다.
+      원문 caption: "The symbol 'Y' indicates the presence of a measurement... Samples assigned to training
+      are highlighted with a blue background, validation samples are in yellow, and test samples are
+      marked in red. Unassignable tiles are left white."
+      <span class="glg"><b><span class="gdot tr"></span>train</b><b><span class="gdot ca"></span>validation (우리 cal)</b><b><span class="gdot te"></span>test</b><b><span class="gdot dp"></span>배정 불가 (우리 drop)</b></span>
+    </figcaption>
+  </figure>
+
+  <div class="note warn">
+    <h4>이 구조의 대가는 데이터 손실입니다</h4>
+    <p>DataSAIL 원문입니다. "In two-dimensional data splitting, interactions may exist that cannot
+      be assigned to any split without leaking information if the two interacting molecules are
+      assigned to different folds. Therefore, interactions can get lost in two-dimensional data
+      splitting (white tiles in panels I2 and S2 in Fig. 1)."</p>
+    <p>우리도 같은 값을 치릅니다. <code>cold_both_cluster</code> 에서 쌍 557,177 개 가운데
+      <strong>251,676 개 (45.2 %)</strong> 가 <code>drop</code> 으로 갑니다.
+      남는 test 는 13,679 쌍 (2.5 %) 뿐입니다.</p>
+    <p class="srcline">data/all/splits/splits_summary.tsv &middot;
+      우리 구현은 05_build_split_tables.py:493-498 (<code>a if a == b else "drop"</code>)</p>
+  </div>
+
+  <div class="note">
+    <h4>같은 구조이지만 묶는 방식이 다릅니다</h4>
+    <p>DataSAIL 의 소분자 유사도는 <strong>분자 전체의 ECFP4 가 아니라 Bemis-Murcko scaffold 의
+      ECFP</strong> 입니다. 원문 Table 2 의 표현은
+      "Tanimoto similarity computed for extended-connectivity fingerprints of Bemis-Murcko scaffolds"
+      입니다.</p>
+    <p>클러스터링도 다릅니다. "To cluster similarities, DataSAIL uses spectral clustering;
+      for distances, agglomerative clustering is used." 그리고 클러스터
+      <strong>개수 K 가 초매개변수</strong>입니다 (Table 3 의 모든 그림에서 K = 50).
+      우리는 반대로 유사도 임계값 0.60 을 고정하고 클러스터 수는 결과로 나옵니다 (61,062 개).</p>
+    <p>배정도 다릅니다. DataSAIL 은 ILP 로 누출을 최소화하고, 우리는 크기를 맞추는 greedy 입니다.</p>
+    <p class="srcline">Nat Commun 16:3337 (2025) &middot; DOI 10.1038/s41467-025-58606-8 &middot;
+      전문 PMC11978981</p>
+  </div>
+</section>
+
+<hr class="sep">
+
+<!-- ======================= 정확한 정의 ======================= -->
+<section class="wrap lvl-3">
+  <h2>정확한 정의 <span class="pill l3">자세히</span></h2>
+  <p style="margin-top:12px;max-width:72ch">
+    원문 그대로입니다. 번역하지 않았습니다. 출처는 전부 이 조사에서 직접 연 페이지입니다.
+  </p>
+
+  <h3 style="margin-top:28px;font-size:1.15rem">클러스터링</h3>
+  <div class="tscroll">
+  <table>
+    <thead><tr><th>용어</th><th>원문 정의</th><th>출처</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>sphere exclusion (우리 구현)</td>
+        <td>"A class for diversity picking of items using Roger Sayle's Leader algorithm
+          (analogous to sphere exclusion)." / "The algorithm is currently unpublished." /
+          "The threshold value is a <em>distance</em> (i.e. 1-similarity)."</td>
+        <td class="srcline">RDKit <code>rdSimDivPickers.LeaderPicker</code><br>rdkit.org/docs/source/rdkit.SimDivFilters.rdSimDivPickers.html</td>
+      </tr>
+      <tr>
+        <td>Butina clustering (이름의 출처)</td>
+        <td>"Unsupervised Data Base Clustering Based on Daylight's Fingerprint and Tanimoto
+          Similarity: A Fast and Automated Way To Cluster Small and Large Data Sets" /
+          EMUG '98 초록: "the tightness of the clusters is defined by the Tanimto value used" /
+          "The method is not order dependent and it is easy to automate."</td>
+        <td class="srcline">Darko Butina, J Chem Inf Comput Sci 39(4):747-750 (1999)<br>DOI 10.1021/ci9803381 (서지는 Crossref, 본문은 ACS HTTP 403)<br>daylight.com/meetings/emug98/Butina/</td>
+      </tr>
+      <tr>
+        <td>fingerprint-cluster OOD</td>
+        <td>"Compounds are represented using 2048-bit extended-connectivity fingerprints with a
+          maximum diameter of 4 bonds (ECFP4). Sequential sphere-exclusion clustering uses a
+          Tanimoto similarity threshold of 0.60, with each compound joining the first qualifying
+          center or seeding a new cluster. Entire clusters are assigned to one partition."</td>
+        <td class="srcline">Chung et al., arXiv:2610.03456v1, 2.2 절<br>arxiv.org/abs/2610.03456</td>
+      </tr>
+      <tr>
+        <td>single-linkage split</td>
+        <td>"Single-linkage split is a clustering-based strategy to ensure that the distances
+          between clusters are always larger than a pre-defined threshold. This strategy can
+          cluster drugs by their chemical fingerprints such as ECFP4 in this study, and then apply
+          Jaccard distance on binarized ECFP4." (임계값 0.5)</td>
+        <td class="srcline">Bai et al., IEEE BIBM 2021, 641-644<br>DOI 10.1109/BIBM52615.2021.9669515</td>
+      </tr>
+      <tr>
+        <td>MMseqs2 서열 클러스터 (30 %)</td>
+        <td>"Clustering uses MMseqs2 easy-cluster at 30% sequence identity with 90% bidirectional
+          coverage; for multichain entries the longest polypeptide chain defines the target sequence."</td>
+        <td class="srcline">MIRAGE, arXiv:2609.14491v1, Appendix B<br>arxiv.org/pdf/2609.14491</td>
+      </tr>
+      <tr>
+        <td>MMseqs2 자체</td>
+        <td>"MMseqs2 enables sensitive protein sequence searching for the analysis of massive
+          data sets" (서지만 확인했습니다. 본문은 읽지 못했습니다)</td>
+        <td class="srcline">Steinegger &amp; Söding, Nat Biotechnol 35(11):1026-1028 (2017)<br>DOI 10.1038/nbt.3988 (PMC 는 reCAPTCHA, nature.com 은 유료)</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 style="margin-top:34px;font-size:1.15rem">split</h3>
+  <div class="tscroll">
+  <table>
+    <thead><tr><th>용어</th><th>원문 정의</th><th>출처</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>random split</td>
+        <td>"The default for any split function. Randomly split the data into train, validation,
+          and test set."</td>
+        <td class="srcline">TDC 분할 문서<br>tdcommons.ai/functions/data_split/</td>
+      </tr>
+      <tr>
+        <td>scaffold split</td>
+        <td>"Scaffold split is based on the scaffold of the molecules so that train/val/test set
+          is more structurally different."</td>
+        <td class="srcline">TDC 분할 문서<br>tdcommons.ai/functions/data_split/</td>
+      </tr>
+      <tr>
+        <td>cold split (cold-start)</td>
+        <td>"Cold-start split is for multi-instance prediction problems such as DTI, GDA,
+          DrugRes, MTI." / "It first splits on one entity type into train/valid/test."</td>
+        <td class="srcline">TDC 분할 문서<br>tdcommons.ai/functions/data_split/</td>
+      </tr>
+      <tr>
+        <td>C1 / C2 / C3 (cold 의 원형)</td>
+        <td>"C1, test pairs sharing both proteins with the training set; C2, test pairs sharing
+          only one protein with the training set; and C3, test pairs sharing neither protein with
+          the training set."</td>
+        <td class="srcline">Park &amp; Marcotte, Nat Methods 9:1134-1136 (2012)<br>DOI 10.1038/nmeth.2259 &middot; PMC3531800</td>
+      </tr>
+      <tr>
+        <td>dual OOD / cold-both</td>
+        <td>"We retain an interaction only when both assignments agree. A test interaction
+          therefore contains a drug from a held-out chemical group and a protein from a held-out
+          sequence cluster, so neither side of the pair is represented in training."</td>
+        <td class="srcline">Chung et al., arXiv:2610.03456v1, 2.2 절</td>
+      </tr>
+      <tr>
+        <td>S2 (similarity-based two-dimensional)</td>
+        <td>"identity-based one-dimensional splitting (I1), identity-based two-dimensional
+          splitting (I2), similarity-based one-dimensional splitting (S1), similarity-based
+          two-dimensional splitting (S2), and random interaction-based splitting (R)."</td>
+        <td class="srcline">Joeres et al., Nat Commun 16:3337 (2025)<br>DOI 10.1038/s41467-025-58606-8 &middot; PMC11978981</td>
+      </tr>
+      <tr>
+        <td>cold-drug / cold-target / dual-cold (MMseqs2 판)</td>
+        <td>"Cold-drug splits separate compounds by Bemis-Murcko scaffold, cold-target splits
+          separate proteins by clustering their sequences with MMseqs2 at a 40% identity
+          threshold, and dual-cold splits hold [out both]."</td>
+        <td class="srcline">CurvFlow-DTA, arXiv:2609.22862v1, 4 절<br>arxiv.org/pdf/2609.22862</td>
+      </tr>
+      <tr>
+        <td>LOCO CV (leave-one-cluster-out)</td>
+        <td>"We introduce (1) leave-one-cluster-out cross-validation (LOCO CV) and (2) a simple
+          nearest-neighbor benchmark to show that model performance in discovery applications
+          strongly depends on the problem, data sampling, and extrapolation."
+          (초록만 읽었습니다. 본문은 읽지 못했습니다)</td>
+        <td class="srcline">Meredig et al., Mol Syst Des Eng 3(5):819-825 (2018)<br>DOI 10.1039/C8ME00012C (RSC 는 HTTP 403, 초록은 Semantic Scholar)</td>
+      </tr>
+      <tr>
+        <td>temporal / time split</td>
+        <td>"a time-based split of the data is ideal for evaluating the performance of an ML
+          model" / "most commonly used benchmark datasets don't have time stamps, making a
+          time-based split impossible."</td>
+        <td class="srcline">Pat Walters, "Some Thoughts on Splitting Chemical Datasets", 2024-11-16<br>practicalcheminformatics.blogspot.com</td>
+      </tr>
+      <tr>
+        <td>rolling temporal split (실제 적용 예)</td>
+        <td>"For each assay, we group compounds by chemical similarity using Butina clustering
+          with a Tanimoto threshold of 0.6 and assign the groups to four folds." (화학 클러스터 쪽)
+          주 평가는 7 일 간격 cutoff 의 rolling temporal split 입니다.</td>
+        <td class="srcline">RUBY, arXiv:2611.27015v2, Appendix<br>arxiv.org/pdf/2611.27015</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="note bad">
+    <h4>LOCO 에 대해 쓸 수 있는 말의 한계</h4>
+    <p>LOCO CV 는 재료 과학에서 나왔고 (Meredig et al. 2018, 고온 초전도체),
+      우리가 읽을 수 있었던 것은 <strong>초록뿐</strong>입니다. RSC 가 HTML 과 PDF 를 모두 거부했습니다.
+      어떤 클러스터링을 썼는지, 클러스터를 어떻게 돌려 가며 뺐는지는 확인하지 못했습니다.</p>
+    <p>DTI 문맥에서 "LOCO" 라는 이름을 그대로 쓰는 1 차 문헌은 이번 조사에서 찾지 못했습니다.
+      같은 발상은 MIRAGE 의 "family-disjoint 5-fold" 와 Bai et al. 의 clustering-based split 에
+      다른 이름으로 들어 있습니다.</p>
+  </div>
+</section>
+
+<hr class="sep">
+
+<!-- ======================= 보정 분할 ======================= -->
+<section class="wrap lvl-2">
+  <h2>보정 분할은 다른 축입니다 <span class="pill l2">일반</span></h2>
+  <p class="lede" style="margin-top:12px">지금까지의 분할은 <strong>"test 가 train 과 얼마나 다른가"</strong>
+  를 정합니다. 보정 분할 (calibration split) 은 <strong>"예측에 붙일 구간을 무엇으로 재는가"</strong>
+  를 정합니다. 둘은 독립이 아닙니다. <strong>보정 세트는 test 와 같은 분포에서 와야 합니다.</strong></p>
+
+  <h3 style="margin-top:26px">cal 이 하는 일</h3>
+  <p style="max-width:74ch">conformal prediction 은 모델을 고치지 않습니다. 모델이 이미 낸 점 예측에
+  구간을 붙입니다. 그 구간의 폭을 정하는 것이 보정 세트입니다. train 으로 모델을 맞추고,
+  cal 에서 틀린 정도 (nonconformity) 를 모아 분위수를 잡고, 그 분위수를 test 예측에 붙입니다.
+  그래서 train 과 cal 은 겹치면 안 됩니다. cal 로 모델을 맞추면 틀린 정도가 작게 나와 구간이 거짓으로 좁아집니다.</p>
+
+  <h3 style="margin-top:26px">보장이 걸려 있는 가정</h3>
+  <div class="note ok">
+    <h4>Barber, Candes, Ramdas &amp; Tibshirani 2023</h4>
+    <p>서론 원문: "the validity of this method hinges on the assumption that the data points are
+    drawn independently from the same distribution, or more generally, that
+    <strong>(X1,Y1),...,(Xn+1,Yn+1) are exchangeable</strong>."</p>
+    <p>정리 1: "If the data points ... are i.i.d. (or more generally, exchangeable), and the
+    algorithm treats the input data points symmetrically ... then the full conformal prediction set
+    ... satisfies <strong>P{Yn+1 &isin; Cn(Xn+1)} &ge; 1&minus;&alpha;</strong>." 바로 뒤:
+    "The same result holds true for split conformal."</p>
+    <p>가정이 깨지면: "In many applied domains, this assumption is often substantially violated,
+    due to <strong>distribution drift</strong>, correlations between data points, or other phenomena."
+    전기 수요 데이터에서 "over a substantial stretch of time, <strong>conformal prediction loses
+    coverage</strong>, its intervals decreasing far below the target 90% coverage level."</p>
+    <p class="srcline">Annals of Statistics 51(2) (2023) &middot; DOI 10.1214/23-AOS2276 &middot;
+    arXiv:2202.13415v5 &middot; 초록 ~ 2 절, 부록 C-E 를 원문으로 읽었습니다. 3 절과 5 절은 못 읽었습니다.</p>
+  </div>
+
+  <div class="note bad">
+    <h4>우리 설계에 바로 걸리는 문장 - Morger et al. 2021</h4>
+    <p>실험 6 원문: "<strong>For a 'perfect' calibration, it is required that the calibration and
+    the test set stem from the same distribution.</strong>"</p>
+    <p>초록: "<strong>Deviations from the expected error may indicate that training and test data
+    originate from different distributions.</strong>"</p>
+    <p>실험 2: "The poor calibration for the predictions on both (external) datasets is an indication
+    that the Tox21Score and the Tox21Test data might come from a different distribution".</p>
+    <p class="srcline">Morger, Svensson, Arvidsson McShane, Gauraha, Norinder, Spjuth, Volkamer.
+    J Cheminform 13:35 (2021) &middot; DOI 10.1186/s13321-021-00511-5 &middot; PMC8082859 &middot;
+    초록부터 결론까지 원문으로 읽었습니다.</p>
+  </div>
+
+  <p style="max-width:74ch"><strong>그래서 이렇게 됩니다.</strong> test 를 OOD 로 만들면 (예:
+  <code>cold_drug_cluster</code>) test 는 train 과 다른 분포입니다. 그런데 cal 을 무작위로 뽑으면
+  cal 은 train 쪽 분포입니다. 그러면 cal 에서 잰 틀린 정도가 test 에서의 틀린 정도보다 작고,
+  구간이 좁게 나오고, <strong>coverage 가 목표 아래로 떨어집니다.</strong> 분할을 어렵게 만든 노력이
+  보정에서 무효가 됩니다.</p>
+
+  <div class="note ok">
+    <h4>우리 코드가 이미 맞게 하고 있습니다</h4>
+    <p><code>05_build_split_tables.py:53</code>: "<code>cal</code> 은 conformal prediction 의 보정
+    세트이고 <strong>test 와 같은 신규성 영역에서 뽑습니다</strong>." 즉 그룹 기준 분할에서는 cal 도
+    그룹 단위로 끊어 test 와 같은 종류의 신규성을 갖게 합니다. <code>cold_drug_cluster</code> 의
+    cal 은 train 에 없는 리간드 클러스터로 채워집니다.</p>
+    <p><strong>이것을 논문에 명시적으로 쓸 수 있습니다.</strong> OOD 분할과 conformal 보정을 함께
+    쓰는 논문은 보정 세트를 어느 분포에서 뽑았는지 적지 않는 경우가 많습니다.</p>
+  </div>
+
+  <h3 style="margin-top:28px">다른 사람들은 몇 대 몇으로 쪼개는가</h3>
+  <div class="tscroll">
+  <table>
+    <thead><tr><th>출처</th><th>proper train : cal</th><th>방식</th><th>원문</th></tr></thead>
+    <tbody>
+      <tr><td>Norinder et al. (CP 를 창약에 처음 들여온 논문)</td><td><strong>70 : 30</strong></td>
+        <td>Mondrian CP (클래스별 보정)</td>
+        <td>"Norinder et al. use a 70% (proper training set) and 30% (calibration set) split"
+        (Krstajic, arXiv:2008.10034, 11 쪽)</td></tr>
+      <tr><td>Morger et al. 2021 (독성 모델)</td><td><strong>70 : 30</strong></td>
+        <td>ACP. 무작위 층화 분할을 <strong>20 번</strong> 반복해 p 값을 평균. 밖에 5-fold CV</td>
+        <td>"20 aggregated ICPs were used with 30% (of the training set) set aside as a calibration
+        set" / "all splits were performed randomly stratified"</td></tr>
+      <tr><td>Das, Yaghooti, Kuffner &amp; Lahiri 2026 (이론)</td><td><strong>약 93 : 7</strong> (신경망)</td>
+        <td>구간 길이를 최소화하는 비율을 유도</td>
+        <td>"<strong>neural networks also require a larger training set than a calibration set</strong>"
+        &middot; 합성 실험에서 x &asymp; 0.93</td></tr>
+      <tr><td>Barber et al. 2023</td><td>비율을 말하지 않습니다</td>
+        <td>가정이 깨질 때 cal 점에 <strong>가중치</strong>를 줍니다</td>
+        <td>"let wi &isin; [0,1] denote a prespecified weight placed on data point i"</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="srcline">Das et al.: arXiv:2606.31600v1 [math.ST] 30 Jun 2026,
+  "On Optimal Data Splitting for Split Conformal Prediction" &middot;
+  PDF 를 내려받아 <code>pdftotext -layout</code> 으로 본문을 읽었습니다.</p>
+
+  <div class="note lvl-2">
+    <h4>이론 쪽이 말하는 교환 관계</h4>
+    <p>Das et al. 서론 원문: "Allocating more data to training improves predictive accuracy, whereas
+    increasing the size of the calibration set <strong>enhances the reliability</strong> of the
+    uncertainty quantification." 그리고 "no principled framework currently exists for selecting the
+    optimal split ratio" 라고 적습니다. 즉 <strong>표준 비율은 없습니다.</strong>
+    모델 종류에 따라 다르고, 신경망은 train 쪽이 커야 한다는 것이 이 논문의 결론입니다.</p>
+  </div>
+
+  <h3 style="margin-top:28px">우리가 생각한 60 / 10 / 10 / 10 을 재 봅니다</h3>
+  <p style="max-width:74ch">train 60, cal 10, val 10, test 10 입니다.
+  conformal 쪽이 보는 것은 train 과 cal 의 비율뿐입니다. <strong>60 : 10 = 85.7 % : 14.3 %</strong> 입니다.</p>
+  <div class="tscroll">
+  <table>
+    <thead><tr><th>기준</th><th>proper train : cal</th><th>우리 60:10 은</th></tr></thead>
+    <tbody>
+      <tr><td>분야 관행 (Norinder, Morger)</td><td>70 : 30</td><td>cal 이 더 작습니다</td></tr>
+      <tr><td>이론 최적 (Das et al., 신경망)</td><td>약 93 : 7</td><td>cal 이 더 큽니다</td></tr>
+      <tr><td><strong>우리</strong></td><td><strong>85.7 : 14.3</strong></td><td>둘 사이. 이론 쪽에 가깝습니다</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p style="max-width:74ch">절대 크기도 넉넉합니다. 쌍 557,177 개의 10 % 는 <strong>약 55,700 쌍</strong>
+  입니다. 다만 <code>cold_both_cluster</code> 처럼 교차 쌍을 버리는 분할은 cal 이 지금 14,169 쌍입니다.
+  그래도 충분합니다.</p>
+
+  <div class="note">
+    <h4>진짜 제약은 전체 크기가 아니라 그룹별 크기입니다</h4>
+    <p>Morger et al. 이 해상도 한계를 이렇게 적습니다: "If we have only <strong>eight compounds in
+    the calibration set</strong>, this means that only nine different p-values can be obtained for a
+    new active compound." cal 이 n 개면 얻을 수 있는 p 값이 n+1 종류뿐입니다.</p>
+    <p>그래서 <strong>단백질 클러스터별로 coverage 를 따로 보장하고 싶으면</strong> (Mondrian /
+    group-conditional conformal) 클러스터마다 cal 점이 필요합니다. 우리 30 % 클러스터 3,502 개 중
+    singleton 이 2,544 개입니다. <strong>singleton 클러스터에는 group-conditional 보장을 걸 수
+    없습니다.</strong> 전체 coverage 만 걸거나, 클러스터 크기로 묶은 층별로 걸어야 합니다.
+    이것이 아직 안 정한 설계점입니다.</p>
+  </div>
+
+  <div class="note lvl-2">
+    <h4>val 은 conformal 과 무관합니다</h4>
+    <p>val 은 모델 선택용 (조기 종료, 하이퍼파라미터) 입니다. cal 은 구간 보정용입니다. 역할이 다르니
+    분리하는 것이 맞습니다. 다만 Barber et al. 의 정리가 요구하는 것은 <strong>cal 과 test 의 교환
+    가능성</strong>뿐이고 val 은 조건에 들어오지 않습니다. 그래서 val 을 train 쪽 분포에서 뽑아도
+    보장은 깨지지 않습니다. <strong>단, val 로 고른 모델이 test 분포에 맞지 않을 수는 있습니다.</strong>
+    Chung et al. 의 Kendall tau &minus;0.55 가 정확히 그 현상입니다.</p>
+  </div>
+</section>
+
+<!-- ======================= 비교표 ======================= -->
+<section class="wrap lvl-2" id="compare">
+  <h2>비교표 <span class="pill l2">일반</span></h2>
+  <p style="margin-top:12px;max-width:72ch">
+    질문 3 이 여기서 끝납니다. 각 줄이 한 논문이고, 네 번째 칸이 우리와 다른 지점입니다.
+    <strong>우리 줄과 모든 칸이 같은 줄은 없습니다.</strong>
+  </p>
+
+  <div class="tscroll">
+  <table>
+    <thead>
+      <tr><th>논문</th><th>리간드 클러스터링</th><th>단백질 클러스터링</th><th>split 종류</th><th>우리와 다른 점</th><th>출처</th></tr>
+    </thead>
+    <tbody>
+      <tr style="background:var(--surface-hover)">
+        <td><strong>우리</strong></td>
+        <td>ECFP4 (Morgan r=2, 2048 bit) + RDKit <code>LeaderPicker</code> sphere exclusion, Tanimoto 0.60</td>
+        <td>MMseqs2 <code>easy-cluster --min-seq-id 0.3 -c 0.8 --cov-mode 0</code> + UniProt accession union</td>
+        <td>random, cold_drug, cold_target, cold_both, cold_drug_cluster, cold_scaffold, cold_target_cluster, cold_both_cluster</td>
+        <td>-</td>
+        <td class="srcline">03_standardize_ligands.py:74-77, 323-325<br>04_group_proteins.py:136-142<br>05_build_split_tables.py:91-100</td>
+      </tr>
+      <tr>
+        <td>Chung et al. 2026<br><span class="ts">Beyond Random Splits</span></td>
+        <td><strong>같음.</strong> 2048 bit ECFP4, sequential sphere exclusion, Tanimoto 0.60</td>
+        <td>amino-acid 3-mer 집합 + Jaccard 0.40</td>
+        <td>scaffold OOD, fingerprint-cluster OOD, protein-cluster OOD, dual OOD</td>
+        <td>단백질 축이 서열 정렬이 아니라 3-mer Jaccard 입니다. accession 보정도 없습니다</td>
+        <td class="srcline">arXiv:2610.03456v1 (2026-10-02)<br>arxiv.org/abs/2610.03456</td>
+      </tr>
+      <tr>
+        <td>CurvFlow-DTA 2026</td>
+        <td>Bemis-Murcko scaffold</td>
+        <td>MMseqs2, identity 40 %</td>
+        <td>warm, cold-drug, cold-target, dual-cold</td>
+        <td>리간드 축이 scaffold 입니다. MMseqs2 임계값 40 % (우리 30 %). 데이터가 Davis / KIBA 입니다</td>
+        <td class="srcline">arXiv:2609.22862v1 (2026-09-19)<br>arxiv.org/pdf/2609.22862</td>
+      </tr>
+      <tr>
+        <td>DataSAIL 2025<br><span class="ts">Joeres, Blumenthal, Kalinina</span></td>
+        <td><strong>Murcko scaffold 의</strong> ECFP + Tanimoto &rarr; spectral clustering, 클러스터 수 K = 50</td>
+        <td>MMseqs2 / CD-HIT / FoldSeek (임계값은 사용자가 정함)</td>
+        <td>R, I1, I2, S1, S2</td>
+        <td>유사도 임계값이 아니라 클러스터 <strong>개수</strong>를 고정합니다. 배정이 greedy 가 아니라 ILP 입니다. 리간드 지문이 분자 전체가 아니라 scaffold 입니다</td>
+        <td class="srcline">Nat Commun 16:3337 (2025-04-08)<br>DOI 10.1038/s41467-025-58606-8<br>PMC11978981</td>
+      </tr>
+      <tr>
+        <td>MIRAGE 2026</td>
+        <td>없음 (ECFP4 Tanimoto 는 신규성 측정용)</td>
+        <td><strong>거의 같음.</strong> MMseqs2 easy-cluster 30 %, 커버리지 90 % bidirectional</td>
+        <td>family-disjoint 5-fold</td>
+        <td>리간드 클러스터 분할이 없습니다. 커버리지가 0.9 (우리 0.8). 대상이 PDBbind 구조입니다</td>
+        <td class="srcline">arXiv:2609.14491v1 (2026-09-13)<br>arxiv.org/pdf/2609.14491</td>
+      </tr>
+      <tr>
+        <td>Bai et al. 2021<br><span class="ts">Hierarchical Clustering Split</span></td>
+        <td>ECFP4 + Jaccard 거리, single-linkage 0.5 또는 HDBSCAN (min cluster 5)</td>
+        <td><strong>없음</strong></td>
+        <td>random, cold drug, scaffold, single-linkage, HDBSCAN</td>
+        <td>단백질 축이 아예 없습니다. 회귀가 아니라 이진 분류입니다</td>
+        <td class="srcline">IEEE BIBM 2021, 641-644<br>DOI 10.1109/BIBM52615.2021.9669515</td>
+      </tr>
+      <tr class="lvl-2">
+        <td>RUBY 2026<br><span class="ts">GenesisPotency-2026</span></td>
+        <td>Butina, Tanimoto 0.6, assay 안에서 4 fold</td>
+        <td>없음 (assay 하나가 곧 표적입니다)</td>
+        <td>rolling temporal (주 평가) + chemical-cluster 4-fold</td>
+        <td>표적을 가로지르는 일반화를 묻지 않습니다. 주 평가가 시간 분할입니다</td>
+        <td class="srcline">arXiv:2611.27015v2 (2026-11-30)<br>arxiv.org/pdf/2611.27015</td>
+      </tr>
+      <tr class="lvl-2">
+        <td>BioXArena 2026</td>
+        <td>Taylor-Butina, Morgan 지문, Tanimoto 0.4, 유사체 (0.7 이상) 는 test 에서 제거</td>
+        <td>MMseqs2 30 % identity (다른 과제에서)</td>
+        <td>Butina-G, Seq.-cluster-G, Official split 등</td>
+        <td>두 도구가 같은 벤치마크 안에 있지만 <strong>같은 데이터셋의 두 축에 함께 걸리지 않습니다.</strong> BindingDB 친화도 과제는 단일 표적입니다</td>
+        <td class="srcline">arXiv:2605.15766v2 (v2 2026-10-15)<br>arxiv.org/html/2605.15766v2</td>
+      </tr>
+      <tr class="lvl-2">
+        <td>PepBenchmark 2026<br><span class="ts">ICLR 2026</span></td>
+        <td>ECFP 유사도 그래프의 연결 성분, 임계값 0.95</td>
+        <td>MMseqs2 30 % identity</td>
+        <td>kmer-split, hybrid-split, protein cold-start</td>
+        <td>펩타이드입니다. 리간드 축과 단백질 축이 서로 다른 과제에 걸립니다</td>
+        <td class="srcline">arXiv:2604.10531<br>arxiv.org/pdf/2604.10531</td>
+      </tr>
+      <tr class="lvl-2">
+        <td>AMPBench-MT 2026</td>
+        <td>없음 (펩타이드 자체가 서열입니다)</td>
+        <td>MMseqs2 30 % cluster split</td>
+        <td>homology-controlled split</td>
+        <td>리간드 축이 없습니다. 항균 펩타이드입니다</td>
+        <td class="srcline">arXiv:2607.25518<br>arxiv.org/pdf/2607.25518</td>
+      </tr>
+      <tr class="lvl-2">
+        <td>LP-PDBBind 2023</td>
+        <td>Morgan 1024 bit 의 Dice 유사도 (쌍별 상한)</td>
+        <td>Needleman-Wunsch 정렬 후 동일 잔기 비율 (쌍별 상한)</td>
+        <td>train / val / test_cl1, cl2, cl3</td>
+        <td>클러스터 도구로 묶는 것이 아니라 쌍별 유사도에 상한을 거는 방식입니다</td>
+        <td class="srcline">arXiv:2308.09639<br>arxiv.org/pdf/2308.09639</td>
+      </tr>
+      <tr class="lvl-2">
+        <td>Curate-DTI 2026</td>
+        <td><strong>없음</strong></td>
+        <td><strong>없음</strong> (construct 단위 엔터티 분리만)</td>
+        <td>사용자가 고름</td>
+        <td>분할을 제공하지 않습니다. 큐레이션 데이터셋입니다</td>
+        <td class="srcline">arXiv:2610.32490 (2026-10-23)<br>arxiv.org/abs/2610.32490</td>
+      </tr>
+      <tr class="lvl-2">
+        <td>TDC</td>
+        <td>scaffold (단일 약물 과제만)</td>
+        <td><strong>없음</strong></td>
+        <td>random, scaffold, cold_split, combination</td>
+        <td>클러스터 기반 분할 자체가 문서에 없습니다</td>
+        <td class="srcline">tdcommons.ai/functions/data_split/</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="note ok" style="margin-top:26px">
+    <h4>빈칸이 어디인지</h4>
+    <p>분자 전체의 ECFP4 를 sphere exclusion 으로 묶은 리간드 클러스터 <strong>와</strong>
+      MMseqs2 서열 identity 로 묶은 단백질 클러스터를 <strong>같은 데이터셋의 두 축에 함께</strong> 걸어
+      cold-drug-cluster / cold-target-cluster / cold-both-cluster 셋을 모두 만든 1 차 문헌을
+      이번 조사에서 찾지 못했습니다.</p>
+    <p>논문으로 쓸 때 주장할 수 있는 선은 여기까지입니다. <strong>"처음" 이라고 쓰지 마십시오.</strong>
+      "이 조합을 쓴 공개 벤치마크를 우리는 찾지 못했다" 가 지킬 수 있는 문장입니다.
+      Chung et al. 2026 이 리간드 축을, CurvFlow-DTA 와 MIRAGE 가 단백질 축을,
+      DataSAIL 이 두 축 구조를 각각 이미 가지고 있습니다.</p>
+  </div>
+
+  <div class="note warn lvl-2">
+    <h4>덧붙여 둘 것</h4>
+    <p>우리 조합의 가치는 "아무도 안 했다" 가 아니라 <strong>왜 이 조합이어야 하는가</strong>에 있습니다.
+      우리가 가진 근거 세 가지입니다.</p>
+    <p>1. accession 보정. 순수 MMseqs2 30 % 는 construct 를 갈라 놓습니다
+      (05_build_split_tables.py:246-248). 우리는 그것을 재고 고쳤습니다.
+      MIRAGE 와 CurvFlow-DTA 는 이 보정을 하지 않습니다.</p>
+    <p>2. 분할마다 잰 격차. <code>out/leakage_check.csv</code> 가 여덟 분할의 신규성을 숫자로 답니다.
+      Chung et al. 2026 의 split-severity audit 과 같은 성격이고, Mattsson &amp; Walters 2026 이
+      요구하는 것입니다.</p>
+    <p>3. 두 축의 비대칭. 리간드 쪽은 클러스터링으로 0.6 초과 비율이 70.9 %에서 31.0 %로 떨어지지만,
+      단백질 쪽은 0.9 초과 비율이 26.0 %에서 10.1 %로만 떨어집니다.
+      이 비대칭 자체가 보고할 거리입니다.</p>
+  </div>
+</section>
+
+<hr class="sep">
+
+<!-- ======================= 우리 계획과 수 ======================= -->
+<section class="wrap">
+  <h2>우리 계획과 수</h2>
+  <p class="lede" style="margin-top:12px">단계가 네 개입니다. 측정, 리간드, 단백질, 분할입니다.
+  각 단계에서 수가 줄거나 묶입니다. 아래 수는 우리 출력 파일에서 그대로 옮겼습니다.</p>
+
+  <h3 style="margin-top:26px">0 단계. 측정</h3>
+  <div class="tscroll">
+  <table>
+    <thead><tr><th>단계</th><th class="num">수</th><th>출처</th></tr></thead>
+    <tbody>
+      <tr><td>BindingDB Kd/Ki 행</td><td class="num">755,162</td><td><code>out/kdki_build_summary.csv</code></td></tr>
+      <tr><td>다중 사슬 행 버림</td><td class="num">&minus;32,512</td><td>같음</td></tr>
+      <tr><td>단일 사슬 행</td><td class="num">722,650</td><td>같음</td></tr>
+      <tr><td><strong>측정</strong></td><td class="num"><strong>722,720</strong></td><td>같음</td></tr>
+      <tr><td>그 가운데 검열값 (부등호)</td><td class="num">125,938 (17.4 %)</td><td>버리지 않고 플래그합니다</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 style="margin-top:26px">1 단계. SMILES &rarr; 큐레이션</h3>
+  <div class="tscroll">
+  <table>
+    <thead><tr><th>단계</th><th class="num">수</th><th>뜻</th></tr></thead>
+    <tbody>
+      <tr><td>고유 SMILES</td><td class="num">280,017</td><td>문자열 단위</td></tr>
+      <tr><td>파싱 성공</td><td class="num">279,155</td><td>RDKit 2026.03.6</td></tr>
+      <tr><td>파싱 실패</td><td class="num">862</td><td>CXSMILES. Q2 재실행까지 보류</td></tr>
+      <tr><td>표준화 전 InChIKey</td><td class="num">277,987</td><td><code>inchikey_original</code></td></tr>
+      <tr><td><strong>표준화 후 InChIKey</strong></td><td class="num"><strong>277,696</strong></td>
+        <td><code>inchikey_curated</code>. <strong>리간드 정체의 기준</strong></td></tr>
+      <tr><td>키가 바뀐 구조</td><td class="num">2,910 (1.04 %)</td><td>표준화가 분자를 바꾼 경우</td></tr>
+      <tr><td>합쳐진 원래 키</td><td class="num">296 &rarr; 281</td><td>다른 입력이 한 구조가 됨</td></tr>
+      <tr><td>플래그</td><td class="num">1,112</td><td><code>no_carbon</code> 84, <code>multi_fragment</code> 242 등</td></tr>
+      <tr><td>입체 이성질체를 가진 연결성 블록</td><td class="num">15,890</td><td><strong>입체는 유지합니다</strong> (2026-12-08 결정)</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="srcline">out/ligand_curation_summary.csv</p>
+
+  <h3 style="margin-top:26px">2 단계. 리간드 클러스터링</h3>
+  <div class="tscroll">
+  <table>
+    <thead><tr><th>축</th><th>방법</th><th class="num">묶음</th><th class="num">singleton</th><th class="num">최대</th></tr></thead>
+    <tbody>
+      <tr><td><code>sphere_cluster</code></td><td>ECFP4 2048 bit, LeaderPicker, Tanimoto 0.60</td>
+        <td class="num"><strong>61,062</strong></td><td class="num">20,338</td><td class="num">317</td></tr>
+      <tr><td><code>scaffold_id</code></td><td>Bemis-Murcko 골격 문자열</td>
+        <td class="num">104,661</td><td class="num">-</td><td class="num">5,320</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p style="max-width:74ch"><strong>sphere 가 scaffold 보다 묶음이 적습니다.</strong>
+  한 묶음이 크다는 뜻이고, 분할이 더 엄격해집니다. scaffold 가 빈 분자 (고리가 없는 분자) 2,932 개는
+  따로 다루어야 합니다.</p>
+
+  <h3 style="margin-top:26px">3 단계. 단백질 클러스터링</h3>
+  <div class="tscroll">
+  <table>
+    <thead><tr><th>단계</th><th class="num">수</th><th>설정</th></tr></thead>
+    <tbody>
+      <tr><td>고유 서열</td><td class="num">6,628</td><td>SHA-256 앞 16 자. 서열을 고치지 않습니다</td></tr>
+      <tr><td>UniProt 등록번호</td><td class="num">5,583</td><td>등록번호 없는 서열 490</td></tr>
+      <tr><td><code>cluster_50</code></td><td class="num">4,190</td><td>singleton 3,209, 최대 65</td></tr>
+      <tr><td><code>cluster_30</code></td><td class="num">3,502</td><td>singleton 2,544, 최대 87</td></tr>
+      <tr><td><strong><code>protein_group</code></strong></td><td class="num"><strong>3,405</strong></td>
+        <td><strong>30 % 클러스터 + 등록번호 union.</strong> 분할의 단위</td></tr>
+      <tr><td><code>construct_sibling</code> 서열</td><td class="num">761</td><td>같은 등록번호에 형제 서열이 있음</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="srcline">out/protein_groups_summary.csv &middot; protein_group 수는 pairs.tsv 에서 셌습니다.</p>
+
+  <h3 style="margin-top:26px">4 단계. 분할</h3>
+  <p style="max-width:74ch">쌍 <strong>557,177</strong> 개입니다. 쌍 = (<code>inchikey_curated</code>,
+  <code>protein_id</code>, <code>measurement_type</code>) 이고 Kd 와 Ki 를 섞지 않습니다.
+  아래가 <strong>현재</strong> 70 / 15 / 15 로 돌린 결과입니다.</p>
+  <div class="tscroll">
+  <table>
+    <thead><tr><th>분할</th><th>묶는 단위</th><th class="num">train 쌍</th><th class="num">cal 쌍</th>
+      <th class="num">test 쌍</th><th class="num">drop</th></tr></thead>
+    <tbody>
+      <tr><td><code>random</code></td><td>없음 (측정종 &times; p 사분위 층화)</td>
+        <td class="num">390,024</td><td class="num">83,577</td><td class="num">83,576</td><td class="num">-</td></tr>
+      <tr><td><code>cold_drug</code></td><td><code>inchikey_curated</code></td>
+        <td class="num">389,281</td><td class="num">83,948</td><td class="num">83,948</td><td class="num">-</td></tr>
+      <tr><td><code>cold_target</code></td><td><code>protein_id</code></td>
+        <td class="num">390,395</td><td class="num">82,834</td><td class="num">83,948</td><td class="num">-</td></tr>
+      <tr><td><code>cold_both</code></td><td>둘 다</td>
+        <td class="num">278,561</td><td class="num">13,870</td><td class="num">14,164</td><td class="num">250,582</td></tr>
+      <tr><td><code>cold_drug_cluster</code></td><td><code>ligand_cluster</code> (0.60)</td>
+        <td class="num">389,281</td><td class="num">83,948</td><td class="num">83,948</td><td class="num">-</td></tr>
+      <tr><td><code>cold_scaffold</code></td><td><code>scaffold_id</code></td>
+        <td class="num">389,281</td><td class="num">83,948</td><td class="num">83,948</td><td class="num">-</td></tr>
+      <tr><td><code>cold_target_cluster</code></td><td><code>protein_group</code></td>
+        <td class="num">390,395</td><td class="num">83,948</td><td class="num">82,834</td><td class="num">-</td></tr>
+      <tr><td><code>cold_both_cluster</code></td><td>둘 다</td>
+        <td class="num">277,653</td><td class="num">14,169</td><td class="num">13,679</td><td class="num">251,676</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="srcline">data/all/splits/splits_summary.tsv</p>
+
+  <div class="note bad">
+    <h4>cold_both* 가 쌍의 45 % 를 버립니다</h4>
+    <p>리간드 그룹과 단백질 그룹을 따로 배정한 뒤 두 배정이 어긋나는 쌍을 버리기 때문입니다.
+    <code>cold_both_cluster</code> 에서 251,676 쌍 (45.17 %) 이 drop 입니다. Chung et al. 의
+    Dual OOD 도 같은 구조입니다: "Conflicting assignments are removed."
+    <strong>이 손실을 줄일 수 있는지가 설계 여지입니다.</strong></p>
+  </div>
+
+  <h3 style="margin-top:28px">다시 돌릴 때 바뀌는 것</h3>
+  <div class="tscroll">
+  <table>
+    <thead><tr><th>무엇</th><th>지금</th><th>바꿀 것</th><th>왜</th></tr></thead>
+    <tbody>
+      <tr><td>칸 비율</td><td>train 70 / cal 15 / test 15</td>
+        <td><strong>train 60 / cal 10 / val 10 / test 10</strong></td>
+        <td>모델 선택용 val 이 따로 필요합니다. cal 비율 14.3 % 는 이론과 관행 사이입니다</td></tr>
+      <tr><td>리더 입력 순서</td><td>TSV 를 읽은 순서</td><td>InChIKey 로 정렬</td>
+        <td>순서가 바뀌면 클러스터가 바뀝니다 (측정 폭 1.4 %)</td></tr>
+      <tr><td>금속 착물</td><td>조용히 통과</td><td><code>metal_complex</code> 플래그 후 버림</td>
+        <td>구조 75 개 / 측정 364 건 (0.050 %) 이 틀린 리간드에 붙습니다</td></tr>
+      <tr><td>862 개 파싱 실패</td><td>건너뜀</td><td>CXSMILES 꼬리 제거 후 재시도</td><td>Q2 묶음</td></tr>
+      <tr><td><code>sphere_cluster</code> 빈 값</td><td>빈 문자열 19 개</td><td>명시적 sentinel</td>
+        <td>빈 문자열이 한 그룹으로 묶입니다</td></tr>
+      <tr><td>주석 세 곳</td><td>CD-HIT 0.4, sphere 보장, 12.9 %</td><td>고침</td><td>논문에 그대로 들어갈 문장입니다</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="note">
+    <h4>아직 안 정한 것</h4>
+    <p><strong>하나.</strong> group-conditional (Mondrian) coverage 를 걸 것인가. 걸면 singleton
+    클러스터 2,544 개를 어떻게 다룰지 정해야 합니다.</p>
+    <p><strong>둘.</strong> <code>cold_both*</code> 의 45 % drop 을 받아들일 것인가.</p>
+    <p><strong>셋.</strong> 분할 8 종을 다 돌릴 것인가, Chung et al. 과 겹치는 4 종을 줄일 것인가.</p>
+    <p><strong>넷.</strong> group-conditional conformal 을 걸면 30 % 클러스터 singleton 2,544 개를
+    어떻게 다룰지 정해야 합니다. cal 이 n 개면 p 값이 n+1 종류뿐입니다.</p>
+  </div>
+</section>
+
+<!-- ======================= 아직 모르는 것 ======================= -->
+<section class="wrap lvl-3">
+  <h2>아직 모르는 것 <span class="pill l3">자세히</span></h2>
+  <div class="tscroll">
+  <table>
+    <thead><tr><th>물음</th><th>상태</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><code>05c_leakage_check.py:19</code> 가 인용한 "Ru et al. (PLoS Comput Biol, 2026-11-10)"</td>
+        <td><strong>찾지 못했습니다.</strong> 이 페이지에 쓰지 않았습니다. 확인이 필요합니다</td>
+      </tr>
+      <tr>
+        <td><code>04_group_proteins.py:45</code> 의 "CD-HIT 는 0.4 가 하한" 주장</td>
+        <td>MMseqs2 논문 본문을 읽지 못해 <strong>확인하지 못했습니다</strong> (PMC reCAPTCHA, Nature 유료)</td>
+      </tr>
+      <tr>
+        <td>Mattsson &amp; Walters 2026 의 Novelty-Tiered Affinity Benchmark 구성 방법</td>
+        <td>bioRxiv HTTP 403. <strong>초록 수준만</strong> 읽었습니다</td>
+      </tr>
+      <tr>
+        <td>LOCO CV 의 원 구현 (어떤 클러스터링, 몇 개 fold)</td>
+        <td>RSC HTTP 403. <strong>초록만</strong> 읽었습니다</td>
+      </tr>
+      <tr>
+        <td>Butina 1999 의 단계별 알고리즘</td>
+        <td>ACS HTTP 403. 서지와 EMUG '98 초록만 읽었습니다</td>
+      </tr>
+      <tr>
+        <td>Esaki &amp; Ikeda 2026 (이 프로젝트가 이미 인용) 의 분할 관련 서술</td>
+        <td>Springer 리디렉션 루프. <strong>서지만</strong> 확인했습니다 (J Cheminform 18:43, DOI 10.1186/s13321-026-01174-w)</td>
+      </tr>
+      <tr>
+        <td>우리 단백질 그룹 (클러스터 + accession) 의 최종 개수</td>
+        <td>05 의 로그에만 있고 요약 파일에 없습니다. <strong>이 페이지에 쓰지 않았습니다</strong></td>
+      </tr>
+      <tr>
+        <td>DataSAIL 이 MMseqs2 를 돌릴 때의 기본 임계값</td>
+        <td>본문에 없습니다. 패키지 문서를 보지 않았습니다 <span class="ts">(추정)</span> 사용자가 지정하는 것으로 보입니다</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<hr class="sep">
+
+<footer class="wrap" style="padding:40px 24px 72px">
+  <p class="srcline">
+    읽은 것 (1 차 문헌) &middot; Chung et al. arXiv:2610.03456 (PDF 전문) &middot;
+    Bai et al. IEEE BIBM 2021 (White Rose PDF 전문) &middot;
+    Joeres et al. Nat Commun 16:3337 (EuropePMC XML 전문) &middot;
+    Park &amp; Marcotte Nat Methods 9:1134 (EuropePMC XML 전문) &middot;
+    MIRAGE arXiv:2609.14491 (PDF) &middot; CurvFlow-DTA arXiv:2609.22862 (PDF) &middot;
+    RUBY arXiv:2611.27015 (PDF) &middot; LP-PDBBind arXiv:2308.09639 (PDF) &middot;
+    PepBenchmark arXiv:2604.10531 (PDF) &middot; AMPBench-MT arXiv:2607.25518 (PDF) &middot;
+    BioXArena arXiv:2605.15766v2 (HTML) &middot; Curate-DTI arXiv:2610.32490 (초록) &middot;
+    Mattsson &amp; Walters DOI 10.64898/2026.06.29.735309 (초록) &middot;
+    TDC 분할 문서 &middot; Pat Walters 블로그 2024-11-16 &middot;
+    RDKit <code>rdSimDivPickers</code> 와 <code>rdFingerprintGenerator</code> 문서
+  </p>
+  <p class="srcline" style="margin-top:10px">
+    직접 본 그림 &middot; Park &amp; Marcotte Fig 1 (nihms-419955-f0001.jpg) &middot;
+    DataSAIL Fig 1 (41467_2025_58606_Fig1_HTML.jpg) &middot;
+    Chung et al. Fig 1 (arXiv PDF 2 쪽에서 추출). 세 장 모두 inline SVG 로 다시 그렸습니다
+  </p>
+  <p class="srcline" style="margin-top:10px">
+    읽지 못한 것 &middot; MMseqs2 본문 (PMC reCAPTCHA) &middot; Meredig et al. 2018 본문 (RSC 403) &middot;
+    Butina 1999 본문 (ACS 403) &middot; Mattsson &amp; Walters 방법 본문 (bioRxiv 403) &middot;
+    Esaki &amp; Ikeda 2026 본문 (Springer 리디렉션) &middot;
+    "Ru et al. 2026" 은 검색으로 찾지 못했습니다
+  </p>
+  <p class="srcline" style="margin-top:10px">
+    우리 코드에서 읽은 것 &middot; 03_standardize_ligands.py, 04_group_proteins.py,
+    05_build_split_tables.py, 05c_leakage_check.py, 05d_embed_clusters.py &middot;
+    숫자는 out/ligand_curation_summary.csv, out/protein_groups_summary.csv,
+    out/leakage_check.csv, data/all/splits/splits_summary.tsv, data/all/ligand_clusters.tsv 에서 읽었습니다
+  </p>
+  <p class="srcline" style="margin-top:18px">
+    작성 2026-12-08 &middot; 출처 원장
+    .scratch/benchmark-curation/research/11-clustering-and-split-literature.md &middot;
+    지어낸 인용은 없습니다. 확인하지 못한 것은 확인하지 못했다고 적었습니다
+  </p>
+</footer>
+
+</main>
+
+<script>
+var currentTheme = localStorage.getItem('viz-theme') || (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+var currentDepth = 1;
+var DEPTH_HINTS = {
+  1: '하는 일, 그림 하나, 예시 하나, 숫자 네 개, 우리 수',
+  2: '숫자의 근거, 등록번호 묶기, 리더, 보정 분할, 논문 비교표',
+  3: '원문 정의와 출처, 확인하지 못한 것'
+};
+
+function toggleMenu() {
+  var d = document.getElementById('vizMenuDropdown');
+  if (d) d.classList.toggle('open');
+}
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('.viz-menu')) {
+    var d = document.getElementById('vizMenuDropdown');
+    if (d) d.classList.remove('open');
+  }
+});
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    var d = document.getElementById('vizMenuDropdown');
+    if (d) d.classList.remove('open');
+  }
+});
+
+function applyTheme(t) {
+  document.documentElement.className = 'theme-' + t;
+  var i = document.getElementById('themeIcon');
+  var l = document.getElementById('themeLabel');
+  if (i) i.textContent = t === 'dark' ? '🌙' : '☀️';
+  if (l) l.textContent = t === 'dark' ? 'Dark' : 'Light';
+  localStorage.setItem('viz-theme', t);
+  currentTheme = t;
+}
+function cycleTheme() { applyTheme(currentTheme === 'dark' ? 'light' : 'dark'); }
+applyTheme(currentTheme);
+
+function setDepth(n) {
+  currentDepth = n;
+  document.body.setAttribute('data-depth', String(n));
+  for (var i = 1; i <= 3; i++) {
+    var b = document.getElementById('d' + i);
+    if (b) b.setAttribute('aria-pressed', i === n ? 'true' : 'false');
+  }
+  var h = document.getElementById('depthHint');
+  if (h) h.textContent = DEPTH_HINTS[n];
+  document.querySelectorAll('.lvl-2 .reveal, .lvl-3 .reveal').forEach(function(el) {
+    el.classList.add('visible');
+  });
+}
+
+var EX = {};
+
+EX.a0 = ['입력 &middot; 측정 표', false,
+ '<span class="exc">data/all/bindingdb_kdki.tsv\n측정 722,720 행   (04 가 읽는 수)\n측정 722,656 행   (03 이 읽는 수, SMILES 칸이 빈 64 건 제외)</span><p>Kd 와 Ki 만 남긴 표입니다. 한 파일에서 리간드는 03 이, 단백질은 04 가 가져갑니다.</p><p class="srcline">out/ligand_curation_summary.csv, out/protein_groups_summary.csv</p>'];
+
+EX.a1 = ['03 &middot; 리간드 클러스터링', false,
+ '<span class="exc">고유 SMILES        280,017\n큐레이션 InChIKey  277,696\nECFP4              Morgan r=2, 2048 bit\n임계값             Tanimoto 0.60\n리더 (= 클러스터)   61,062\n최대 클러스터        317 개 분자\n단독 클러스터     20,338\nMurcko scaffold  104,661 묶음 (최대 5,320)</span><p>RDKit <code>LeaderPicker</code> 가 리더를 고르고, 나머지 분자는 가장 가까운 리더에 붙습니다. 임계값은 거리로 넘깁니다 (<code>1.0 - 0.60</code>).</p><p class="srcline">03_standardize_ligands.py:74-77, 282, 323-325 &middot; out/ligand_curation_summary.csv</p>'];
+
+EX.a2 = ['04 &middot; 단백질 클러스터링', false,
+ '<span class="exc">고유 서열            6,628\ncluster_30           3,502 (최대 87, 단독 2,544)\ncluster_50           4,190\n고유 UniProt         5,583\n서열 2 개 이상인 accession  199\nconstruct_sibling 플래그     761\nUniProt 이 없는 서열          490</span><p>MMseqs2 를 두 임계값으로 돌리고, 분할에서는 30 % 쪽을 씁니다. 그 위에 같은 accession 을 공유하면 한 그룹으로 합치는 union-find 를 올립니다.</p><p class="srcline">04_group_proteins.py:136-142 &middot; 05_build_split_tables.py:238-274 &middot; out/protein_groups_summary.csv</p>'];
+
+EX.a3 = ['05 &middot; 분할 배정', false,
+ '<span class="exc">쌍 = (inchikey_curated, protein_id, measurement_type)\n쌍 557,177 개\n비율 train 0.70 / cal 0.15 / test 0.15\n배정 그룹을 큰 것부터 훑어 가장 모자란 칸에\n     크기가 주 축, Kd 비율과 p 합은 동률 깨기\n씨앗 20261203, 동률은 SHA-256 순</span><p>모든 분할이 <strong>그룹 단위</strong>입니다. 그룹이 쪼개지지 않으므로 측정종 비율과 친화도 분포는 완전히 맞출 수 없고, 맞추는 대신 <code>splits_summary.tsv</code> 에 그대로 보고합니다.</p><p class="srcline">05_build_split_tables.py:111-147, 485-498</p>'];
+
+EX.a4 = ['세 칸 &middot; train / cal / test', false,
+ '<span class="exc">cal 은 conformal prediction 의 보정 세트입니다.\ntest 와 같은 신규성 영역에서 뽑습니다.</span><p>분할이 실제로 신규성을 만드는지 잰 값입니다. test 가 train 과 0.6 넘게 닮은 비율입니다.</p><span class="exc">random              0.7090\ncold_drug           0.6375\ncold_scaffold       0.5257\ncold_drug_cluster   0.3103   <- 가장 낮음</span><p>단백질 쪽은 0.9 넘게 닮은 비율입니다.</p><span class="exc">cold_target         0.2599\ncold_target_cluster 0.1010</span><p class="srcline">05_build_split_tables.py:53-54 &middot; out/leakage_check.csv (2026-12-03)</p>'];
+
+EX.a5 = ['drop &middot; 두 축이 어긋난 쌍', true,
+ '<span class="exc">cold_both_cluster\n  train 277,653   cal 14,169   test 13,679   drop 251,676\n  drop 비율 45.2 %\ncold_both\n  train 278,561   cal 13,870   test 14,164   drop 250,582\n  drop 비율 45.0 %</span><p>리간드 그룹이 train 으로, 단백질 그룹이 test 로 갔다면 그 쌍은 어느 칸에도 넣을 수 없습니다. 버립니다.</p><p>DataSAIL 이 같은 현상을 적습니다. "interactions can get lost in two-dimensional data splitting (white tiles in panels I2 and S2 in Fig. 1)."</p><p><strong>test 가 557,177 쌍 중 13,679 쌍 (2.5 %) 만 남습니다.</strong> 이 분할의 숫자는 신뢰구간을 함께 보고해야 합니다.</p><p class="srcline">data/all/splits/splits_summary.tsv &middot; 05_build_split_tables.py:493-498</p>'];
+
+function showEx(key) {
+  var out = document.getElementById('exout');
+  var e = EX[key];
+  if (!out || !e) return;
+  document.querySelectorAll('.dgm [data-ex]').forEach(function(g) {
+    g.setAttribute('aria-current', g.getAttribute('data-ex') === key ? 'true' : 'false');
+  });
+  out.className = 'exout' + (e[1] ? ' bad' : '');
+  out.innerHTML = '<h4>' + e[0] + '</h4>' + e[2];
+}
+
+function keyEx(ev, key) {
+  if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); showEx(key); }
+}
+
+var io = new IntersectionObserver(function(entries) {
+  entries.forEach(function(en) {
+    if (en.isIntersecting) { en.target.classList.add('visible'); io.unobserve(en.target); }
+  });
+}, { threshold: 0.08 });
+document.querySelectorAll('[data-reveal]').forEach(function(el) {
+  el.classList.add('reveal');
+  io.observe(el);
+});
+</script>
+</body>
+</html>
