@@ -1,8 +1,8 @@
 axis,split,n,median,mean,p90,share_over_0.6,share_over_0.9
-ligand,cold_drug,2999,0.6667,0.6485,0.8367,0.6375,0.0413
-ligand,cold_drug_cluster,3000,0.5273,0.5259,0.7059,0.3103,0.0010
-ligand,cold_scaffold,3000,0.6140,0.6029,0.8000,0.5257,0.0337
-ligand,random,3000,0.7018,0.6968,1.0000,0.7090,0.1410
+ligand,cold_drug,68565,0.7761,0.7616,0.9444,0.8750,0.1386
+ligand,cold_drug_cluster,54547,0.6136,0.6053,0.7802,0.5341,0.0053
+ligand,cold_scaffold,52222,0.7255,0.7124,0.9079,0.7824,0.1075
+ligand,random,67508,1.0000,0.9157,1.0000,0.9688,0.6634
 protein,cold_target,2162,0.8330,0.8342,1.0000,0.9931,0.2599
 protein,cold_target_cluster,1871,0.7770,0.7836,0.9160,0.9669,0.1010
-protein,random,333,0.8260,0.8400,0.9980,0.9910,0.2372
+protein,random,3722,1.0000,0.9854,1.0000,0.9989,0.9315

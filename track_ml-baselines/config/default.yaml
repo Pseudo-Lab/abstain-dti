@@ -25,28 +25,40 @@ paths:
   results: results
 
 split:
-  # queries.jsonl 에 들어 있는 쌍을 전부 쓰려면 0. 숫자를 주면 무작위로 그만큼만 씁니다.
-  n_sample: 0
+  # 2026-12-17: `n_sample`, `test_fraction_of_holdout`, `train_fraction`, `cutoff_year` 를
+  # 여기서 지웠습니다. **이 파일의 어떤 코드도 그 넷을 읽지 않았습니다.** 분할을 만드는 쪽은
+  # `track_curation/benchmark/08_make_splits.py` 이고 값은 그 스크립트의 CLI 기본값이
+  # 정합니다 (`--train-fraction` 0.7, `--test-fraction-of-holdout` 0.5,
+  # `--cutoff-year` 2025). 여기 적어 두면 두 벌이 되어 조용히 어긋납니다. 실제로
+  # `train_fraction` 이 0.6 으로 남아 08 의 0.7 과 어긋나 있었습니다.
+  # `src/splits.py` 는 08 이 만든 배정표를 **점검만** 합니다.
   seed: 42
-  # holdout 을 cal 과 test 로 나누는 비율. cal 은 conformal 보정에만 씁니다.
-  test_fraction_of_holdout: 0.5
-  # train 이 차지하는 비율. 나머지가 holdout 입니다. temporal 에는 적용되지 않습니다.
-  train_fraction: 0.6
-  # temporal 의 경계 연도. 이 연도 이상이 holdout 입니다.
-  # 2026-11-26 결정: 2025. 근거는 .scratch/condition-pipeline/issues/03 의 집계입니다.
-  cutoff_year: 2025
+  # 배정표의 열 이름과 같아야 합니다. `train.py --split all` 이 이 목록을 돕니다.
+  # 분할 하나에 모델 하나를 새로 학습합니다. 목록이 길면 그만큼 오래 걸립니다.
   names:
     - random
     - cold_drug
     - cold_target
     - cold_both
     - temporal
+    # 2026-12-16 추가. 리간드 유사도 축. 신규성 사다리의 위 두 칸입니다.
+    - cold_drug_cluster
+    - cold_scaffold
+    # 2026-12-17 추가 (티켓 02). 단백질 유사도 축입니다. `protein_group` 으로 가릅니다
+    # (MMseqs2 30 % 클러스터 또는 같은 UniProt 계정). 이 둘이 들어오면서 08 의 분할
+    # 목록이 05 의 쌍 표를 완전히 덮습니다. 분할 정의는 이제 08 한 곳뿐입니다.
+    - cold_target_cluster
+    - cold_both_cluster
 
 features:
   ligand:
     kind: morgan
     radius: 2
     n_bits: 2048
+    # ECFP4 는 기본으로 입체를 무시하므로 거울상 이성질체 한 쌍이 서로 완전히 같은
+    # 비트 벡터가 됩니다. 큐레이션은 `inchikey_curated` 에서 입체를 지키므로 피처도
+    # 지켜야 합니다. 켜면 캐시 파일 이름이 `ligand_morgan_chiral.npy` 로 바뀝니다.
+    include_chirality: true
   protein:
     # 데모 기본값. 다운로드도 GPU 도 필요 없습니다 (20 + 400 = 420 차원).
     # ESM-C 로 바꾸려면 kind: esmc 로 두고 features.py 의 해당 분기를 채우십시오.
@@ -58,7 +70,10 @@ model:
   n_estimators: 500
   max_depth: 6
   learning_rate: 0.1
-  n_jobs: 1
+  # 할당한 코어 수와 맞추십시오. 2026-12-17 의 7 분할 전체 실행 (SLURM 8666228) 이
+  # 32 였고 문서의 정확도 표가 그 실행에서 나왔습니다. 1 로 두면 같은 실행을
+  # 재현하지 못하고 10 배 가까이 느립니다.
+  n_jobs: 32
   seeds: [42, 43, 44]
 
 conformal:

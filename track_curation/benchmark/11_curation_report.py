@@ -8,8 +8,8 @@
     out/ligand_curation_summary.csv      03_standardize_ligands.py
     out/protein_groups_summary.csv       04_group_proteins.py
     out/spread_digest_summary.csv        05b_spread_digest.py
-    out/leakage_check.csv                05c_leakage_check.py
-    data/all/splits/splits_summary.tsv   05_build_split_tables.py
+    out/leakage_check_08.csv             05c_leakage_check.py (08 평면, 두 축)
+    data/all/splits_summary.tsv          08_make_splits.py (분할 아홉 종)
     data/all/splits/pairs_flagged_spread_top.tsv
     figures/*.png
 
@@ -39,7 +39,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "out"
-SPLITS = HERE / "data" / "all" / "splits"
+DATA = HERE / "data" / "all"
+SPLITS = DATA / "splits"
 FIGS = HERE / "figures"
 
 csv.field_size_limit(10_000_000)
@@ -112,9 +113,10 @@ def table(headers, rows, cls: str = "") -> str:
 
 
 def build(lig, prot, spread, leak_rows, split_rows, top_rows, emb) -> str:
-    kd_rows = [r for r in split_rows if r["split"] == "random"]
-    pairs_total = sum(int(r["n_pairs"]) for r in kd_rows) if kd_rows else 0
-    meas_total = sum(int(r["n_measurements"]) for r in kd_rows) if kd_rows else 0
+    # 08 의 요약은 쿼리 단위입니다. `random` 은 drop 이 없으므로 세 칸의 합이 전체입니다.
+    rnd = next((r for r in split_rows if r["split"] == "random"), None)
+    pairs_total = (int(rnd["train"]) + int(rnd["cal"]) + int(rnd["test"])) if rnd else 0
+    meas_total = 0
 
     has_emb = (FIGS / "ligand_embedding.png").exists()
     lig_fig = (img_tag(FIGS / "ligand_embedding.png",
@@ -132,18 +134,20 @@ def build(lig, prot, spread, leak_rows, split_rows, top_rows, emb) -> str:
     emb_lig_perp = num(emb, "ligand_tsne_perplexity")
 
     split_table = table(
-        ["분할", "train", "cal", "test", "drop", "test 의 Kd 비율", "test 의 p 중앙값"],
+        ["분할", "train", "cal", "test", "drop", "test 양성 비율",
+         "cal-test Kd 어긋남", "cal-test 검열 어긋남"],
         [
             [
-                name,
-                f"{by.get('train', 0):,}",
-                f"{by.get('cal', 0):,}",
-                f"{by.get('test', 0):,}",
-                f"{by.get('drop', 0):,}" if by.get("drop") else "-",
-                kd.get("test", "-"),
-                pm.get("test", "-"),
+                r["split"],
+                f"{int(r['train']):,}",
+                f"{int(r['cal']):,}",
+                f"{int(r['test']):,}",
+                f"{int(r['drop']):,}" if int(r["drop"]) else "-",
+                f"{float(r['test_pos_rate']) * 100:.1f} %",
+                _pp(r, "cal_kd_share", "test_kd_share"),
+                _pp(r, "cal_censored_share", "test_censored_share"),
             ]
-            for name, by, kd, pm in _split_rollup(split_rows)
+            for r in split_rows
         ],
     )
 
@@ -178,10 +182,12 @@ def build(lig, prot, spread, leak_rows, split_rows, top_rows, emb) -> str:
 
   <h2>어느 파일을 쓰면 됩니까</h2>
   {table(["파일", "한 줄의 뜻", "언제 씁니까"], [
-      ["data/all/splits/pairs.tsv", "쌍 하나. 대표값과 퍼짐", "모델 학습과 평가의 기본 단위입니다"],
+      ["data/all/splits/pairs.tsv", "쌍 하나. 대표값과 퍼짐", "쌍 수준 큐레이션 사실입니다. 분할 열은 없습니다"],
+      ["data/all/splits/pairs_08.tsv", "쿼리 하나", "05 의 쌍 키와 08 의 분할 칸을 잇는 다리입니다"],
       ["data/all/splits/measurements.tsv", "측정 하나", "원 측정을 다 보고 싶을 때 씁니다"],
       ["data/all/splits/pairs_flagged_spread_top.tsv", "퍼짐이 큰 쌍 하나", "값이 벌어진 쌍을 눈으로 볼 때 씁니다"],
-      ["data/all/splits/splits_summary.tsv", "분할 한 칸", "분할이 균형 잡혔는지 볼 때 씁니다"],
+      ["data/all/splits_summary.tsv", "분할 하나", "08 이 만듭니다. 분할이 균형 잡혔는지 볼 때 씁니다"],
+      ["data/all/splits_assignment.tsv", "쿼리 하나", "08 이 만듭니다. 분할 아홉 열. 유일한 분할 정의입니다"],
   ])}
 
   <h2>세 가지만 기억하면 됩니다</h2>
@@ -326,18 +332,12 @@ python 11_curation_report.py</code></pre>
     return TEMPLATE.format(simple=simple, general=general, detailed=detailed)
 
 
-def _split_rollup(rows):
-    order, seen = [], {}
-    for r in rows:
-        s = r["split"]
-        if s not in seen:
-            seen[s] = ({}, {}, {})
-            order.append(s)
-        by, kd, pm = seen[s]
-        by[r["bucket"]] = int(r["n_pairs"])
-        kd[r["bucket"]] = f"{float(r['kd_share'])*100:.1f} %" if r["kd_share"] else "-"
-        pm[r["bucket"]] = r["p_median"] or "-"
-    return [(s, *seen[s]) for s in order]
+def _pp(row, a: str, b: str) -> str:
+    """두 비율의 차이를 pp 로 적습니다. cal 과 test 가 교환 가능한지 보는 칸입니다."""
+    try:
+        return f"{abs(float(row[a]) - float(row[b])) * 100:.2f} pp"
+    except (KeyError, TypeError, ValueError):
+        return "-"
 
 
 TEMPLATE = """<!DOCTYPE html>
@@ -454,14 +454,19 @@ def main() -> int:
     lig = read_kv(OUT / "ligand_curation_summary.csv")
     prot = read_kv(OUT / "protein_groups_summary.csv")
     spread = read_kv(OUT / "spread_digest_summary.csv")
-    leak = read_rows(OUT / "leakage_check.csv")
-    splits = read_rows(SPLITS / "splits_summary.tsv", "\t")
+    # 2026-12-17: 분할은 08 한 곳이 만듭니다. 05 의 `splits/splits_summary.tsv` 는
+    # 더 이상 없고, 신규성도 08 평면에서 잰 `leakage_check_08.csv` 를 읽습니다.
+    leak = read_rows(OUT / "leakage_check_08.csv")
+    splits = read_rows(DATA / "splits_summary.tsv", "\t")
     top = read_rows(SPLITS / "pairs_flagged_spread_top.tsv", "\t")
     emb = read_kv(OUT / "embedding_summary.csv")
 
     missing = [n for n, d in (("ligand_curation_summary.csv", lig),
                               ("protein_groups_summary.csv", prot),
                               ("splits_summary.tsv", splits)) if not d]
+    if not leak:
+        print("  알림: leakage_check_08.csv 가 없습니다. 신규성 표가 빕니다 "
+              "(05c_leakage_check.py 를 돌리십시오)", file=sys.stderr)
     if missing:
         print(f"입력이 없습니다: {', '.join(missing)}", file=sys.stderr)
         return 1

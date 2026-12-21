@@ -10,6 +10,10 @@ splits/
 # 집계된 results/A_*.csv 는 커밋합니다 (W11 수치 동결 게이트).
 results/raw/
 
+# 재실행 전에 뜬 백업입니다. 지금 값은 results/ 바로 아래에 있고, 옛 값은 git 역사에
+# 있으므로 이것을 올릴 이유가 없습니다 (2026-12-17 에 20 MB 가 커밋 대상에 들어왔습니다).
+results/backup_*/
+
 __pycache__/
 .ipynb_checkpoints/
 *.egg-info/

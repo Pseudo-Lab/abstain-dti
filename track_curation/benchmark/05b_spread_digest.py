@@ -6,7 +6,8 @@
 입력
 ----
     data/all/splits/pairs_flagged_spread.tsv   05_build_split_tables.py (측정 한 줄씩, 긴 형식)
-    data/all/splits/pairs.tsv                  분할 열과 클러스터를 붙이기 위해
+    data/all/splits/pairs.tsv                  클러스터 열을 붙이기 위해 (05)
+    data/all/splits/pairs_08.tsv               분할 칸을 붙이기 위해 (09b, 08 평면)
 
 출력
 ----
@@ -58,6 +59,8 @@ def main() -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--flagged", type=Path, default=SPLITS / "pairs_flagged_spread.tsv")
     ap.add_argument("--pairs", type=Path, default=SPLITS / "pairs.tsv")
+    ap.add_argument("--assignment", type=Path, default=SPLITS / "pairs_08.tsv",
+                    help="09b_view_08_for_05c.py 의 출력. 08 의 분할 칸을 쌍에 붙입니다")
     ap.add_argument("--out", type=Path, default=SPLITS / "pairs_flagged_spread_top.tsv")
     ap.add_argument("--summary", type=Path, default=HERE / "out" / "spread_digest_summary.csv")
     args = ap.parse_args()
@@ -105,15 +108,55 @@ def main() -> int:
                     g["years"].add(parts[0])
     print(f"플래그된 쌍 {len(groups):,} 개", flush=True)
 
-    # 분할 열과 클러스터를 붙입니다. pairs.tsv 는 큰 파일이라 필요한 열만 읽습니다.
+    # 클러스터는 05 의 쌍 표에서, 분할 칸은 08 의 배정표에서 옵니다.
+    #
+    # 2026-12-17 에 갈라놓았습니다. 그 전에는 둘 다 `pairs.tsv` 에 있었는데, 분할 정의가
+    # 05 와 08 두 벌이어서 조용히 어긋났습니다 (리간드 249,967 개 중 칸이 같은 것 43.5 %).
+    # 이제 분할은 08 한 곳이 만들고 `09b_view_08_for_05c.py` 가 다리를 놓습니다.
+    #
+    # 쌍 키는 `(inchikey_curated, protein_id, measurement_type)` 로 같은데 측정종의
+    # 대소문자가 다릅니다. 05 는 `Kd`, 08 은 `kd` 입니다. 그래서 소문자로 맞춰 붙입니다.
+    SPLIT_COLS = ("random", "cold_drug", "cold_target", "cold_target_cluster")
+
+    def pair_key(key: str, pid: str, mtype: str) -> tuple[str, str, str]:
+        return (key, pid, (mtype or "").strip().lower())
+
     extra: dict[str, dict] = {}
-    want = {"pair_id", "ligand_cluster", "protein_cluster_30", "random", "cold_drug",
-            "cold_target", "cold_target_cluster"}
+    key_of_pair: dict[str, tuple[str, str, str]] = {}
     with open(args.pairs, newline="") as fh:
         for r in csv.DictReader(fh, delimiter="\t"):
-            if r["pair_id"] in groups:
-                extra[r["pair_id"]] = {k: r[k] for k in want}
-    print(f"분할 열 붙임 {len(extra):,} 개", flush=True)
+            if r["pair_id"] not in groups:
+                continue
+            extra[r["pair_id"]] = {
+                "pair_id": r["pair_id"],
+                "ligand_cluster": r["ligand_cluster"],
+                "protein_cluster_30": r["protein_cluster_30"],
+            }
+            key_of_pair[r["pair_id"]] = pair_key(
+                r["inchikey_curated"], r["protein_id"], r["measurement_type"])
+    print(f"클러스터 열 붙임 {len(extra):,} 개", flush=True)
+
+    n_split = 0
+    if args.assignment.is_file():
+        by_key: dict[tuple[str, str, str], dict] = {}
+        wanted = set(key_of_pair.values())
+        with open(args.assignment, newline="") as fh:
+            rd = csv.DictReader(fh, delimiter="\t")
+            have = [c for c in SPLIT_COLS if c in (rd.fieldnames or [])]
+            for r in rd:
+                k = pair_key(r["inchikey_curated"], r["protein_id"],
+                             r["measurement_type"])
+                if k in wanted:
+                    by_key[k] = {c: r[c] for c in have}
+        for pid, k in key_of_pair.items():
+            extra[pid].update(by_key.get(k, {}))
+            if k in by_key:
+                n_split += 1
+        print(f"분할 칸 붙임 {n_split:,} / {len(key_of_pair):,} 개 "
+              f"(나머지는 라벨이 서지 않아 쿼리가 없는 쌍입니다)", flush=True)
+    else:
+        print(f"  분할 칸 건너뜀: {args.assignment} 가 없습니다. "
+              "09b_view_08_for_05c.py 를 돌리면 붙습니다", flush=True)
 
     stats = Counter()
     rows = []

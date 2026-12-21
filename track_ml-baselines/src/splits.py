@@ -5,7 +5,9 @@
 
 **이 스크립트는 더 이상 분할을 만들지 않습니다.** 2026-11-27 에 분할 생성을 큐레이션
 트랙으로 옮겼습니다. 만드는 쪽은 `track_curation/benchmark/08_make_splits.py` 이고,
-산출물 `data/splits_assignment.tsv` 는 git 에 들어 있어 clone 만으로 받습니다.
+산출물 `track_curation/benchmark/data/all/splits_assignment.tsv` 는 **git 에 없습니다.**
+전체 쌍에 대한 배정이라 ChEMBL 유래 `query_id` 를 담아서 `.gitignore` 입니다. 대신 씨앗 42 와
+결정적인 union-find 묶기 덕에 **누가 돌려도 같은 표가 나옵니다.**
 
 왜 옮겼는가
 ----------
@@ -16,7 +18,7 @@
 `cold_both` 가 서로 다른 쌍을 버렸습니다.
 
 옛 산출물 `splits/*.json` 과 `splits/summary.csv` 는 **쓰지 마십시오.** 쿼리 40,000 쌍짜리
-옛 파일에서 나온 것이라 지금의 136,733 쌍과 맞지 않습니다. 지워도 됩니다.
+옛 파일에서 나온 것이라 지금의 쿼리 458,965 개와 맞지 않습니다. 지워도 됩니다.
 
 이 스크립트가 보는 것
 --------------------
@@ -112,6 +114,14 @@ def main() -> None:
         ("cold_target", target_key, "단백질"),
         ("cold_both", ligand_key, "리간드"),
         ("cold_both", target_key, "단백질"),
+        # 유사도 분할도 정체 누수가 없어야 합니다. 클러스터 id 자체의 누수는 여기서
+        # 못 잽니다. 03 의 클러스터 표가 필요해서 `08_make_splits.py` 가 잽니다.
+        ("cold_drug_cluster", ligand_key, "리간드"),
+        ("cold_scaffold", ligand_key, "리간드"),
+        # 2026-12-17 추가 (티켓 02). 단백질 유사도 축입니다.
+        ("cold_target_cluster", target_key, "단백질"),
+        ("cold_both_cluster", ligand_key, "리간드"),
+        ("cold_both_cluster", target_key, "단백질"),
     )
     for name, keyfn, label in checks:
         if name not in assignment:

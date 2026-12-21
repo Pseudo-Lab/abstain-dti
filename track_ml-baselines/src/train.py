@@ -28,14 +28,12 @@ from pathlib import Path
 
 import numpy as np
 
-from common_io import load_assignment, load_config, load_queries, resolve
+from common_io import (feature_cache_paths, load_assignment, load_config,
+                       load_queries, resolve)
 
 
 def load_features(cfg: dict) -> tuple[np.ndarray, dict[str, int]]:
-    cache = resolve(cfg, "cache")
-    lig_path = cache / f"ligand_{cfg['features']['ligand']['kind']}.npy"
-    prot_path = cache / f"protein_{cfg['features']['protein']['kind']}.npy"
-    index_path = cache / "index.json"
+    lig_path, prot_path, index_path = feature_cache_paths(cfg)
     for p in (lig_path, prot_path, index_path):
         if not p.is_file():
             sys.exit(f"캐시가 없습니다: {p}. 먼저 src/features.py 를 돌리십시오.")
@@ -97,8 +95,10 @@ def fit_one(cfg: dict, split_name: str, seed: int, X, index, truths, sp: dict) -
 
     acc = float(((model.predict_proba(X[parts["test"]])[:, 1] >= 0.5).astype(int)
                  == y["test"]).mean())
+    # `flush=True` 가 없으면 SLURM 로그가 끝날 때까지 비어 있습니다. 분할 아홉에
+    # 씨앗 셋이면 45 분을 아무것도 못 보고 기다리게 되고, 죽었는지 도는지 모릅니다.
     print(f"{split_name:<12} seed {seed}  train {len(y['train']):>6,}  "
-          f"test 정확도 {acc:.4f}  -> {out_path.name}")
+          f"test 정확도 {acc:.4f}  -> {out_path.name}", flush=True)
     return out_path
 
 
@@ -125,6 +125,8 @@ def main() -> None:
             f"배정표가 가진 split: {sorted(assignment)}"
         )
 
+    print(f"분할 {len(names)} 종 x 씨앗 {len(seeds)} 개 = 모델 {len(names) * len(seeds)} 개",
+          flush=True)
     for name in names:
         for seed in seeds:
             fit_one(cfg, name, seed, X, index, truths, assignment[name])

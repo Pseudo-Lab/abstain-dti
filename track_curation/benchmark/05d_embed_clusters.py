@@ -7,7 +7,7 @@
 ----
     data/all/ligand_clusters.tsv     03_standardize_ligands.py
     data/all/proteins_grouped.tsv    04_group_proteins.py
-    data/all/splits/pairs.tsv        05_build_split_tables.py (분할 열)
+    data/all/splits/pairs_08.tsv     09b_view_08_for_05c.py (08 평면의 분할 열)
 
 출력
 ----
@@ -77,7 +77,7 @@ def log(msg: str) -> None:
 # ---------------------------------------------------------------- 입력 읽기
 
 def read_bucket_maps(pairs: Path, keys):
-    """pairs.tsv 를 한 번 읽어 개체마다 어떤 바구니에 들어갔는지 모읍니다.
+    """배정 표를 한 번 읽어 개체마다 어떤 바구니에 들어갔는지 모읍니다.
 
     같은 개체가 두 바구니에 걸치면 `mixed` 입니다. `random` 은 쌍 단위로 나누므로
     한 리간드가 train 과 test 에 동시에 들어갈 수 있고, 그것이 바로 보여 줄 것입니다.
@@ -374,7 +374,11 @@ def main() -> int:
     ap.add_argument("--ligands", type=Path, default=DATA / "ligand_clusters.tsv")
     ap.add_argument("--proteins", type=Path, default=DATA / "proteins_grouped.tsv")
     ap.add_argument("--fasta", type=Path, default=DATA / "proteins.fasta")
-    ap.add_argument("--pairs", type=Path, default=SPLITS / "pairs.tsv")
+    # 2026-12-17: `pairs.tsv` 에서 `pairs_08.tsv` 로 바꿨습니다. 분할은 이제
+    # `08_make_splits.py` 한 곳이 만들고 05 는 쌍 수준 사실만 들고 있습니다. 두 파일은
+    # 개체 열 이름 (`inchikey_curated`, `protein_id`) 과 분할 열 이름이 같아서
+    # `read_bucket_maps` 는 그대로입니다. 만드는 법은 `09b_view_08_for_05c.py` 입니다.
+    ap.add_argument("--pairs", type=Path, default=SPLITS / "pairs_08.tsv")
     ap.add_argument("--ligand-sample", type=int, default=10000)
     ap.add_argument("--protein-sample", type=int, default=0, help="0 이면 전부")
     ap.add_argument("--anchor", type=int, default=10,
