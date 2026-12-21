@@ -48,13 +48,15 @@ def _load_style() -> str:
 
 STAGES = [
     ("stage0", "0", "원본", "BindingDB 에서 Kd 와 Ki 측정만 뽑은 표입니다. "
-     "큐레이션 키가 없고, 큐레이션이 무엇을 버렸는지 볼 수 있는 유일한 파일입니다."),
-    ("stage1", "1", "동일성", "같은 분자와 같은 단백질을 하나로 보는 기준을 만듭니다. "
-     "<b>08 을 다시 돌리는 데 필요한 파일이 여기 넷 중 넷입니다.</b>"),
-    ("stage2", "2", "큐레이션 측정 표", "원본 측정에 동일성과 묶음을 붙인 표입니다. "
+     "표준화한 분자 키가 아직 없고, 큐레이션이 무엇을 버렸는지 볼 수 있는 유일한 파일입니다."),
+    ("stage1", "1", "동일성", "같은 분자와 같은 단백질을 하나로 보는 기준, 그리고 "
+     "닮은 것끼리의 묶음을 만듭니다. <b>분할을 다시 만들려면 이 넷이 다 있어야 합니다.</b>"),
+    ("stage2", "2", "큐레이션 측정 표", "원본 측정에 위 동일성과 묶음을 붙인 표입니다. "
      "<b>데이터셋의 기준입니다.</b>"),
-    ("stage3", "3", "라벨", "같은 쌍의 측정을 하나로 모으고 결합 여부를 정합니다."),
-    ("stage4", "4", "분할", "train / cal / test 를 긋습니다. 두 트랙이 읽는 것은 이 배정표입니다."),
+    ("stage3", "3", "라벨", "같은 (분자, 단백질) 쌍의 측정을 하나로 모으고 결합 여부를 "
+     "정합니다. 평가에 쓰는 문제지입니다."),
+    ("stage4", "4", "분할", "train / cal / test 를 긋습니다. 머신러닝 트랙과 LLM 트랙이 "
+     "실제로 읽는 것은 이 배정표입니다."),
     ("optional", "+", "선택", "기본 묶음에는 없습니다. <code>--with-pairs</code> 로 넣습니다."),
 ]
 
@@ -106,9 +108,9 @@ def build(bundle: Path, rows: list[dict]) -> str:
             continue
         if flow:
             flow.append('<span class="ar">&rarr;</span>')
-        n = len(by_stage[key])
+        names = "<br>".join(esc(Path(r["path"]).name) for r in by_stage[key])
         flow.append(f'<span><b>{num}. {esc(title)}</b><br>'
-                    f'<span class="c2">파일 {n} 개</span></span>')
+                    f'<span class="c2">{names}</span></span>')
     flow_html = "".join(flow)
 
     # --- 01 파일. 단계마다 표 하나입니다.
@@ -134,14 +136,15 @@ def build(bundle: Path, rows: list[dict]) -> str:
                 f'<td class="num">{size_mb(int(r["bytes"]))}</td>'
                 f'<td class="num">{need}</td>'
                 f'<td class="desc">{r["note"]}</td></tr>'
-                f'<tr><td class="cols" colspan="5">{col_html}</td></tr>'
+                f'<tr><td class="cols" colspan="5">'
+                f'<span class="collab">열 {len(cols)} 개</span>{col_html}</td></tr>'
             )
         sections.append(f"""
 <h3><span class="n">{num}</span>{esc(title)}</h3>
 <p class="lead">{lead}</p>
 <table>
 <tr><th>파일</th><th class="num">줄</th><th class="num">크기</th>
-    <th class="num">08 이 읽나</th><th>무엇</th></tr>
+    <th class="num">분할 재생성에<br>필요한가</th><th>무엇</th></tr>
 {chr(10).join(body)}
 </table>""")
 
@@ -156,6 +159,8 @@ def build(bundle: Path, rows: list[dict]) -> str:
 {_load_style()}
   td.cols{{padding-top:0;border-bottom:1px solid var(--line);line-height:2.1}}
   td.cols code{{font-size:11.5px}}
+  .collab{{display:inline-block;font-size:11px;color:var(--muted);
+    font-family:'IBM Plex Sans KR',sans-serif;margin-right:8px}}
 </style>
 </head>
 <body>
@@ -180,10 +185,9 @@ def build(bundle: Path, rows: list[dict]) -> str:
 <div class="flow">{flow_html}</div>
 
 <p class="desc">
-  두 갈래가 <code>08</code> 에서 만납니다. <b>측정</b> 쪽은
-  <code>02 → 06 → 07</code> 로 값과 라벨을 만들고, <b>동일성</b> 쪽은
-  <code>03 · 04 → 05</code> 로 같은 분자와 같은 단백질이 무엇인지 정합니다. 분할은 동일성
-  쪽 묶음을 통째로 한 칸에 넣는 방식이라 두 갈래가 다 있어야 그을 수 있습니다.
+  <b>분할은 묶음을 통째로 한 칸에 넣는 방식입니다.</b> 닮은 분자나 닮은 단백질이 train 과
+  test 에 갈라 앉으면 test 가 새롭지 않게 되므로, 단계 1 의 묶음이 있어야 단계 4 를 그을 수
+  있습니다. 표에서 "분할 재생성에 필요한가" 가 <b>예</b> 인 여섯 개가 그래서 필요합니다.
 </p>
 
 <div class="warn">
@@ -249,9 +253,10 @@ python 08_make_splits.py --cutoff-year 2023 --out-dir data/all/splits_cut2023</p
 
 <div class="warn">
   <b>분할을 새로 만들면 누출을 다시 재야 합니다.</b> 분할 이름이 cold 라고 해서 test 가
-  train 과 다르다는 보장이 없습니다. 재는 법은 저장소
-  <code>track_curation/benchmark/README.md</code> 의 "5c 를 08 평면에 돌리는 법" 절에
-  있습니다.<br><br>
+  train 과 정말 다르다는 보장은 없습니다. test 분자가 train 분자와 얼마나 닮았는지 재는
+  방법이 저장소 <code>track_curation/benchmark/README.md</code> 에 있습니다 ("5c 를 08
+  평면에 돌리는 법" 절입니다. 분할 표를 유사도 계산이 읽는 모양으로 편 다음 재는
+  두 단계입니다).<br><br>
   <b><code>cold_both</code> 와 <code>cold_both_cluster</code> 는 <code>--train-fraction</code>
   을 제곱근으로 씁니다.</b> 두 축을 각각 가르기 때문입니다. train 은 0.70 이 되지만 holdout 은
   <code>(1 - 0.7**0.5)**2 = 0.027</code> 이고 한쪽만 걸치는 쌍은 <code>drop</code> 입니다.

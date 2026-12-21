@@ -52,38 +52,47 @@ class Item:
 
 ITEMS = (
     # 순서가 곧 파이프라인 순서입니다. 안내 페이지와 MANIFEST 가 이 순서를 그대로 씁니다.
-    # 단계 0. 원본
+    #
+    # **설명에 스크립트 번호를 쓰지 않습니다.** 이 글은 묶음을 받는 사람이 읽고, 그 사람은
+    # `02` 나 `08` 이 무엇인지 모릅니다 (예지님, 2026-12-20). 무엇을 하는 단계인지 풀어 씁니다.
     Item("data/all/bindingdb_kdki.tsv", "core", False, "stage0",
-         "원본 측정 표. 한 행 한 측정이고 큐레이션 키가 없습니다. "
-         "큐레이션이 무엇을 버렸는지 볼 수 있는 유일한 파일입니다 (02)"),
-    # 단계 1. 동일성
+         "BindingDB 원본에서 Kd 와 Ki 측정만 뽑은 표입니다. 한 행이 측정 하나이고, 부등호는 "
+         "값과 따로 적혀 있습니다. 표준화한 분자 키가 아직 없습니다"),
     Item("data/all/ligands_curated.tsv", "core", True, "stage1",
-         "SMILES 를 표준화한 결과. ligand_smiles -> inchikey_curated (03)"),
+         "SMILES 를 씻어 분자마다 <b>표준화한 키</b>를 다시 계산한 표입니다. 염과 용매를 떼고 "
+         "전하를 중화합니다. 같은 분자를 하나로 보는 기준이 여기서 정해집니다"),
     Item("data/all/ligand_clusters.tsv", "core", True, "stage1",
-         "리간드 유사도 묶음. inchikey_curated -> sphere_cluster, scaffold_id (03)"),
+         "분자를 <b>닮은 것끼리 묶은</b> 표입니다. 지문 유사도 0.60 묶음과 고리 뼈대 묶음 "
+         "두 가지가 들어 있습니다. 비슷한 분자가 train 과 test 로 갈리지 않게 하는 데 씁니다"),
     Item("data/all/proteins_grouped.tsv", "core", True, "stage1",
-         "단백질 묶음. protein_id -> cluster_30, cluster_50, uniprot_list (04)"),
+         "단백질을 <b>닮은 것끼리 묶은</b> 표입니다. 서열 동일성 30 % 와 50 % 묶음, 그리고 "
+         "같은 UniProt 번호를 공유하는지가 들어 있습니다"),
     Item("data/all/proteins.fasta", "core", True, "stage1",
-         "고유 서열. 서열 해시를 protein_id 에 잇는 다리입니다 (04)"),
-    # 단계 2. 큐레이션 측정 표
+         "고유 단백질 서열입니다. 머리글이 서열의 짧은 이름이고 본문이 서열입니다. 쿼리의 "
+         "서열을 위 묶음 표에 잇는 다리로 씁니다"),
     Item("data/all/splits/measurements.tsv", "core", False, "stage2",
-         "<b>큐레이션 측정 표. 데이터셋의 기준입니다.</b> 원본 측정에 동일성과 묶음을 "
-         "붙인 것이고, 분할을 가르는 키가 전부 여기 있습니다 (05)"),
-    # 단계 3. 라벨
+         "<b>큐레이션 측정 표. 데이터셋의 기준입니다.</b> 원본 측정에 표준화한 분자 키와 "
+         "분자·단백질 묶음을 붙인 것이라, 데이터를 나누는 데 쓰는 기준이 전부 이 한 표에 "
+         "모여 있습니다"),
     Item("data/all/bindingdb_all_queries.jsonl", "core", True, "stage3",
-         "평가 쿼리. 쌍마다 라벨 하나. 열은 네 개뿐입니다 (07)"),
+         "<b>평가에 쓰는 문제지입니다.</b> 같은 (분자, 단백질) 쌍의 측정을 하나로 모으고 "
+         "결합 여부를 정했습니다. 열은 네 개뿐입니다. 모델에게 주는 것은 SMILES 와 서열이고 "
+         "<code>truth</code> 는 채점용입니다"),
     Item("data/all/bindingdb_all_queries_meta.tsv", "core", True, "stage3",
-         "같은 쿼리의 출처·측정값·부등호·발행일·큐레이션 키 (07)"),
-    # 단계 4. 분할
+         "같은 문제지의 <b>뒷면</b>입니다. 측정값, 부등호, 몇 건을 합쳤는지, 출처, 논문 "
+         "발행일, 표준화한 분자 키가 들어 있습니다. 발행일로 나누는 분할이 이 파일을 읽습니다"),
     Item("data/all/splits_assignment.tsv", "core", False, "stage4",
-         "<b>동결한 분할 9 종.</b> 다시 만들면 이 파일과 바이트 단위로 같아야 합니다 (08)"),
+         "<b>동결한 분할 9 종입니다.</b> 문제마다 train / cal / test / drop 중 하나가 "
+         "분할마다 적혀 있습니다. 다시 만들면 이 파일과 바이트 단위로 같아야 합니다"),
     Item("data/all/splits_summary.tsv", "core", False, "stage4",
-         "분할별 크기, 양성 비율, Kd 비율, 검열 비율 (08)"),
+         "분할마다 각 칸의 크기, 결합 비율, Kd 비율, 부등호 값 비율을 적은 요약입니다. "
+         "분할이 치우쳐 있는지 한눈에 보는 용도입니다"),
     Item("data/all/splits/pairs_08.tsv", "core", False, "stage4",
-         "큐레이션 키와 분할 9 열을 한 줄에 둔 표. 누출을 재는 입력입니다 (09b)"),
-    # 선택
+         "표준화한 분자 키와 분할 9 열을 한 줄에 둔 표입니다. test 가 train 과 정말 다른지 "
+         "(누출을 재는) 계산의 입력입니다"),
     Item("data/all/splits/pairs.tsv", "pairs", False, "optional",
-         "쌍 수준 표. 대표값이 정확값만의 중앙값이라 <b>이미 병합 규칙을 적용했습니다</b> (05)"),
+         "쌍 수준 표입니다. 대표값이 부등호 없는 측정만의 중앙값이라 <b>이미 합치는 규칙을 "
+         "적용했습니다.</b> 그래서 기본 묶음에서는 뺍니다"),
 )
 
 
