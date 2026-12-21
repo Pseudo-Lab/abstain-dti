@@ -162,10 +162,21 @@ BindingDB는 "붙지 않는다"를 체계적으로 기록하지 않으므로, �
 | B. Zero-shot LLM | 자기보고 신뢰도 | 신뢰도 임계값 | 도구 없이 LLM 자체의 판단 |
 | C. Agent | 자기보고 신뢰도 | 신뢰도 임계값 (기권 보기 없음) | 도구를 더했을 때의 변화 (B 대비) |
 | D. Agent + 기권 | 자기보고 신뢰도와 `abstain` | `abstain` 필드 | 기권 보기를 더했을 때의 변화 (C 대비) |
-| E. Agent + conformal | C·D의 자기보고 또는 자기일관성 | A와 같은 conformal 절차 | 자기일관성 점수가 자기보고 신뢰도보다 순위를 잘 매기는가, 같은 conformal 절차의 coverage가 split별로 유지되는가 |
+| E. Agent + 보정 맥락 | 자기보고 신뢰도와 `abstain` | `abstain` 필드 | 그 구간의 신규성과 **조건 A가 실제로 낸 오답률**을 알려 주면 기권이 더 잘 조준되는가 (D 대비) |
 | F. Boltz-2 | `affinity_probability_binary`, `ligand_iptm` | conformal 예측 집합 | 단일 co-folding 모델의 신뢰도와 난이도의 관계 |
 
-### 3.1 조건 F의 범위
+### 3.1 에이전트 신뢰도에도 conformal을 씌웁니다 (조건 아님)
+
+A만 conformal을 쓰면 비교가 "보정 장치 유무"의 차이가 되어 버립니다. 그래서 B·C·D·E의 자기보고
+신뢰도와 **자기일관성** (3회 반복의 답 일치도) 에도 A와 **같은 절차**를 적용해 함께 보고합니다.
+묻는 것은 둘입니다. 자기일관성이 자기보고 신뢰도보다 순위를 잘 매기는가, 그리고 같은 절차의
+coverage가 split별로 유지되는가.
+
+**이것은 letter를 받지 않습니다.** 3회 반복 로그를 다시 쓰는 것이라 추가 API 비용이 0이고 별도
+실행이 없기 때문입니다. 2026-12-18 이전에는 이것을 "조건 E"라고 불렀는데, 같은 letter를 쓰는
+다른 실험 (프롬프트에 보정 맥락을 넣는 쪽) 이 구현되어 이름을 분리했습니다.
+
+### 3.2 조건 F의 범위
 
 research/09가 조사한 co-folding 모델 7개 중 affinity를 출력하는 것은 Boltz-2 하나뿐입니다. OpenFold3, Chai-1,
 Protenix, AlphaFold 3, NeuralPLexer, Boltz-1의 추론 문서에는 affinity 출력 필드가 없습니다. 그래서 F는 co-folding 모델
@@ -174,7 +185,7 @@ Protenix, AlphaFold 3, NeuralPLexer, Boltz-1의 추론 문서에는 affinity 출
 OpenFold3는 F에 들어가지 않고 구조 품질 레퍼런스로 씁니다. AF DB 구조 대신 OpenFold3로 새로 접은 구조에서 pocket
 feature를 다시 뽑아, AlphaFold 1단계 feature가 구조 출처에 얼마나 민감한지 재는 별도 실험입니다.
 
-### 3.2 C·D에서 판단과 도구 수행을 나누는 방법
+### 3.3 C·D에서 판단과 도구 수행을 나누는 방법
 
 최종 답만 보고하면 C와 D의 정확도가 LLM의 판단인지 도구 수행인지 알 수 없습니다. 선행 연구(research/02)에서
 쓸 수 있는 분리 장치는 세 가지입니다.
