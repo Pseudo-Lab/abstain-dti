@@ -1,0 +1,2515 @@
+<!DOCTYPE html>
+<html lang="ko" class="theme-dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>클러스터 브라우저 - abstain-dti 벤치마크</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Noto+Sans+KR:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+.theme-dark{
+  --bg:#12141a;
+  --surface:#1b1f27;
+  --surface-hover:#252a34;
+  --border:#343b47;
+  --text:#e8eaf0;
+  --text-secondary:#a3abba;
+  --accent:#56b4e9;
+  --accent-secondary:#cc79a7;
+  --positive:#009e73;
+  --negative:#d55e00;
+  --warning:#e69f00;
+}
+.theme-light{
+  --bg:#f6f7fa;
+  --surface:#ffffff;
+  --surface-hover:#eaeef5;
+  --border:#d3d8e2;
+  --text:#191c23;
+  --text-secondary:#566072;
+  --accent:#0072b2;
+  --accent-secondary:#9b2f72;
+  --positive:#00795c;
+  --negative:#b34700;
+  --warning:#8a5d00;
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{font-size:100%}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:"Inter","Noto Sans KR","Helvetica Neue",Arial,sans-serif;
+  font-size:1rem;
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3{line-height:1.25;margin:0 0 .5rem;overflow-wrap:break-word;font-weight:700}
+h1{font-size:2.6rem;letter-spacing:-.02em}
+h2{font-size:2rem;letter-spacing:-.01em}
+h3{font-size:1.5rem}
+h4{font-size:1.0625rem;margin:0 0 .4rem;font-weight:600}
+p{margin:0 0 .75rem}
+a{color:var(--accent)}
+code,kbd{font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace;font-size:.9em;overflow-wrap:anywhere}
+
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.skip-link{position:absolute;left:-999px;top:0;z-index:100;background:var(--accent);color:var(--bg);padding:.6rem 1rem;font-weight:600}
+.skip-link:focus{left:.5rem;top:.5rem}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+.wrap{max-width:1500px;margin:0 auto;padding:0 1.25rem}
+
+header.page{border-bottom:1px solid var(--border);background:var(--surface);padding:1.75rem 0 1.25rem}
+.head-row{display:flex;flex-wrap:wrap;gap:1rem;align-items:flex-start;justify-content:space-between}
+.lede{color:var(--text-secondary);max-width:62ch;margin:0}
+
+.viz-menu{position:relative;flex:0 0 auto}
+.viz-menu-toggle{
+  background:var(--surface-hover);color:var(--text);border:1px solid var(--border);
+  border-radius:8px;padding:.5rem .9rem;font:inherit;font-size:.95rem;cursor:pointer;
+}
+.viz-menu-toggle:hover{background:var(--border)}
+.viz-menu-dropdown{
+  position:absolute;right:0;top:calc(100% + .4rem);min-width:13rem;z-index:40;
+  background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:.35rem;
+  box-shadow:0 10px 30px rgba(0,0,0,.35);
+}
+.viz-menu-dropdown[hidden]{display:none}
+.viz-menu-dropdown button{
+  display:block;width:100%;text-align:left;background:none;border:0;color:var(--text);
+  font:inherit;font-size:.95rem;padding:.5rem .6rem;border-radius:7px;cursor:pointer;
+}
+.viz-menu-dropdown button:hover{background:var(--surface-hover)}
+
+main{padding:1.5rem 0 3rem}
+section{margin:0 0 1.75rem}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1.1rem 1.25rem}
+
+.facts{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}
+.facts li{padding-left:1.1rem;position:relative;color:var(--text-secondary)}
+.facts li::before{content:"-";position:absolute;left:0;color:var(--accent)}
+.facts strong{color:var(--text)}
+
+.statrow{display:flex;flex-wrap:wrap;gap:.6rem;margin:.9rem 0 0;padding:0;list-style:none}
+.statrow li{
+  background:var(--bg);border:1px solid var(--border);border-radius:9px;
+  padding:.45rem .7rem;font-size:.9rem;color:var(--text-secondary);
+}
+.statrow b{color:var(--text);font-variant-numeric:tabular-nums}
+
+.tablist{display:flex;gap:.4rem;margin:0 0 .9rem;flex-wrap:wrap}
+.tablist button{
+  background:var(--surface);color:var(--text-secondary);border:1px solid var(--border);
+  border-bottom-width:3px;border-radius:9px 9px 0 0;padding:.55rem 1.1rem;font:inherit;
+  font-size:1rem;font-weight:600;cursor:pointer;
+}
+.tablist button[aria-selected="true"]{color:var(--text);border-bottom-color:var(--accent);background:var(--surface-hover)}
+
+.panel[hidden]{display:none}
+
+.controls{display:flex;flex-wrap:wrap;gap:.75rem;align-items:flex-end;margin:0 0 .9rem}
+.field{display:flex;flex-direction:column;gap:.2rem;min-width:0}
+.field>span{font-size:.8rem;color:var(--text-secondary);text-transform:none}
+select,input[type="search"],input[type="text"]{
+  background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:8px;
+  padding:.45rem .6rem;font:inherit;font-size:.95rem;max-width:100%;
+}
+.btn{
+  background:var(--surface-hover);color:var(--text);border:1px solid var(--border);
+  border-radius:8px;padding:.47rem .85rem;font:inherit;font-size:.95rem;cursor:pointer;
+}
+.btn:hover{background:var(--border)}
+.btn[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+
+.grid2{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:1rem;align-items:start}
+@media (max-width:1050px){.grid2{grid-template-columns:minmax(0,1fr)}}
+
+.plotwrap{position:relative;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:.6rem;min-width:0;overflow:hidden}
+canvas{display:block;width:100%;max-width:100%;touch-action:none;cursor:crosshair;border-radius:8px;background:var(--bg)}
+.tip{
+  position:absolute;pointer-events:none;z-index:20;max-width:19rem;
+  background:var(--surface-hover);color:var(--text);border:1px solid var(--border);
+  border-radius:7px;padding:.3rem .5rem;font-size:.82rem;line-height:1.4;
+}
+.tip[hidden]{display:none}
+.plotfoot{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:space-between;align-items:center;margin:.5rem .2rem 0;font-size:.82rem;color:var(--text-secondary)}
+
+.legend{display:flex;flex-wrap:wrap;gap:.45rem;margin:.55rem .2rem 0}
+.legend span{display:inline-flex;align-items:center;gap:.35rem;font-size:.82rem;color:var(--text-secondary)}
+.legend button.bk{display:inline-flex;align-items:center;gap:.35rem;font-size:.82rem;font-family:inherit;color:var(--text-secondary);background:transparent;border:1px solid var(--border);border-radius:6px;padding:.18rem .45rem;cursor:pointer}
+.legend button.bk:hover{background:var(--surface-hover);color:var(--text)}
+.legend button.bk[aria-pressed="true"]{border-color:var(--accent);color:var(--text);background:var(--surface-hover)}
+.sw{width:.75rem;height:.75rem;border-radius:50%;display:inline-block;flex:0 0 auto}
+.rampbar{height:.6rem;width:8rem;border-radius:4px;display:inline-block;border:1px solid var(--border)}
+
+.side{display:grid;gap:1rem;min-width:0}
+.detail{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1rem 1.1rem;min-width:0}
+.detail h3{font-size:1.5rem;margin:0 0 .15rem;overflow-wrap:anywhere}
+.detail .sub{color:var(--text-secondary);font-size:.88rem;margin:0 0 .8rem;overflow-wrap:anywhere}
+.molbox{background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:.4rem;margin:0 0 .8rem}
+.molbox[hidden]{display:none}
+.molbox canvas{background:transparent;width:100%;height:auto;max-width:440px;margin:0 auto;cursor:default}
+.smiles[hidden]{display:none}
+.smiles{display:block;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:.45rem .55rem;font-size:.78rem;color:var(--text-secondary);margin:0 0 .8rem}
+
+dl.kv{display:grid;grid-template-columns:minmax(7.5rem,auto) minmax(0,1fr);gap:.3rem .7rem;margin:0}
+dl.kv dt{color:var(--text-secondary);font-size:.85rem}
+dl.kv dd{margin:0;font-size:.9rem;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+
+.badge{display:inline-block;border-radius:999px;padding:.08rem .5rem;font-size:.78rem;font-weight:600;border:1px solid var(--border);color:var(--text)}
+.badge.train{background:var(--surface-hover)}
+.badge.cal{border-color:var(--warning);color:var(--warning)}
+.badge.test{border-color:var(--negative);color:var(--negative)}
+.badge.mixed{border-color:var(--accent-secondary);color:var(--accent-secondary)}
+.badge.none{color:var(--text-secondary)}
+.flag{display:inline-block;border:1px solid var(--warning);color:var(--warning);border-radius:6px;padding:.03rem .35rem;font-size:.76rem;margin:0 .2rem .2rem 0}
+
+.note{color:var(--text-secondary);font-size:.84rem;margin:.6rem 0 0}
+.exc{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:6px;padding:.6rem .7rem;margin:.6rem 0 0;font-family:'JetBrains Mono',ui-monospace,Menlo,monospace;font-size:.78rem;line-height:1.5;color:var(--text)}
+.callout{border-left:3px solid var(--warning);background:var(--bg);border-radius:0 8px 8px 0;padding:.6rem .8rem;margin:.8rem 0 0;font-size:.88rem}
+.callout.good{border-left-color:var(--positive)}
+
+.linklist{list-style:none;margin:.35rem 0 0;padding:0;max-height:15rem;overflow-y:auto;overflow-x:hidden;border:1px solid var(--border);border-radius:8px}
+.linklist:empty{display:none}
+.linklist li{border-bottom:1px solid var(--border)}
+.linklist li:last-child{border-bottom:0}
+.linklist button{
+  display:block;width:100%;text-align:left;background:none;border:0;color:var(--text);
+  font:inherit;font-size:.84rem;padding:.4rem .55rem;cursor:pointer;overflow-wrap:anywhere;
+}
+.linklist button:hover{background:var(--surface-hover)}
+.linklist button .meta{color:var(--text-secondary);font-size:.78rem}
+.linklist button[aria-current="true"]{border-left:3px solid var(--accent)}
+
+.searchbox{position:relative;min-width:0;flex:1 1 15rem}
+.searchbox input{width:100%}
+.results{position:absolute;left:0;right:0;top:calc(100% + .25rem);z-index:30;background:var(--surface);border:1px solid var(--border);border-radius:9px;max-height:17rem;overflow-y:auto;margin:0;padding:0;list-style:none}
+.results[hidden]{display:none}
+.results li+li{border-top:1px solid var(--border)}
+.results button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--text);font:inherit;font-size:.85rem;padding:.4rem .55rem;cursor:pointer;overflow-wrap:anywhere}
+.results button:hover{background:var(--surface-hover)}
+
+.mergedbox{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1rem 1.1rem}
+.mergedbox[hidden]{display:none}
+.mergedlist{max-height:18rem}
+
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{border-bottom:1px solid var(--border);padding:.4rem .55rem;text-align:left;vertical-align:top}
+th{color:var(--text-secondary);font-weight:600;font-size:.82rem}
+.tablescroll{overflow-x:auto;max-width:100%}
+
+#loading,#error{margin:0 0 1.5rem}
+#error[hidden],#loading[hidden]{display:none}
+#error{border-left:3px solid var(--negative)}
+.spin{display:inline-block;width:1rem;height:1rem;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite;vertical-align:-.15rem;margin-right:.45rem}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+svg.diagram{width:100%;height:auto;max-width:100%;display:block;margin:.5rem 0 0}
+
+footer.page{border-top:1px solid var(--border);color:var(--text-secondary);font-size:.85rem;padding:1.1rem 0 2rem}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important;scroll-behavior:auto !important}
+  .spin{animation:none !important;border-top-color:var(--accent)}
+}
+
+@media (max-width:640px){
+  h1{font-size:2.5rem}
+  .wrap{padding:0 .9rem}
+  dl.kv{grid-template-columns:minmax(0,1fr)}
+  dl.kv dt{margin-top:.35rem}
+}
+@media (max-width:375px){body{overflow-x:hidden}}
+
+@media print{
+  .viz-menu,.skip-link,.controls,.tablist,.results,.tip,#loading{display:none !important}
+  body{background:#fff;color:#000}
+  .card,.detail,.plotwrap,.mergedbox{border-color:#999;background:#fff;break-inside:avoid}
+  .panel[hidden]{display:block !important}
+  a{color:#000;text-decoration:underline}
+  canvas{border:1px solid #999}
+  h1{font-size:2.5rem}
+  @page{margin:14mm}
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">본문으로 이동합니다</a>
+
+<header class="page">
+  <div class="wrap head-row">
+    <div>
+      <h1>클러스터 브라우저</h1>
+      <p class="lede">리간드와 단백질이 어느 클러스터에 들어갔는지, 그 클러스터 안에 무엇이 함께 있는지 점으로 봅니다. 점을 누르면 오른쪽에 그것이 무엇인지 나옵니다.</p>
+    </div>
+    <div class="viz-menu">
+      <button type="button" class="viz-menu-toggle" id="menu-toggle" aria-haspopup="true" aria-expanded="false" aria-controls="menu-dropdown" onclick="toggleMenu()">보기 설정</button>
+      <div class="viz-menu-dropdown" id="menu-dropdown" role="menu" hidden>
+        <button type="button" role="menuitem" onclick="cycleTheme()">밝은 화면과 어두운 화면 바꾸기</button>
+        <button type="button" role="menuitem" onclick="resetView()">보기 맞춤</button>
+        <button type="button" role="menuitem" onclick="clearSelection()">선택 지우기</button>
+        <button type="button" role="menuitem" onclick="window.print()">인쇄</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<div class="wrap">
+
+  <div class="card" id="loading" role="status" aria-live="polite">
+    <span class="spin" aria-hidden="true"></span><span id="loading-text">데이터를 읽습니다.</span>
+  </div>
+
+  <div class="card" id="error" role="alert" hidden>
+    <h3>데이터를 읽지 못했습니다</h3>
+    <p id="error-text">까닭을 알 수 없습니다.</p>
+    <p class="note">이 페이지는 <code>data/browser_ligands.json</code> 과 <code>data/browser_proteins.json</code> 을 같은 폴더 아래에서 읽습니다. 두 파일이 제자리에 있어야 합니다. 파일을 <code>file://</code> 로 바로 열면 브라우저가 읽기를 막습니다. 웹 주소로 올려서 여십시오.</p>
+    <p><button type="button" class="btn" onclick="boot()">다시 읽기</button></p>
+  </div>
+
+  <section id="notice" aria-labelledby="h-notice">
+    <h2 id="h-notice">먼저 읽을 것</h2>
+    <div class="card">
+      <ul class="facts">
+        <li><strong>2 차원 좌표로 클러스터를 정하지 않았습니다.</strong> 좌표는 손실 투영입니다. 붙어 보이는 두 점이 다른 클러스터일 수 있습니다. 그것은 오류가 아닙니다.</li>
+        <li><strong>리간드 점은 표본입니다.</strong> 구조 <span id="n-lig-total">277,696</span> 개 중 <span id="n-lig-shown">10,000</span> 개입니다. 클러스터 크기는 전수 기준이라, 한 클러스터의 점 수는 보통 그 크기보다 적습니다.</li>
+        <li><strong>리간드 표본은 무작위가 아닙니다.</strong> 가장 큰 sphere 클러스터 10 개는 통째로 들어갔습니다. 점이 빽빽한 자리를 모집단의 밀도로 읽으면 안 됩니다.</li>
+        <li><strong>단백질 점은 전수입니다.</strong> 서열 <span id="n-pro-total">6,628</span> 개 전부입니다.</li>
+        <li><strong>그룹은 클러스터를 등록번호로 합친 것입니다.</strong> 30 % 클러스터 <span id="n-c30">3,502</span> 개에서 그룹 <span id="n-grp">3,407</span> 개가 나왔습니다. 그중 <span id="n-merged">63</span> 개 그룹이 클러스터 두 개 이상을 품었습니다.</li>
+      </ul>
+      <ul class="statrow" id="statrow">
+        <li>리간드 점 <b id="s1">-</b></li>
+        <li>sphere 클러스터 (표본 안) <b id="s2">-</b></li>
+        <li>scaffold 클러스터 (표본 안) <b id="s3">-</b></li>
+        <li>단백질 점 <b id="s4">-</b></li>
+        <li>크기 1 인 30 % 클러스터 <b id="s5">-</b></li>
+        <li>합쳐진 그룹 <b id="s6">-</b></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="browser" aria-labelledby="h-browser">
+    <h2 id="h-browser">브라우저</h2>
+
+    <div class="tablist" role="tablist" aria-label="보는 대상">
+      <button type="button" role="tab" id="tab-ligand" aria-selected="true" aria-controls="panel-ligand">리간드</button>
+      <button type="button" role="tab" id="tab-protein" aria-selected="false" aria-controls="panel-protein">단백질</button>
+    </div>
+
+    <!-- ===================== 리간드 ===================== -->
+    <div class="panel" id="panel-ligand" role="tabpanel" aria-labelledby="tab-ligand">
+      <div class="controls">
+        <label class="field"><span>임베딩</span>
+          <select id="lig-emb">
+            <option value="u" selected>UMAP</option>
+            <option value="t">t-SNE</option>
+            <option value="p">PCA</option>
+          </select>
+        </label>
+        <label class="field"><span>색 기준</span>
+          <select id="lig-color">
+            <option value="cluster" selected>클러스터 (클러스터)</option>
+            <option value="split">분할 (train / cal / test)</option>
+            <option value="count">측정 수</option>
+          </select>
+        </label>
+        <label class="field" id="lig-method-field"><span>클러스터 방법</span>
+          <select id="lig-method">
+            <option value="ours" selected>우리 방법 (sphere 0.60)</option>
+          </select>
+        </label>
+        <label class="field" id="lig-split-field"><span>볼 분할</span>
+          <select id="lig-split">
+            <option value="0" selected>random</option>
+            <option value="1">cold_drug</option>
+            <option value="2">cold_drug_cluster</option>
+            <option value="3">05g 70/15/15 (방법 비교용)</option>
+          </select>
+        </label>
+        <div class="field searchbox"><span id="lig-search-help">찾기 (InChIKey, SPH 번호, SCAF 번호)</span>
+          <input type="search" id="lig-search" autocomplete="off" aria-describedby="lig-search-help" placeholder="예: AACTUBFOGVFADC 또는 SPH0001951">
+          <ul class="results" id="lig-results" hidden></ul>
+        </div>
+        <button type="button" class="btn" id="lig-fit">맞춤</button>
+      </div>
+
+      <div class="grid2">
+        <div>
+          <div class="plotwrap">
+            <canvas id="lig-canvas" role="img" tabindex="0" aria-label="리간드 1만 개의 2 차원 산점도입니다. 가로축과 세로축은 고른 임베딩의 1 번 축과 2 번 축입니다. 점 하나가 구조 하나입니다."></canvas>
+            <div class="tip" id="lig-tip" hidden></div>
+          </div>
+          <p class="sr-only" id="lig-canvas-summary">이 그림은 리간드 표본의 자리를 보여 줍니다. 그림을 보지 않고도 아래 찾기 상자와 오른쪽 상세 칸으로 같은 내용을 읽을 수 있습니다.</p>
+          <div class="legend" id="lig-legend"></div>
+          <div class="plotfoot">
+            <span id="lig-stat">점을 누르면 상세가 나옵니다.</span>
+            <span>휠로 확대합니다. 끌어서 움직입니다. 화살표 키와 더하기 키도 됩니다.</span>
+          </div>
+        </div>
+
+        <div class="side">
+          <div class="detail">
+            <h3 id="lig-detail-title">선택한 것이 없습니다</h3>
+            <p class="sub" id="lig-detail-sub">점을 누르거나 찾기 상자에서 고르십시오.</p>
+            <div class="molbox" id="lig-molbox" hidden>
+              <canvas id="mol-canvas" width="440" height="260" role="img" aria-label="고른 리간드의 2 차원 구조 그림입니다. 같은 내용을 바로 아래 SMILES 글자로도 읽을 수 있습니다."></canvas>
+            </div>
+            <p class="sr-only" id="mol-canvas-summary">구조 그림 칸입니다. 고른 리간드가 없으면 비어 있습니다.</p>
+            <code class="smiles" id="lig-smiles" hidden></code>
+            <div id="lig-detail-body"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================== 단백질 ===================== -->
+    <div class="panel" id="panel-protein" role="tabpanel" aria-labelledby="tab-protein" hidden>
+      <div class="controls">
+        <label class="field"><span>임베딩</span>
+          <select id="pro-emb">
+            <option value="u" selected>UMAP</option>
+            <option value="t">t-SNE</option>
+            <option value="p">PCA</option>
+          </select>
+        </label>
+        <label class="field"><span>색 기준</span>
+          <select id="pro-color">
+            <option value="cluster" selected>클러스터 (클러스터)</option>
+            <option value="split">분할 (train / cal / test)</option>
+            <option value="count">측정 수</option>
+          </select>
+        </label>
+        <label class="field" id="pro-split-field"><span>볼 분할</span>
+          <select id="pro-split">
+            <option value="0" selected>random</option>
+            <option value="1">cold_target</option>
+            <option value="2">cold_target_cluster</option>
+          </select>
+        </label>
+        <div class="field searchbox"><span id="pro-search-help">찾기 (이름, 등록번호, 클러스터 번호)</span>
+          <input type="search" id="pro-search" autocomplete="off" aria-describedby="pro-search-help" placeholder="예: TYK2 또는 P29597">
+          <ul class="results" id="pro-results" hidden></ul>
+        </div>
+        <button type="button" class="btn" id="pro-fit">맞춤</button>
+        <button type="button" class="btn" id="pro-merged-toggle" aria-expanded="false" aria-controls="merged-box">합쳐진 그룹 보기</button>
+      </div>
+
+      <div class="mergedbox" id="merged-box" hidden>
+        <h3>합쳐진 그룹</h3>
+        <p class="note">30 % 클러스터를 UniProt 등록번호로 합치면, 서열이 서로 30 % 아래로 떨어져 다른 클러스터에 들어간 조각들이 한 그룹으로 모입니다. 아래 목록이 그렇게 합쳐진 그룹 전부입니다. 하나를 고르면 그 구성원만 30 % 클러스터별 색으로 칠합니다.</p>
+        <div class="controls" style="margin:.7rem 0 .3rem">
+          <label class="field"><span>그룹 걸러내기</span>
+            <input type="text" id="merged-filter" autocomplete="off" placeholder="예: Q9UF33">
+          </label>
+          <button type="button" class="btn" id="merged-clear">보기 해제</button>
+        </div>
+        <ul class="linklist mergedlist" id="merged-list"></ul>
+        <div id="merged-detail"></div>
+      </div>
+
+      <div class="grid2">
+        <div>
+          <div class="plotwrap">
+            <canvas id="pro-canvas" role="img" tabindex="0" aria-label="단백질 서열 6,628 개 전부의 2 차원 산점도입니다. 가로축과 세로축은 고른 임베딩의 1 번 축과 2 번 축입니다. 점 하나가 서열 하나입니다."></canvas>
+            <div class="tip" id="pro-tip" hidden></div>
+          </div>
+          <p class="sr-only" id="pro-canvas-summary">이 그림은 단백질 서열의 자리를 보여 줍니다. 그림을 보지 않고도 위 찾기 상자와 오른쪽 상세 칸으로 같은 내용을 읽을 수 있습니다.</p>
+          <div class="legend" id="pro-legend"></div>
+          <div class="plotfoot">
+            <span id="pro-stat">점을 누르면 상세가 나옵니다.</span>
+            <span>휠로 확대합니다. 끌어서 움직입니다. 화살표 키와 더하기 키도 됩니다.</span>
+          </div>
+        </div>
+
+        <div class="side">
+          <div class="detail" id="pro-detail">
+            <h3 id="pro-detail-title">선택한 것이 없습니다</h3>
+            <p class="sub">점을 누르거나 찾기 상자에서 고르십시오.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="method" aria-labelledby="h-method">
+    <h2 id="h-method">클러스터를 정한 방법</h2>
+    <div class="card">
+      <div class="tablescroll">
+        <table>
+          <caption class="sr-only">클러스터 종류마다 쓴 방법과 설정입니다.</caption>
+          <thead><tr><th scope="col">클러스터</th><th scope="col">방법</th><th scope="col">설정</th></tr></thead>
+          <tbody>
+            <tr><td>sphere 클러스터 (<code>sphere_cluster</code>)</td><td>ECFP4 Tanimoto sphere exclusion</td><td><code>Morgan r=2, 2048 bit, 문턱 0.60</code></td></tr>
+            <tr><td>scaffold 클러스터 (<code>scaffold_id</code>)</td><td>Bemis-Murcko scaffold 가 같은 것끼리</td><td><code>RDKit MurckoScaffold</code></td></tr>
+            <tr><td>30 % 클러스터 (<code>cluster_30</code>)</td><td>MMseqs2 easy-cluster</td><td><code>--min-seq-id 0.3 -c 0.8 --cov-mode 0</code></td></tr>
+            <tr><td>50 % 클러스터 (<code>cluster_50</code>)</td><td>MMseqs2 easy-cluster</td><td><code>--min-seq-id 0.5 -c 0.8 --cov-mode 0</code></td></tr>
+            <tr><td>그룹 (<code>protein_group</code>)</td><td>30 % 클러스터와 UniProt 등록번호의 union-find</td><td>클러스터 3,502 개에서 그룹 3,407 개</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">출처는 이 저장소의 스크립트입니다. <code>track_curation/benchmark/03_standardize_ligands.py</code> (sphere, scaffold), <code>04_group_proteins.py</code> (30 % 와 50 % 클러스터), <code>05_build_split_tables.py</code> (그룹), <code>05d_embed_clusters.py</code> (좌표와 표본).</p>
+
+      <h3 style="margin-top:1.2rem">등록번호가 클러스터를 합치는 방식</h3>
+      <svg class="diagram" viewBox="0 0 760 250" role="img" aria-label="30 퍼센트 클러스터 세 개가 같은 UniProt 등록번호를 공유하여 그룹 하나로 합쳐지는 그림입니다. 위쪽에 클러스터 세 개가 나란히 있고, 각 클러스터 안의 점 하나가 같은 등록번호를 가리키며, 아래쪽 넓은 칸 하나가 세 클러스터를 모두 품습니다.">
+        <rect x="18" y="18" width="210" height="80" rx="10" fill="var(--bg)" stroke="var(--border)"></rect>
+        <rect x="272" y="18" width="210" height="80" rx="10" fill="var(--bg)" stroke="var(--border)"></rect>
+        <rect x="526" y="18" width="210" height="80" rx="10" fill="var(--bg)" stroke="var(--border)"></rect>
+        <text x="30" y="38" font-size="13" fill="var(--text-secondary)">30 % 클러스터 A</text>
+        <text x="284" y="38" font-size="13" fill="var(--text-secondary)">30 % 클러스터 B</text>
+        <text x="538" y="38" font-size="13" fill="var(--text-secondary)">30 % 클러스터 C</text>
+        <circle cx="50" cy="70" r="7" fill="var(--accent)"></circle>
+        <circle cx="76" cy="62" r="5" fill="var(--text-secondary)"></circle>
+        <circle cx="98" cy="78" r="5" fill="var(--text-secondary)"></circle>
+        <circle cx="304" cy="70" r="7" fill="var(--accent)"></circle>
+        <circle cx="330" cy="62" r="5" fill="var(--text-secondary)"></circle>
+        <circle cx="558" cy="70" r="7" fill="var(--accent)"></circle>
+        <circle cx="584" cy="78" r="5" fill="var(--text-secondary)"></circle>
+        <circle cx="606" cy="62" r="5" fill="var(--text-secondary)"></circle>
+        <text x="130" y="75" font-size="12" fill="var(--text-secondary)">서열 조각</text>
+        <text x="352" y="75" font-size="12" fill="var(--text-secondary)">[556-871]</text>
+        <text x="628" y="75" font-size="12" fill="var(--text-secondary)">[897-1176]</text>
+        <rect x="286" y="118" width="188" height="30" rx="15" fill="var(--warning)" stroke="var(--warning)"></rect>
+        <text x="380" y="138" font-size="13" font-weight="700" text-anchor="middle" fill="var(--bg)">같은 등록번호 하나</text>
+        <path d="M50 78 L50 108 L300 108 L300 118" fill="none" stroke="var(--warning)" stroke-width="2"></path>
+        <path d="M304 78 L304 118" fill="none" stroke="var(--warning)" stroke-width="2"></path>
+        <path d="M558 78 L558 108 L460 108 L460 118" fill="none" stroke="var(--warning)" stroke-width="2"></path>
+        <path d="M380 148 L380 176" fill="none" stroke="var(--accent-secondary)" stroke-width="2"></path>
+        <path d="M374 168 L380 176 L386 168" fill="none" stroke="var(--accent-secondary)" stroke-width="2"></path>
+        <rect x="18" y="182" width="718" height="52" rx="10" fill="var(--bg)" stroke="var(--accent-secondary)" stroke-width="2"></rect>
+        <text x="34" y="204" font-size="13" font-weight="700" fill="var(--text)">그룹 하나 (protein_group)</text>
+        <text x="34" y="224" font-size="12" fill="var(--text-secondary)">클러스터 A 와 B 와 C 를 모두 품습니다. 분할은 그룹 단위로 자릅니다.</text>
+      </svg>
+      <p class="note">보기: TYK2 는 등록번호 <code>P29597</code> 하나를 쓰지만, 서열 조각이 서로 30 % 아래로 떨어져 30 % 클러스터 세 개로 갈렸습니다. 그룹으로 합치지 않으면 같은 단백질의 조각이 train 과 test 로 나뉩니다. 위 단백질 칸에서 <code>P29597</code> 을 찾아 직접 보십시오.</p>
+
+      <h3 style="margin-top:1.2rem">값을 읽을 때 주의할 것</h3>
+      <ul class="facts">
+        <li><code>csz</code> 와 <code>fsz</code> 는 전수 기준 클러스터 크기입니다. 표본 안에서 보이는 점 수는 따로 적습니다.</li>
+        <li><code>is_leader</code> 는 <code>리더와의 Tanimoto &gt;= 1.0</code> 으로 정했습니다 (<code>03_standardize_ligands.py</code>). 지문이 리더와 같은 입체 이성질체도 1 이 됩니다. 그래서 클러스터 리더 본인은 <code>cluster_leader</code> 로 따로 적습니다.</li>
+        <li><code>mixed</code> 는 그 개체의 측정값이 바구니 두 개 이상에 걸쳤다는 뜻입니다. <code>random</code> 은 쌍 단위로 자르므로 한 리간드가 train 과 test 에 같이 들어갈 수 있습니다 (<code>05d_embed_clusters.py</code>).</li>
+        <li>맞춤 단추는 점의 99 % 가 들어가는 범위로 축을 맞춥니다 (백분위 0.5 에서 99.5, 여백 6 %). 바깥값 몇 점은 화면 밖에 있습니다. 축소하면 보입니다.</li>
+        <li>클러스터 색은 12 가지를 돌려 씁니다. 색이 같아도 다른 클러스터일 수 있습니다. 크기 1 인 클러스터는 회색입니다.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="field" aria-labelledby="h-field">
+    <h2 id="h-field">다른 논문은 어떻게 하나</h2>
+
+    <div class="card">
+      <h3>리간드 클러스터 방법</h3>
+      <p>논문마다 다릅니다. 여섯 갈래입니다. 우리 방법은 맨 윗줄입니다.</p>
+      <div class="tablescroll">
+        <table>
+          <caption class="sr-only">논문마다 쓴 리간드 클러스터 방법과 임계값입니다.</caption>
+          <thead><tr><th scope="col">방법</th><th scope="col">쓴 곳</th><th scope="col">임계값</th></tr></thead>
+          <tbody>
+            <tr><td><strong>sphere exclusion</strong></td><td><strong>우리</strong>, Chung et al. 2026</td><td><code>ECFP4 2048 bit, Tanimoto 0.60</code></td></tr>
+            <tr><td>Taylor-Butina</td><td>RUBY 2026</td><td><code>Tanimoto 0.6</code></td></tr>
+            <tr><td>Taylor-Butina</td><td>BioXArena 2026</td><td><code>Tanimoto 0.4</code>, 0.7 이상 유사체는 test 에서 지움</td></tr>
+            <tr><td>단일 연결, HDBSCAN</td><td>Bai et al. 2021</td><td><code>Jaccard 0.5</code>, 최소 클러스터 5 개</td></tr>
+            <tr><td>spectral clustering</td><td>DataSAIL 2025</td><td>임계값이 아니라 <strong>클러스터 수 K = 50</strong></td></tr>
+            <tr><td>연결 성분</td><td>PepBenchmark 2026</td><td><code>ECFP 0.95</code></td></tr>
+            <tr><td>Bemis-Murcko scaffold</td><td>CurvFlow-DTA 2026</td><td>없음</td></tr>
+            <tr><td>UMAP 좌표의 클러스터</td><td>Guo et al. 2025</td><td>없음</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Chung et al. 2026 이 우리와 같은 방법을 씁니다. 우리가 그 논문에서 0.60 을 가져왔습니다 (<code>03_standardize_ligands.py:43</code>). 우연이 아닙니다.</p>
+    </div>
+
+    <div class="card">
+      <h3>단백질 클러스터 방법</h3>
+      <p>거의 다 MMseqs2 입니다. 임계값만 다릅니다. 한 논문만 정렬을 쓰지 않습니다.</p>
+      <div class="tablescroll">
+        <table>
+          <caption class="sr-only">논문마다 쓴 단백질 클러스터 방법과 임계값입니다.</caption>
+          <thead><tr><th scope="col">방법</th><th scope="col">쓴 곳</th></tr></thead>
+          <tbody>
+            <tr><td><strong>MMseqs2, identity 30 %</strong></td><td><strong>우리</strong>, MIRAGE 2026, PepBenchmark 2026, AMPBench-MT 2026</td></tr>
+            <tr><td>MMseqs2, identity 40 %</td><td>CurvFlow-DTA 2026</td></tr>
+            <tr><td>MMseqs2, CD-HIT, FoldSeek 중 선택</td><td>DataSAIL 2025</td></tr>
+            <tr><td>amino-acid 3-mer 집합의 Jaccard 0.40</td><td>Chung et al. 2026. <strong>정렬을 쓰지 않습니다</strong></td></tr>
+            <tr><td>Needleman-Wunsch 정렬 뒤 동일 잔기 비율</td><td>LP-PDBBind 2023</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">우리 줄과 모든 칸이 같은 논문은 없습니다. Chung et al. 은 리간드 축이 같고 단백질 축이 다릅니다. 3-mer 집합 Jaccard 는 정렬도 커버리지도 보지 않습니다. 조성이 닮은 무관한 단백질이 닮아 보이고, 긴 단백질 안의 짧은 도메인은 안 잡힙니다.</p>
+    </div>
+
+    <div class="card">
+      <h3>고립도를 쓰는 세 방식</h3>
+      <p>고립도는 가장 가까운 다른 클러스터까지의 Tanimoto 입니다. 낮을수록 동떨어진 클러스터입니다. 논문이 이것을 쓰는 방식이 셋으로 갈립니다.</p>
+
+      <h3 style="margin-top:1.2rem">가. 보장으로 씁니다</h3>
+      <p>분자를 점으로 둡니다. 유사도가 임계값을 넘으면 선을 잇습니다. 그 그래프를 자릅니다. 깨끗하게 안 갈리는 분자는 버립니다.</p>
+      <p>Lo-Hi 가 이렇게 합니다. Balanced Vertex Minimum k-Cut 을 ILP 로 풉니다. 결과는 test 분자가 train 에 0.4 넘는 이웃을 하나도 안 갖습니다. 측정이 아니라 설계로 보장합니다.</p>
+      <div class="tablescroll">
+        <table>
+          <caption class="sr-only">Lo-Hi 가 0.9 대 0.1 분할에서 버린 분자 수입니다.</caption>
+          <thead><tr><th scope="col">0.9 : 0.1 분할에서 버린 분자</th><th scope="col">DRD2</th><th scope="col">HIV</th></tr></thead>
+          <tbody>
+            <tr><td>욕심쟁이 방식</td><td>1,066 개 (17.0 %)</td><td>5,851 개 (14.2 %)</td></tr>
+            <tr><td><strong>Hi-Splitter</strong></td><td><strong>97 개 (1.5 %)</strong></td><td><strong>1,598 개 (3.8 %)</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">임계값 0.4 의 근거도 적어 두었습니다. 전문가 절반이 0.4 쯤이면 다르다고 판정한다는 연구를 인용합니다. Steshin, NeurIPS 2023 Datasets and Benchmarks, arXiv:2310.06399.</p>
+
+      <h3 style="margin-top:1.2rem">나. 진단으로만 씁니다</h3>
+      <p>다른 방법으로 가릅니다. 그 뒤에 최근접 유사도를 재서 남은 누출을 적습니다.</p>
+      <p>ToxBench, chemsplit, LP-PDBBind 가 이쪽입니다. <strong>우리 <code>05c_leakage_check.py</code> 도 이쪽입니다.</strong> ToxBench 는 scaffold 분할이 누출을 줄이지만 없애지 못한다고 적습니다.</p>
+
+      <h3 style="margin-top:1.2rem">다. 분할 축으로 씁니다</h3>
+      <p>고립도로 줄을 세워 분할을 만듭니다.</p>
+      <p>Guo et al. 2025 는 UMAP 클러스터를 분할로 씁니다. UMAP 분할이 train 과 test 사이에 가장 큰 분포 이동을 만든다고 보고합니다. 그 다음이 Butina, 그 다음이 scaffold, 그 바로 뒤가 무작위입니다.</p>
+      <p class="note">MaxDiss 와 MinDiss 라는 거리 기반 분할도 있습니다. MinDiss 는 test 화합물마다 최근접 train 이웃까지의 거리에 하한을 둡니다. <strong>이 논문은 열지 못했습니다.</strong> J Cheminform 2026, DOI 10.1186/s13321-026-01266-7. Springer 가 로그인으로 막고 PMC 사본을 못 찾았습니다. 지문, 임계값, 그림은 확인하지 못했습니다.</p>
+    </div>
+
+    <div class="card">
+      <h3>우리 데이터의 고립도</h3>
+      <p>클러스터 61,062 개의 고립도를 쟀습니다. <code>05f_cluster_isolation.py</code> 입니다.</p>
+      <div class="tablescroll">
+        <table>
+          <caption class="sr-only">우리 sphere 클러스터의 고립도 분포입니다.</caption>
+          <thead><tr><th scope="col">자리</th><th scope="col">고립도</th></tr></thead>
+          <tbody>
+            <tr><td>가장 동떨어진 클러스터</td><td>0.048</td></tr>
+            <tr><td>25 % 지점</td><td>0.508</td></tr>
+            <tr><td><strong>중앙</strong></td><td><strong>0.556</strong></td></tr>
+            <tr><td>75 % 지점</td><td>0.582</td></tr>
+            <tr><td>가장 붙은 클러스터</td><td>0.599</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><strong>0.60 을 넘는 클러스터가 0 개입니다.</strong> sphere exclusion 이 약속한 그대로입니다. 리더끼리는 0.60 밑으로 떨어져 있습니다.</p>
+      <p><strong>고립도가 거의 다 똑같습니다.</strong> 절반이 0.508 과 0.582 사이에 있습니다. 폭이 0.074 입니다. 리더를 0.60 간격으로 심으면 리더 대부분이 그 천장에 붙습니다.</p>
+      <div class="tablescroll">
+        <table>
+          <caption class="sr-only">고립도가 낮은 클러스터가 몇 개이고 측정 쌍을 얼마나 들고 있는지입니다.</caption>
+          <thead><tr><th scope="col">고립도</th><th scope="col">클러스터</th><th scope="col">쌍</th></tr></thead>
+          <tbody>
+            <tr><td>0.20 미만</td><td>27 개 (0.0 %)</td><td>243 개 (0.04 %)</td></tr>
+            <tr><td>0.30 미만</td><td>419 개 (0.7 %)</td><td>2,095 개 (0.38 %)</td></tr>
+            <tr><td>0.50 미만</td><td>12,976 개 (21.3 %)</td><td>67,388 개 (12.10 %)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>지금 분할은 test 에 신규성 이점을 주지 않습니다. train 클러스터의 고립도 중앙이 0.562 이고, cal 이 0.552, test 가 0.552 입니다. <strong>셋이 같습니다.</strong></p>
+      <p class="note">누출 31.03 % 는 리더에서 오지 않습니다. 리더끼리는 최대 0.599 입니다. 누출은 클러스터 <strong>구성원</strong>에서 옵니다. Lo-Hi 는 구성원 수준에서 자르므로 그 구멍이 막힙니다.</p>
+    </div>
+
+    <div class="card">
+      <h3>우리 데이터로 직접 돌린 비교</h3>
+      <p>위 방법들을 우리 데이터에 그대로 돌립니다. <code>05g_method_comparison.py</code> 입니다.</p>
+      <p>표본은 리간드 20,000 개입니다. 균일 무작위이고 씨앗은 0 입니다. 방법마다 클러스터 단위로 70 / 15 / 15 로 가릅니다. 그리고 test 리간드가 train 에 얼마나 닮은 이웃을 갖는지 잽니다. <code>05c</code> 가 재는 것과 같은 양이므로 방법 사이를 나란히 둘 수 있습니다.</p>
+      <div class="tablescroll">
+        <table>
+          <caption class="sr-only">방법마다 우리 데이터에서 나온 클러스터 수와 test 누출입니다.</caption>
+          <thead><tr><th scope="col">방법</th><th scope="col">쓴 곳</th><th scope="col">클러스터</th><th scope="col">가장 큼</th><th scope="col">홑</th><th scope="col">test</th><th scope="col">누출 중앙</th><th scope="col">0.60 초과</th><th scope="col">0.90 초과</th></tr></thead>
+          <tbody>
+            <tr><td><strong>sphere exclusion 0.60</strong></td><td><strong>우리</strong>, Chung et al. 2026</td><td><strong>12,788</strong></td><td><strong>27</strong></td><td><strong>8,904</strong></td><td><strong>2,999</strong></td><td><strong>0.509</strong></td><td><strong>18.9 %</strong></td><td><strong>0.1 %</strong></td></tr>
+            <tr><td>sphere exclusion 0.40</td><td>같은 방법, 임계값만 낮춤</td><td>6,679</td><td>73</td><td>2,831</td><td>2,997</td><td>0.404</td><td>9.0 %</td><td>0.1 %</td></tr>
+            <tr><td>Taylor-Butina 0.60</td><td>RUBY 2026</td><td>12,058</td><td>67</td><td>8,822</td><td>2,998</td><td>0.494</td><td>11.8 %</td><td>0.1 %</td></tr>
+            <tr><td>Taylor-Butina 0.40</td><td>BioXArena 2026</td><td>5,952</td><td>228</td><td>3,147</td><td>3,000</td><td>0.390</td><td>10.0 %</td><td>0.1 %</td></tr>
+            <tr><td>연결 성분 0.40</td><td>Lo-Hi 의 전제 조건</td><td>3,369</td><td>10,934</td><td>2,151</td><td>210</td><td>0.332</td><td>0.0 %</td><td>0.0 %</td></tr>
+            <tr><td>연결 성분 0.95</td><td>PepBenchmark 2026</td><td>19,778</td><td>5</td><td>19,574</td><td>3,000</td><td>0.605</td><td>51.0 %</td><td>0.7 %</td></tr>
+            <tr><td>Bemis-Murcko scaffold</td><td>CurvFlow-DTA 2026</td><td>14,304</td><td>396</td><td>11,863</td><td>3,000</td><td>0.506</td><td>31.7 %</td><td>1.2 %</td></tr>
+            <tr><td>UMAP 좌표의 HDBSCAN</td><td>Guo et al. 2025</td><td>5,158</td><td>223</td><td>4,212</td><td>2,979</td><td>0.412</td><td>15.5 %</td><td>0.5 %</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">누출은 test 리간드가 train 에 갖는 최근접 Tanimoto 입니다. 낮을수록 분할이 엄격합니다. <code>05c_leakage_check.py</code> 가 재는 것과 같은 양입니다. Butina 구현은 RDKit <code>Butina.ClusterData</code> 와 맞춰 보았습니다. 1,500 개에서는 클러스터 수가 같고 같은-클러스터 관계가 100.0000 % 일치했습니다. 2,000 개에서는 1,808 대 1,807 로 한 클러스터 차이가 났고 일치가 99.9980 % 였습니다. 같은 수의 이웃을 가진 분자의 순서를 가르는 방식만 다릅니다.</p>
+      <h3 style="margin-top:1.2rem">두 가지가 눈에 띕니다</h3>
+      <p><strong>첫째, 연결 성분 0.40 은 누출이 0 이지만 분할이 무너집니다.</strong> test 가 210 개뿐입니다. 다른 방법은 3,000 개 안팎입니다. 가장 큰 클러스터가 10,934 개입니다. 표본 20,000 개의 절반이 넘습니다. 0.40 에서 선을 이으면 데이터 절반이 한 덩어리가 됩니다. 그 덩어리는 쪼갤 수 없으니 통째로 train 에 들어갑니다.</p>
+      <p>이것이 Lo-Hi 가 ILP 를 쓰고 분자를 버리는 이유입니다. 연결 성분만으로는 보장을 얻고 균형을 잃습니다. Lo-Hi 는 덩어리를 가로질러 자르고, 자를 수 없는 분자를 버려서 균형을 되찾습니다. <strong>우리 데이터에서 그 문제가 실제로 일어납니다.</strong></p>
+      <p><strong>둘째, 같은 0.60 에서 Butina 가 우리 방법보다 누출이 적습니다.</strong> 클러스터 수는 비슷합니다 (12,058 대 12,788). 그런데 0.60 초과 누출이 11.8 % 대 18.9 % 입니다. 같은 임계값에서 Butina 가 더 엄격합니다.</p>
+      <p class="note">까닭은 중심을 고르는 방식입니다. sphere exclusion 은 리더를 순서대로 심고 남은 분자를 가장 가까운 리더에 붙입니다. Butina 는 이웃이 가장 많은 분자를 먼저 중심으로 잡습니다. 그래서 Butina 의 클러스터가 밀집한 곳을 더 잘 삼킵니다. 경계에 남는 분자가 줄어듭니다.</p>
+      <p class="note">이 숫자는 <code>05c</code> 의 31.03 % 와 같은 숫자가 아닙니다. 여기는 균일 무작위 표본 20,000 개에 새로 70 / 15 / 15 를 그은 것입니다. <code>05c</code> 는 전수에 실제 <code>cold_drug_cluster</code> 분할을 쓴 것입니다. 크기는 다르고 방향은 같습니다.</p>
+      <h3 style="margin-top:1.2rem">단백질 축: 우리 방법과 Chung et al. 의 방법</h3>
+      <p>같은 단백질 6,625 개에 두 방법을 돌렸습니다.</p>
+      <div class="tablescroll">
+        <table>
+          <caption class="sr-only">두 방법이 같은 단백질을 몇 클러스터로 나누는지입니다.</caption>
+          <thead><tr><th scope="col">방법</th><th scope="col">클러스터</th></tr></thead>
+          <tbody>
+            <tr><td><strong>MMseqs2 identity 30 %, 커버리지 0.8</strong> (우리)</td><td><strong>3,500 개</strong></td></tr>
+            <tr><td>amino-acid 3-mer 집합의 Jaccard 0.40 (Chung et al. 2026)</td><td>4,837 개</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>두 방법이 같은 답을 내지 않습니다. 3-mer 방법이 우리 클러스터 <strong>695 개</strong>를 쪼갭니다 (3,500 개 중). 거꾸로 3-mer 클러스터 <strong>76 개</strong>가 우리 클러스터 여러 개를 한 덩어리로 합칩니다 (4,837 개 중).</p>
+      <h3 style="margin-top:1.2rem">그림으로 보기</h3>
+      <p>위 브라우저의 리간드 탭에 <strong>클러스터 방법</strong> 선택 상자가 있습니다. 방법을 바꾸면 같은 분자가 같은 자리에 그대로 있고 <strong>색만 바뀝니다.</strong> 분자를 누르면 그 방법에서의 동반자 목록이 나옵니다. 같은 분자를 두고 sphere 로 묶은 모습과 Butina 로 묶은 모습을 바로 견줄 수 있습니다.</p>
+      <p class="note">브라우저의 방법별 클러스터는 표본 10,000 개에만 돌린 것입니다. 이 표본은 균일 무작위가 아닙니다. 가장 큰 sphere 클러스터 10 개가 통째로 들어 있습니다. 그래서 브라우저에서 보이는 누출 숫자는 위 표의 숫자와 다릅니다. <strong>인용할 숫자는 위 표입니다.</strong> 균일 무작위 20,000 개로 쟀습니다. 브라우저는 모양을 보기 위한 것입니다.</p>
+      <p class="note">쪼개는 쪽과 합치는 쪽이 둘 다 있습니다. 3-mer 집합은 정렬도 커버리지도 보지 않으므로, 조성이 닮은 무관한 단백질을 합치고 긴 단백질 안의 짧은 도메인을 놓칩니다. 이 숫자가 그 차이의 크기입니다. 출처는 <code>05g_method_comparison.py</code> 입니다.</p>
+    </div>
+
+    <div class="card">
+      <h3>UniRef50 이 무엇인가</h3>
+      <p>ESM 계열이 쓰는 클러스터입니다. UniProt 자기 문서 원문입니다.</p>
+      <pre class="exc">UniRef90 is built by clustering UniRef100 sequences with 11 or more residues using the
+MMseqs2 algorithm (Steinegger M. and Soeding J., Nat. Commun. 9 (2018)) such that each
+cluster is composed of sequences that have at least 90% sequence identity to and 80%
+overlap with the longest sequence (a.k.a. seed sequence) of the cluster.
+
+Similarly, UniRef50 is built by clustering UniRef90 seed sequences that have at least
+50% sequence identity to and 80% overlap with the longest sequence in the cluster.
+
+Prior to 2013 there was no overlap threshold, so clusters were more heterogeneous in length.</pre>
+
+      <h3 style="margin-top:1.2rem">우리 설정과 네 칸이 같습니다</h3>
+      <div class="tablescroll">
+        <table>
+          <caption class="sr-only">UniRef50 과 우리 cluster_50 의 설정이 같습니다.</caption>
+          <thead><tr><th scope="col">무엇</th><th scope="col">UniRef50</th><th scope="col">우리 50 % 클러스터</th></tr></thead>
+          <tbody>
+            <tr><td>도구</td><td><strong>MMseqs2</strong></td><td><strong>MMseqs2</strong> easy-cluster</td></tr>
+            <tr><td>동일성</td><td><strong>50 %</strong></td><td><code>--min-seq-id 0.5</code></td></tr>
+            <tr><td>겹침</td><td><strong>80 %</strong></td><td><code>-c 0.8</code></td></tr>
+            <tr><td>무엇에 대한 겹침</td><td><strong>가장 긴 서열</strong></td><td><code>--cov-mode 0</code> 은 둘 중 긴 쪽입니다</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>우연이 아닙니다. 둘 다 같은 도구의 같은 기본 설정입니다. 그러니 우리 50 % 클러스터는 <strong>UniRef50 의 조리법을 우리 단백질에 돌린 것</strong>입니다. 우리 30 % 클러스터는 같은 조리법을 더 엄격하게 돌린 것입니다.</p>
+
+      <h3 style="margin-top:1.2rem">세 군데가 다릅니다</h3>
+      <div class="tablescroll">
+        <table>
+          <caption class="sr-only">UniRef50 과 우리 클러스터의 차이입니다.</caption>
+          <thead><tr><th scope="col">무엇</th><th scope="col">UniRef50</th><th scope="col">우리</th></tr></thead>
+          <tbody>
+            <tr><td><strong>단계</strong></td><td>2 단계입니다. 100 에서 90 으로, 90 에서 50 으로 갑니다. UniRef50 은 UniRef90 <strong>대표</strong>끼리만 묶습니다</td><td><strong>1 단계입니다.</strong> 원 서열에 바로 돌립니다</td></tr>
+            <tr><td><strong>범위</strong></td><td>UniProtKB 전체입니다. 클러스터 65,672,139 개 (2024_03)</td><td>BindingDB 표적 서열 6,625 개입니다. 클러스터 3,500 개 (30 %), 4,190 개 (50 %)</td></tr>
+            <tr><td><strong>대표 고르기</strong></td><td>seed 는 가장 긴 것입니다. 보여 줄 대표는 큐레이션 품질과 주석 점수로 다시 고릅니다</td><td>MMseqs2 가 자기 규칙으로 고릅니다</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 style="margin-top:1.2rem">겹침 80 % 의 근거가 세 군데에서 같습니다</h3>
+      <div class="tablescroll">
+        <table>
+          <caption class="sr-only">서로 독립인 세 출처가 겹침 기준에 대해 같은 결론을 냅니다.</caption>
+          <thead><tr><th scope="col">출처</th><th scope="col">무엇을 적었나</th></tr></thead>
+          <tbody>
+            <tr><td><strong>UniProt</strong></td><td>겹침 기준이 없던 2013 년 전에는 클러스터의 길이가 들쭉날쭉했습니다</td></tr>
+            <tr><td><strong>MMseqs2 위키</strong></td><td>"The multi domain structure of proteins will be most likely preserved when using a coverage &gt; 80 % (<code>-c 0.8</code>)"</td></tr>
+            <tr><td><strong>Rost 1999</strong></td><td>동일성만 보고 정렬 길이를 무시하면 30 % 에서 정확도가 10 % 아래로 떨어집니다</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">서로 독립인 세 출처가 같은 결론입니다. 우리 <code>-c 0.8</code> 의 근거가 셋입니다. 읽은 곳은 <code>rest.uniprot.org/help/uniref</code> 입니다. 2026-12-08 에 열었습니다.</p>
+    </div>
+
+    <div class="card">
+      <h3>ESM 세 모델은 서로 다르게 가릅니다</h3>
+      <p>단백질 언어 모델이 UniRef 클러스터를 통째로 빼서 평가한다는 이야기가 있습니다. <strong>모델마다 다릅니다.</strong></p>
+      <div class="tablescroll">
+        <table>
+          <caption class="sr-only">ESM 세 모델의 분할 방식과 그 근거의 출처입니다.</caption>
+          <thead><tr><th scope="col">모델</th><th scope="col">분할 방식</th><th scope="col">무엇으로 확인했나</th></tr></thead>
+          <tbody>
+            <tr><td><strong>ESM-1b</strong></td><td><strong>클러스터 단위입니다.</strong> UniRef50 클러스터 10 % 를 빼고 그 클러스터의 서열을 전부 학습에서 지웁니다</td><td>논문 본문을 읽었습니다</td></tr>
+            <tr><td><strong>ESM2</strong></td><td>클러스터 단위로 보입니다. UniRef50 클러스터 0.5 % 입니다</td><td>재구현자가 "저자가 설명한 방식" 이라고 적었습니다. 본문은 못 읽었습니다</td></tr>
+            <tr><td><strong>ESM3</strong></td><td><strong>클러스터가 아닙니다.</strong> 서열 25,000 개를 무작위로 빼고, 학습 쪽에서 70 % 넘게 닮은 것을 지웁니다</td><td>프리프린트 부록을 읽었습니다</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 style="margin-top:1.2rem">ESM-1b: 논문에 그대로 있습니다</h3>
+      <p>Rives et al. 2021, PNAS 118(15):e2016239118 입니다.</p>
+      <pre class="exc">For evaluation, a held-out set of 10% of the UniRef50 clusters is randomly sampled.
+The evaluation dataset consists of the representative sequences of these clusters.
+All sequences belonging to the held-out clusters are removed from the pretraining datasets.</pre>
+      <p>셋째 문장이 핵심입니다. 클러스터를 고르고 <strong>그 클러스터에 속한 서열을 전부</strong> 학습에서 뺍니다. 대표 하나만 빼지 않습니다. 우리 <code>cold_target_cluster</code> 와 등록번호 union 이 하는 일과 같습니다.</p>
+
+      <h3 style="margin-top:1.2rem">같은 논문에 신규성 단계별 보고의 선례가 있습니다</h3>
+      <pre class="exc">We partition the structures into five parts, splitting by family, superfamily, and fold accordingly.
+As the level of structural split becomes more remote, there is little degradation for secondary
+structure, with performance at the family level similar to the fold level.</pre>
+      <p>한 숫자를 내지 않습니다. <strong>멀어지는 단계마다 따로 적습니다.</strong> family 보다 superfamily 가 멀고, superfamily 보다 fold 가 멉니다.</p>
+      <p class="note">우리가 분할 전략으로 하려는 것이 이것입니다. 선례가 ESM 계열 안에 있습니다.</p>
+
+      <h3 style="margin-top:1.2rem">ESM2: 공개된 분할 파일은 ESM2 것이 아닙니다</h3>
+      <p>저자들의 저장소가 그 파일을 Rives et al. 2019 와 Rao et al. 2021 에 돌립니다. UniRef 2018-03 판입니다.</p>
+      <div class="tablescroll">
+        <table>
+          <caption class="sr-only">공개된 분할 파일과 ESM2 학습 데이터의 판본이 다릅니다.</caption>
+          <thead><tr><th scope="col">무엇</th><th scope="col">값</th></tr></thead>
+          <tbody>
+            <tr><td>공개된 평가 집합</td><td>UniRef50 클러스터 3.016 M 개</td></tr>
+            <tr><td>같은 집합의 서열</td><td>UniRef100 단백질 13.745 M 개입니다. 같은 UniRef50 클러스터를 펼친 것입니다</td></tr>
+            <tr><td>그 파일의 UniRef 판본</td><td>2018-03</td></tr>
+            <tr><td><strong>ESM2 가 학습한 판본</strong></td><td><strong>UR50/D 2021_04</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>판본이 다릅니다. ESM2 를 재구현한 NVIDIA 문서가 그것을 직접 적습니다.</p>
+      <pre class="exc">Since the original train/test splits from ESM2 were not available, we replicated
+the ESM2 pre-training experiments with UniProt's 2024_03 release.
+Following the approach described by the ESM2 authors, we removed artificial
+sequences and reserved 0.5% of UniRef50 clusters for validation.
+From the 65,672,139 UniRef50 clusters, this resulted in 328,360 validation sequences.
+We then ran MMSeqs to further ensure no contamination of the training set with
+sequences similar to the validation set.</pre>
+      <p><strong>"저자가 설명한 방식" 이 클러스터 단위라고 적혀 있습니다.</strong> 2 차 출처이지만 재구현자의 말입니다. NVIDIA 도 MMseqs2 로 유사 서열을 추가 제거합니다. 우리가 쓰는 도구와 같습니다.</p>
+      <p class="note">ESM2 가 클러스터를 쓰는 또 한 곳은 <strong>표집</strong>입니다. 저장소의 데이터 칸이 <code>UR50 (sample UR90)</code> 입니다. UniRef50 클러스터 안에서 UniRef90 서열을 고르게 뽑는다는 뜻입니다. 분할이 아니라 가중치 조절입니다.</p>
+
+      <h3 style="margin-top:1.2rem">ESM3: 클러스터 단위가 아닙니다</h3>
+      <p>프리프린트 부록 A.2.1.7 원문입니다.</p>
+      <pre class="exc">We keep track of validation set performance on a set of held out sequences from each
+training set, UniRef, MGnify, and JGI. In order to properly hold out a sufficiently
+diverse set of validation proteins, we first sample 25000 proteins from each set.
+Then we use mmseqs easy-search to filter out proteins from this set with a 70%
+sequence identity threshold. We choose the set of proteins from our training set to
+be the "query" set, and the set of validation proteins as our "target" set for mmseqs.
+We use the flags --alignment-mode 3 -c 0.8 --cov-mode 0 --max-seqs 300 --max-accept 3
+--start-sens 2 -s 7 --sens-steps 3.
+
+Train purges are run to generate a list of blacklisted UniRef, MGnify, and JGI IDs,
+which are removed from the training set.</pre>
+      <p>하는 일이 셋입니다. 데이터베이스마다 단백질 25,000 개를 <strong>무작위로</strong> 뽑습니다. 학습 쪽에서 그것들과 <strong>동일성 70 %</strong> 로 닮은 것을 찾습니다. 찾은 것을 <strong>학습에서 지웁니다.</strong></p>
+      <p><strong>test 를 고르는 것이 아니라 train 을 깎습니다.</strong> 방향이 반대입니다. 이것이 우리가 쓸 수 있는 네 번째 분할 전략입니다. test 가 대표성을 유지하고, 보장이 단단하고, cal 도 같은 방식으로 뽑으니 conformal 교환성이 섭니다. 잃는 쪽이 train 입니다.</p>
+      <p class="note">숙청에 쓴 깃발이 <code>-c 0.8 --cov-mode 0</code> 입니다. <strong>우리 클러스터 설정과 같습니다.</strong></p>
+      <p class="note"><strong>못 읽은 것이 있습니다.</strong> Science 판 두 편 (Lin et al. 2023, Hayes et al. 2025) 은 열지 못했습니다. Cloudflare 가 자동 요청에 403 을 돌려줍니다. bioRxiv 도 403 입니다. 위 ESM3 인용은 <strong>제 3 자 사이트의 프리프린트 사본</strong>입니다. 제목과 저자가 Europe PMC 기록과 맞는 것은 확인했지만 출판본과 다를 수 있습니다. 논문에 싣기 전에 기관 접속으로 맞춰야 합니다.</p>
+    </div>
+
+    <div class="card">
+      <h3>조각이 갈리는 문제: 우리 방법과 ESM3 방법</h3>
+      <p>같은 단백질의 서로 다른 조각이 train 과 test 로 갈리는 문제입니다. 두 방법이 서로 다르게 막습니다. 어느 쪽이 나은지 우리 데이터로 쟀습니다.</p>
+
+      <h3 style="margin-top:1.2rem">깃발 하나가 다릅니다</h3>
+      <p>ESM3 의 클러스터 설정입니다. 부록 A.2.1.2 원문입니다.</p>
+      <pre class="exc">In all cases, data is clustered with mmseqs2 (73), with
+flags  --kmer-per-seq 100 --cluster-mode 2 --cov-mode 1 -c 0.8 --min-seq-id &lt;seqid&gt;.</pre>
+      <p><code>-c 0.8</code> 이 우리와 같고 <code>--cov-mode</code> 가 다릅니다. MMseqs2 위키가 두 모드를 이렇게 가릅니다.</p>
+      <div class="tablescroll">
+        <table>
+          <caption class="sr-only">MMseqs2 의 두 커버리지 모드가 쓰이는 데가 다릅니다.</caption>
+          <thead><tr><th scope="col">모드</th><th scope="col">기준</th><th scope="col">위키의 말</th></tr></thead>
+          <tbody>
+            <tr><td><strong>0</strong> (우리)</td><td>둘 중 <strong>긴 쪽</strong></td><td>"should be used to cluster <strong>full length</strong> protein sequences"</td></tr>
+            <tr><td><strong>1</strong> (ESM3)</td><td><strong>target</strong></td><td>"can be used to cluster protein <strong>fragments</strong>"</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>TYK2 (P29597) 로 보면 이렇습니다. 333 잔기 키나아제 도메인 조각과 1,187 잔기 전장 단백질입니다.</p>
+      <div class="tablescroll">
+        <table>
+          <caption class="sr-only">두 커버리지 모드가 같은 두 서열을 다르게 판정합니다.</caption>
+          <thead><tr><th scope="col">모드</th><th scope="col">겹침 계산</th><th scope="col">0.8 통과</th></tr></thead>
+          <tbody>
+            <tr><td>0 (우리)</td><td>333 / <strong>1187</strong> = 28 %</td><td><strong>통과하지 못합니다.</strong> 다른 클러스터로 갈립니다</td></tr>
+            <tr><td>1 (ESM3)</td><td>333 / <strong>333</strong> = 100 %</td><td><strong>예.</strong> 같은 클러스터입니다</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>그래서 <code>--cov-mode 1</code> 은 P29597 의 서열 8 개를 클러스터 1 개로 합칩니다. <code>--cov-mode 0</code> 은 3 개로 가릅니다. 우리 등록번호 union 도 1 개로 합칩니다.</p>
+
+      <h3 style="margin-top:1.2rem">전수로 재면 우리 쪽이 양쪽 축에서 낫습니다</h3>
+      <p>서열 6,625 개, 쌍 557,177 개입니다. <code>--min-seq-id 0.3 -c 0.8</code> 입니다.</p>
+      <div class="tablescroll">
+        <table>
+          <caption class="sr-only">여섯 가지 클러스터링 설계를 두 누출 축에서 견준 표입니다.</caption>
+          <thead><tr><th scope="col">설계</th><th scope="col">그룹</th><th scope="col">최대 서열</th><th scope="col">갈린 등록번호</th><th scope="col">갈린 cov0 클러스터</th></tr></thead>
+          <tbody>
+            <tr><td>cov0 만</td><td>3,500</td><td>87</td><td><strong>93</strong></td><td>0</td></tr>
+            <tr><td>등록번호 만</td><td>6,063</td><td>27</td><td>0</td><td><strong>927</strong></td></tr>
+            <tr><td><strong>cov0 + 등록번호 (우리)</strong></td><td><strong>3,405</strong></td><td><strong>121</strong></td><td><strong>0</strong></td><td><strong>0</strong></td></tr>
+            <tr><td><strong>cov1 만 (ESM3)</strong></td><td>3,136</td><td>94</td><td><strong>8</strong></td><td><strong>92</strong></td></tr>
+            <tr><td>cov1 + 등록번호</td><td>3,128</td><td>94</td><td>0</td><td>92</td></tr>
+            <tr><td>cov0 + cov1 + 등록번호</td><td>3,007</td><td><strong>227</strong></td><td>0</td><td>0</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><strong>우리 설계만 두 축이 다 0 입니다.</strong> ESM3 의 <code>--cov-mode 1</code> 은 등록번호 8 개를 여전히 가릅니다 (쌍 9,739 개). 그리고 cov0 클러스터 92 개가 그룹 여러 개에 걸칩니다. 30 % 넘게 닮은 단백질이 서로 다른 바구니로 갈 수 있다는 뜻입니다.</p>
+
+      <h3 style="margin-top:1.2rem">두 가지를 바로잡습니다</h3>
+      <p><strong>첫째, 큰 그룹은 union 이 만든 것이 아닙니다.</strong></p>
+      <div class="tablescroll">
+        <table>
+          <caption class="sr-only">등록번호 union 은 가장 큰 그룹의 유전자 수를 늘리지 않습니다.</caption>
+          <thead><tr><th scope="col">설계</th><th scope="col">최대 서열</th><th scope="col">한 그룹 최대 등록번호</th></tr></thead>
+          <tbody>
+            <tr><td>cov0 만</td><td>87</td><td><strong>56</strong></td></tr>
+            <tr><td>cov0 + 등록번호 (우리)</td><td>121</td><td><strong>56</strong></td></tr>
+            <tr><td>cov1 (ESM3)</td><td>94</td><td><strong>59</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>56 이 그대로입니다. 타이로신 키나아제 56 개를 한 클러스터에 넣은 것은 <strong>cov0 클러스터링</strong>입니다. 30 % 동일성에서 키나아제 도메인끼리 닮아서 그렇습니다. union 은 서열만 87 에서 121 로 늘렸고 새 유전자는 하나도 들이지 않았습니다. ESM3 는 이 수가 59 로 우리보다 많습니다.</p>
+      <p><strong>둘째, 등록번호가 섞인 그룹의 비율은 모든 설계가 비슷합니다.</strong> cov0 만 88.4 %, 우리 89.3 %, ESM3 93.4 % 입니다. 90 % 가까운 것은 30 % 동일성 클러스터링의 본질입니다. 우리 union 이 더하는 것은 0.9 포인트이고 ESM3 는 4 포인트 더 섞습니다.</p>
+
+      <h3 style="margin-top:1.2rem">우리 방법이 지는 한 곳</h3>
+      <p>등록번호가 없는 서열 <strong>490 개 (7.39 %)</strong> 에는 우리 방법이 아무것도 못 합니다. 쌍 11,142 개로 <strong>2.00 %</strong> 입니다. <code>--cov-mode 1</code> 은 서열만 보므로 이것들도 다룹니다.</p>
+      <p>이 구멍을 메우려고 "등록번호 없는 서열만 <code>cov1</code> 으로 추가 결합" 을 재보았습니다. <strong>버렸습니다.</strong> 한 그룹 최대 등록번호가 56 에서 <strong>108</strong> 로 뜁니다. 등록번호 없는 서열이 다리가 되어 무관한 유전자 둘을 잇습니다. 2 % 때문에 유전자 52 개를 더 섞을 수 없습니다.</p>
+
+      <h3 style="margin-top:1.2rem">결론</h3>
+      <p>지금 설계를 그대로 둡니다. 그리고 2.00 % 한계를 적습니다.</p>
+      <p>두 방법이 다른 까닭은 <strong>데이터가 다르기 때문</strong>입니다. ESM3 는 서열 27.8 억 개의 뒤섞인 데이터베이스를 묶습니다. 조각이 흔하고 큐레이션된 등록번호가 대부분 없습니다. 거기서는 <code>--cov-mode 1</code> 이 맞습니다. 우리는 BindingDB 표적 6,625 개를 묶습니다. <strong>92.6 % 가 UniProt 등록번호를 갖고 있습니다.</strong> 여기서는 등록번호 union 이 맞고, 위 표가 그것을 보입니다.</p>
+      <p class="note">도구 선택이 아니라 데이터 성격에 맞춘 선택입니다. 출처는 <code>track_curation/benchmark/05i_covmode_compare.py</code> 이고 결과는 <code>data/all/covmode_compare.tsv</code> 와 <code>covmode_clusters.tsv</code> 입니다.</p>
+    </div>
+
+    <div class="card">
+      <h3>클러스터 방법을 바꿔도 점의 자리는 그대로입니다</h3>
+      <p>일부러 그렇게 두었습니다. 점의 자리는 <strong>지문 거리에서만</strong> 나옵니다. 클러스터 이름표는 자리 계산에 들어가지 않습니다. 같은 지도에 색만 바꿔야 방법끼리 견줄 수 있습니다. 자리까지 움직이면 무엇이 달라진 것인지 알 수 없습니다.</p>
+      <p class="note">UMAP 은 <code>metric="jaccard"</code>, <code>n_neighbors=30</code>, <code>min_dist=0.3</code> 입니다. t-SNE 는 precomputed Tanimoto 거리에 PCA 2 축을 초기값으로 넣습니다. 둘 다 <code>05d_embed_clusters.py</code> 가 한 번 계산해 둔 것입니다.</p>
+
+      <h3 style="margin-top:1.2rem">예외가 하나 있었고, 틀려 있었습니다</h3>
+      <p><code>umap_hdbscan</code> 은 클러스터를 <strong>UMAP 좌표에서</strong> 만드는 방법입니다. 그래서 어느 UMAP 이냐가 중요합니다.</p>
+      <div class="tablescroll">
+        <table>
+          <caption class="sr-only">두 UMAP 의 설정이 달랐습니다.</caption>
+          <thead><tr><th scope="col">설정</th><th scope="col">이 페이지가 그리는 UMAP</th><th scope="col">처음에 HDBSCAN 에 쓴 UMAP</th></tr></thead>
+          <tbody>
+            <tr><td>거리</td><td><code>jaccard</code></td><td><code>precomputed</code> (같은 값입니다)</td></tr>
+            <tr><td><code>n_neighbors</code></td><td><strong>30</strong></td><td>15</td></tr>
+            <tr><td><code>min_dist</code></td><td><strong>0.3</strong></td><td>0.1</td></tr>
+            <tr><td><code>random_state</code></td><td><strong>42</strong></td><td>0</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>지표는 같고 배치가 달랐습니다. 그래서 화면에 보이는 자리와 이름표가 어긋나 있었습니다. <strong>이 페이지가 그리는 좌표에서 다시 만들었습니다.</strong></p>
+      <div class="tablescroll">
+        <table>
+          <caption class="sr-only">고치기 전과 후의 자리 일치도입니다.</caption>
+          <thead><tr><th scope="col">umap_hdbscan</th><th scope="col">클러스터</th><th scope="col">UMAP 자리 일치도</th></tr></thead>
+          <tbody>
+            <tr><td>고치기 전 (다른 UMAP)</td><td>2,643</td><td>0.389</td></tr>
+            <tr><td><strong>고친 뒤 (이 좌표)</strong></td><td>3,174</td><td><strong>0.609</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 style="margin-top:1.2rem">그런데 지도는 클러스터와 많이 어긋납니다</h3>
+      <p>자리 일치도를 정의합니다. 점마다 <strong>가장 가까운 이웃 10 개 중 같은 클러스터인 비율</strong>입니다. 1 에 가까우면 지도가 클러스터를 그대로 보여 주는 것입니다.</p>
+      <div class="tablescroll">
+        <table>
+          <caption class="sr-only">방법마다 2 차원 지도와 클러스터가 얼마나 맞는지입니다.</caption>
+          <thead><tr><th scope="col">방법</th><th scope="col">클러스터</th><th scope="col">UMAP</th><th scope="col">t-SNE</th><th scope="col">PCA</th></tr></thead>
+          <tbody>
+            <tr><td><strong>우리 (sphere 0.60)</strong></td><td>6,795</td><td><strong>0.221</strong></td><td><strong>0.237</strong></td><td>0.172</td></tr>
+            <tr><td>sphere 0.40</td><td>3,911</td><td>0.310</td><td>0.389</td><td>0.186</td></tr>
+            <tr><td>Taylor-Butina 0.60</td><td>6,023</td><td>0.252</td><td>0.281</td><td>0.180</td></tr>
+            <tr><td>Taylor-Butina 0.40</td><td>3,550</td><td>0.349</td><td>0.449</td><td>0.198</td></tr>
+            <tr><td>연결 성분 0.40</td><td>2,741</td><td>0.467</td><td><strong>0.582</strong></td><td>0.264</td></tr>
+            <tr><td>연결 성분 0.95</td><td>9,207</td><td><strong>0.033</strong></td><td>0.040</td><td>0.037</td></tr>
+            <tr><td>Bemis-Murcko scaffold</td><td>7,099</td><td>0.092</td><td>0.119</td><td>0.062</td></tr>
+            <tr><td>UMAP 좌표의 HDBSCAN</td><td>3,174</td><td><strong>0.609</strong></td><td>0.414</td><td>0.129</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><strong>우리 방법은 0.221 입니다.</strong> 점 하나의 가까운 이웃 10 개 중 약 2 개만 같은 클러스터입니다. 그러니 <strong>지도에서 붙어 보이는 것이 같은 클러스터라는 뜻이 아닙니다.</strong> 그림으로 클러스터를 읽지 마십시오. 클러스터는 분자를 눌러서 동반자 목록으로 읽으십시오.</p>
+
+      <h3 style="margin-top:1.2rem">표에서 읽을 것 네 개</h3>
+      <ul class="facts">
+        <li><strong>클러스터가 적을수록 일치도가 높습니다.</strong> 연결 성분 0.95 는 홑 클러스터가 9,207 개 중 대부분이라 0.033 입니다. 거의 0 입니다.</li>
+        <li><strong>t-SNE 가 UMAP 보다 대체로 잘 맞습니다.</strong> 우리 방법에서 0.237 대 0.221 이고, Butina 0.40 에서 0.449 대 0.349 입니다.</li>
+        <li><strong>UMAP 에서 만든 클러스터만 UMAP 을 더 좋아합니다.</strong> HDBSCAN 이 UMAP 0.609, t-SNE 0.414 입니다. 이 방향이 뒤집히는 것이 이 지표가 제대로 작동한다는 증거입니다.</li>
+        <li><strong>PCA 가 어디서나 가장 안 맞습니다.</strong> 0.06 에서 0.26 사이입니다. <code>05d</code> 의 docstring 이 PCA 칸은 읽을 것이 적다고 적어 둔 것과 맞습니다.</li>
+      </ul>
+      <p class="note">scaffold 가 0.092 로 낮은 것이 눈에 띕니다. 뼈대가 같아도 치환기가 다르면 지문이 멀어집니다. 그래서 뼈대 클러스터가 지문 지도 위에 흩어집니다. 뼈대 분할이 누출 31.7 % 를 남기는 까닭이 이것입니다.</p>
+      <p class="note">출처는 <code>track_curation/benchmark/05j_embedding_agreement.py</code> 이고 결과는 <code>data/all/embedding_agreement.tsv</code> 입니다. 이웃 수 10 개 기준입니다.</p>
+    </div>
+
+    <div class="card">
+      <h3>시각화한 논문</h3>
+      <p>있습니다. 전부 정적인 그림입니다.</p>
+      <div class="tablescroll">
+        <table>
+          <caption class="sr-only">화학 공간을 분할로 색칠한 논문입니다.</caption>
+          <thead><tr><th scope="col">논문</th><th scope="col">무엇을 그렸나</th></tr></thead>
+          <tbody>
+            <tr><td>벤치마크 감사 프리프린트</td><td>벤치마크마다 UMAP. 배경에 ChEMBL-36 무작위 1 만 개를 검은 점으로 깔고 벤치마크 분자를 색으로 올립니다. 우리 것과 가장 닮았습니다</td></tr>
+            <tr><td>발달신경독성 벤치마크, RSC Adv</td><td>train, validation, test 를 한 공간에 같이 투영합니다. UMAP 과 t-SNE 를 둘 다 씁니다. 지문은 MACCS 입니다</td></tr>
+            <tr><td>ChemPrint, bioRxiv</td><td>AXL 과 BRD4 에서 t-SNE. train 과 test 를 가릅니다</td></tr>
+            <tr><td>Guo et al. 2025</td><td>UMAP 을 그림이 아니라 분할 자체로 씁니다</td></tr>
+            <tr><td>Practical Cheminformatics 블로그</td><td>train 을 한 색, test 를 다른 색으로 칠하는 것을 표준 관행으로 적습니다</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>화학 공간을 분할로 색칠한 그림은 흔합니다. 표준 관행입니다.</p>
+      <p class="note">두 번 검색해서 찾은 범위에서는 눌러서 돌아다니는 것이 없었습니다. 없다고 단정하지 않습니다. 두 번 찾아본 것뿐입니다. 이 페이지의 차별점은 시각화했다는 것이 아닙니다. 분할의 결과를 점 단위로 캐물을 수 있다는 것입니다.</p>
+    </div>
+  </section>
+
+  <section id="terms" aria-labelledby="h-terms">
+    <h2 id="h-terms">용어</h2>
+    <div class="card tablescroll">
+      <table>
+        <caption class="sr-only">이 페이지가 쓰는 낱말입니다.</caption>
+        <thead><tr><th scope="col">낱말</th><th scope="col">뜻</th></tr></thead>
+        <tbody>
+          <tr><td>클러스터</td><td>비슷한 것끼리 한 덩어리로 모은 것입니다. sphere 클러스터, scaffold 클러스터, 30 % 클러스터, 50 % 클러스터가 있습니다.</td></tr>
+          <tr><td>그룹</td><td><code>protein_group</code> 입니다. 30 % 클러스터를 등록번호로 합친 것입니다. 클러스터와 다릅니다.</td></tr>
+          <tr><td>리더</td><td>sphere exclusion 이 클러스터의 중심으로 고른 분자입니다.</td></tr>
+          <tr><td>분할</td><td>데이터를 train, cal, test 로 자르는 방식입니다. 세 가지가 있습니다.</td></tr>
+          <tr><td>등록번호</td><td>UniProt accession 입니다.</td></tr>
+          <tr><td>고립도</td><td>가장 가까운 다른 클러스터까지의 Tanimoto 입니다. 낮을수록 동떨어진 클러스터입니다.</td></tr>
+          <tr><td>누출</td><td>test 개체가 train 에 닮은 짝을 갖는 것입니다. 분할이 덜 엄격하다는 뜻입니다.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+</div>
+</main>
+
+<footer class="page">
+  <div class="wrap">
+    <p>이 페이지는 abstain-dti 벤치마크 큐레이션에 딸린 도구입니다. 데이터는 <code>docs/literature/data/browser_ligands.json</code> 과 <code>docs/literature/data/browser_proteins.json</code> 입니다.</p>
+  </div>
+</footer>
+
+<script src="https://unpkg.com/smiles-drawer@2.0.3/dist/smiles-drawer.min.js"></script>
+<script>
+"use strict";
+
+var LIG_URL = "data/browser_ligands.json";
+var PRO_URL = "data/browser_proteins.json";
+
+var OKABE = ["#e69f00", "#56b4e9", "#009e73", "#f0e442", "#0072b2",
+             "#d55e00", "#cc79a7", "#8c8c8c", "#7e6148", "#4dbbd5",
+             "#b09c85", "#3c5488"];
+var GREY = "#8a8a8a";
+var BUCKET_COLORS = {"train": "#8a8580", "cal": "#e69f00", "test": "#d55e00",
+                     "mixed": "#9467bd", "": "#5a5a5a"};
+var RAMP = ["#2a3a5c", "#0072b2", "#009e73", "#e69f00", "#f0e442"];
+var TAU = Math.PI * 2;
+
+var DATA = {ligand: null, protein: null};
+var IDX = {ligand: null, protein: null};
+var VIEW = {ligand: null, protein: null};
+var UI = {
+  tab: "ligand",
+  emb: {ligand: "u", protein: "u"},
+  color: {ligand: "cluster", protein: "cluster"},
+  split: {ligand: 0, protein: 0},
+  sel: {ligand: -1, protein: -1},
+  hover: {ligand: -1, protein: -1},
+  bucket: {ligand: "", protein: ""},
+  method: {ligand: "ours"},
+  merged: ""
+};
+var DPR = 1;
+var THEME_COLORS = {};
+var MOL_DRAWER = null;
+var SEARCH_TIMER = {ligand: 0, protein: 0};
+
+/* ------------------------------------------------------------------ 잡동사니 */
+
+function $(id) { return document.getElementById(id); }
+
+function fmt(n) {
+  if (n === null || n === undefined) { return "-"; }
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
+function esc(s) {
+  return String(s === null || s === undefined ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+function hashStr(s) {
+  var h = 2166136261, i;
+  for (i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = (h * 16777619) >>> 0;
+  }
+  return h >>> 0;
+}
+
+function clusterColor(id) { return OKABE[hashStr(String(id)) % OKABE.length]; }
+
+function rampColor(v, maxv) {
+  var t = Math.log(1 + Math.max(0, v)) / Math.log(1 + Math.max(1, maxv));
+  t = clamp(t, 0, 1);
+  var seg = t * (RAMP.length - 1);
+  var i = Math.min(RAMP.length - 2, Math.floor(seg));
+  var f = seg - i;
+  return mixHex(RAMP[i], RAMP[i + 1], f);
+}
+
+function mixHex(a, b, f) {
+  var ar = parseInt(a.slice(1, 3), 16), ag = parseInt(a.slice(3, 5), 16), ab = parseInt(a.slice(5, 7), 16);
+  var br = parseInt(b.slice(1, 3), 16), bg = parseInt(b.slice(3, 5), 16), bb = parseInt(b.slice(5, 7), 16);
+  var r = Math.round(ar + (br - ar) * f), g = Math.round(ag + (bg - ag) * f), c = Math.round(ab + (bb - ab) * f);
+  return "rgb(" + r + "," + g + "," + c + ")";
+}
+
+function readTheme() {
+  var cs = window.getComputedStyle(document.documentElement);
+  THEME_COLORS = {
+    text: (cs.getPropertyValue("--text") || "#eee").trim(),
+    textSec: (cs.getPropertyValue("--text-secondary") || "#999").trim(),
+    bg: (cs.getPropertyValue("--bg") || "#111").trim(),
+    surface: (cs.getPropertyValue("--surface") || "#222").trim(),
+    border: (cs.getPropertyValue("--border") || "#444").trim(),
+    accent: (cs.getPropertyValue("--accent") || "#56b4e9").trim(),
+    accent2: (cs.getPropertyValue("--accent-secondary") || "#cc79a7").trim(),
+    warning: (cs.getPropertyValue("--warning") || "#e69f00").trim()
+  };
+}
+
+function isDark() { return document.documentElement.classList.contains("theme-dark"); }
+
+/* ------------------------------------------------------------------ 테마와 메뉴 */
+
+function cycleTheme() {
+  var root = document.documentElement;
+  if (root.classList.contains("theme-dark")) {
+    root.classList.remove("theme-dark");
+    root.classList.add("theme-light");
+  } else {
+    root.classList.remove("theme-light");
+    root.classList.add("theme-dark");
+  }
+  readTheme();
+  MOL_DRAWER = null;
+  invalidate("ligand");
+  invalidate("protein");
+  paint(UI.tab);
+  renderLegend(UI.tab);
+  if (UI.sel[UI.tab] >= 0) { renderDetail(UI.tab); }
+}
+
+function toggleMenu() {
+  var dd = $("menu-dropdown"), tg = $("menu-toggle");
+  var open = dd.hasAttribute("hidden");
+  if (open) {
+    dd.removeAttribute("hidden");
+    tg.setAttribute("aria-expanded", "true");
+  } else {
+    dd.setAttribute("hidden", "");
+    tg.setAttribute("aria-expanded", "false");
+  }
+}
+
+function closeMenu() {
+  var dd = $("menu-dropdown");
+  if (!dd.hasAttribute("hidden")) {
+    dd.setAttribute("hidden", "");
+    $("menu-toggle").setAttribute("aria-expanded", "false");
+  }
+}
+
+document.addEventListener("click", function (ev) {
+  var m = $("menu-dropdown");
+  if (!m || m.hasAttribute("hidden")) { return; }
+  if (!ev.target.closest(".viz-menu")) { closeMenu(); }
+});
+
+document.addEventListener("keydown", function (ev) {
+  if (ev.key === "Escape") {
+    closeMenu();
+    hideResults("ligand");
+    hideResults("protein");
+  }
+});
+
+/* ------------------------------------------------------------------ 데이터 읽기 */
+
+function boot() {
+  $("error").setAttribute("hidden", "");
+  $("loading").removeAttribute("hidden");
+  $("loading-text").textContent = "데이터를 읽습니다.";
+  Promise.all([grab(LIG_URL), grab(PRO_URL)]).then(function (res) {
+    DATA.ligand = res[0];
+    DATA.protein = res[1];
+    $("loading-text").textContent = "색인을 만듭니다.";
+    fillMethodSelect();
+    buildAll();
+    $("loading").setAttribute("hidden", "");
+  }).catch(function (err) {
+    $("loading").setAttribute("hidden", "");
+    $("error").removeAttribute("hidden");
+    $("error-text").textContent = String(err && err.message ? err.message : err);
+  });
+}
+
+/* 클러스터 방법 선택 상자를 데이터가 가진 목록으로 채웁니다. methods 가 없는 예전
+   데이터로도 페이지가 돌아야 하므로, 없으면 우리 방법만 남겨 둡니다. */
+function fillMethodSelect() {
+  var sel = $("lig-method");
+  var L = DATA.ligand && DATA.ligand.method_labels;
+  var st = (DATA.ligand && DATA.ligand.method_stats) || {};
+  var have = DATA.ligand && DATA.ligand.methods;
+  if (!L) { return; }
+  var out = "", i;
+  for (i = 0; i < L.length; i++) {
+    var key = L[i][0];
+    if (key !== "ours" && !(have && have[key])) { continue; }
+    var s2 = st[key];
+    var tail = s2 ? "  (클러스터 " + fmt(s2.n_clusters) + ")" : "";
+    out += '<option value="' + esc(key) + '"' + (key === "ours" ? " selected" : "") +
+      ">" + esc(L[i][1] + tail) + "</option>";
+  }
+  sel.innerHTML = out;
+  sel.value = "ours";
+}
+
+function grab(url) {
+  return fetch(url, {cache: "force-cache"}).then(function (r) {
+    if (!r.ok) { throw new Error(url + " 를 읽지 못했습니다. HTTP " + r.status + " 입니다."); }
+    return r.json();
+  });
+}
+
+function pct(arr, q) {
+  var a = Array.prototype.slice.call(arr);
+  a.sort(function (x, y) { return x - y; });
+  var i = (a.length - 1) * q / 100;
+  var lo = Math.floor(i), hi = Math.ceil(i);
+  return lo === hi ? a[lo] : a[lo] + (a[hi] - a[lo]) * (i - lo);
+}
+
+/* 리간드의 "클러스터" 을 고른 방법으로 돌려줍니다. ours 는 nodes 에 이미 있는
+   sphere_cluster 이고, 나머지는 methods 배열에서 옵니다. 대안 방법의 클러스터 크기는
+   전수가 아니라 이 표본 안 크기입니다. 05g 를 표본에만 돌렸기 때문입니다. */
+function ligMethod() { return UI.method.ligand || "ours"; }
+
+var MSPLIT = 3;   /* 볼 분할의 네 번째 항목입니다. 05g 가 방법마다 그은 70/15/15 입니다. */
+
+/* 이 개체가 어느 바구니인지 돌려줍니다. 리간드에서 볼 분할이 05g 이면 고른 클러스터 방법의
+   분할을 읽습니다. 그러지 않으면 파이프라인 분할을 읽습니다. 두 분할은 서로 다른
+   것이므로 섞어 읽지 않습니다. */
+function splitValueOf(kind, i) {
+  var nd = DATA[kind].nodes[i];
+  if (kind === "ligand" && UI.split.ligand === MSPLIT) {
+    var ms = DATA.ligand.method_splits;
+    var arr = ms && ms[ligMethod()];
+    return arr ? (arr[i] || "") : "";
+  }
+  return nd.sp[UI.split[kind]] || "";
+}
+
+function splitAxisName(kind) {
+  if (kind === "ligand" && UI.split.ligand === MSPLIT) {
+    return (DATA.ligand.method_split_name || "05g 70/15/15") + " · " + methodLabel(ligMethod());
+  }
+  return DATA[kind].split_names[UI.split[kind]] || "";
+}
+
+function methodIndex(name) {
+  var ix = IDX.ligand;
+  if (name === "ours") { return ix.primary; }
+  if (!ix.methodIdx) { ix.methodIdx = {}; }
+  if (ix.methodIdx[name]) { return ix.methodIdx[name]; }
+  var arr = DATA.ligand.methods && DATA.ligand.methods[name];
+  var m = {}, i;
+  if (arr) {
+    for (i = 0; i < arr.length; i++) { push(m, "M" + arr[i], i); }
+  }
+  ix.methodIdx[name] = m;
+  return m;
+}
+
+function ligClusterKey(i) {
+  var name = ligMethod();
+  if (name === "ours") { return DATA.ligand.nodes[i].sc; }
+  var arr = DATA.ligand.methods && DATA.ligand.methods[name];
+  return arr ? "M" + arr[i] : "";
+}
+
+/* 클러스터 크기를 돌려줍니다. ours 는 전수 크기(csz)를 씁니다. 대안은 표본 안 크기입니다. */
+function ligClusterSize(i) {
+  if (ligMethod() === "ours") { return DATA.ligand.nodes[i].csz; }
+  var mem = methodIndex(ligMethod())[ligClusterKey(i)];
+  return mem ? mem.length : 1;
+}
+
+function methodLabel(name) {
+  var L = DATA.ligand && DATA.ligand.method_labels;
+  var i;
+  if (L) {
+    for (i = 0; i < L.length; i++) { if (L[i][0] === name) { return L[i][1]; } }
+  }
+  return name;
+}
+
+function buildIndex(kind) {
+  var d = DATA[kind], nodes = d.nodes, n = nodes.length, i, j;
+  var ix = {
+    byKey: {}, co: {}, lims: {}, maxN: 1,
+    primary: {}, secondary: {}, tertiary: {},
+    keyList: new Array(n)
+  };
+  for (i = 0; i < n; i++) {
+    ix.byKey[nodes[i].k] = i;
+    ix.keyList[i] = nodes[i].k;
+    if (nodes[i].n > ix.maxN) { ix.maxN = nodes[i].n; }
+  }
+  var keys = ["u", "t", "p"];
+  for (j = 0; j < keys.length; j++) {
+    var kk = keys[j];
+    var co = new Float64Array(n * 2);
+    for (i = 0; i < n; i++) {
+      co[i * 2] = nodes[i][kk][0];
+      co[i * 2 + 1] = nodes[i][kk][1];
+    }
+    ix.co[kk] = co;
+    var xs = new Array(n), ys = new Array(n);
+    for (i = 0; i < n; i++) { xs[i] = co[i * 2]; ys[i] = co[i * 2 + 1]; }
+    ix.lims[kk] = robustLims(xs, ys);
+  }
+  var pKey = kind === "ligand" ? "sc" : "c30";
+  var sKey = kind === "ligand" ? "sf" : "gr";
+  for (i = 0; i < n; i++) {
+    push(ix.primary, nodes[i][pKey], i);
+    push(ix.secondary, nodes[i][sKey], i);
+    if (kind === "protein") {
+      var acc = nodes[i].acc || [];
+      for (j = 0; j < acc.length; j++) { push(ix.tertiary, acc[j], i); }
+    }
+  }
+  IDX[kind] = ix;
+  VIEW[kind] = {
+    cx: 0, cy: 0, k: 1, k0: 1, dirty: true, nvis: 0,
+    base: document.createElement("canvas"),
+    sx: new Float64Array(n), sy: new Float64Array(n), vis: new Uint8Array(n),
+    drag: null
+  };
+}
+
+function push(map, key, i) {
+  if (key === null || key === undefined || key === "") { return; }
+  var a = map[key];
+  if (!a) { a = map[key] = []; }
+  a.push(i);
+}
+
+function robustLims(xs, ys) {
+  var out = {}, pair = [["x0", "x1", xs], ["y0", "y1", ys]], i;
+  for (i = 0; i < pair.length; i++) {
+    var a = pct(pair[i][2], 0.5), b = pct(pair[i][2], 99.5);
+    if (!(b > a)) {
+      a = Math.min.apply(null, pair[i][2]);
+      b = Math.max.apply(null, pair[i][2]) + 1e-9;
+    }
+    var m = (b - a) * 0.06;
+    out[pair[i][0]] = a - m;
+    out[pair[i][1]] = b + m;
+  }
+  return out;
+}
+
+function buildAll() {
+  readTheme();
+  buildIndex("ligand");
+  buildIndex("protein");
+  fillCounts();
+  renderMergedList("");
+  var kinds = ["ligand", "protein"], i;
+  for (i = 0; i < kinds.length; i++) {
+    sizeCanvas(kinds[i]);
+    fitView(kinds[i]);
+    renderLegend(kinds[i]);
+    updateStat(kinds[i]);
+  }
+  paint("ligand");
+  paint("protein");
+}
+
+function fillCounts() {
+  var L = DATA.ligand, P = DATA.protein, i;
+  $("n-lig-total").textContent = fmt(L.n_total_structures);
+  $("n-lig-shown").textContent = fmt(L.n_shown);
+  $("n-pro-total").textContent = fmt(P.n_total_sequences);
+  $("n-c30").textContent = fmt(P.n_clusters_30);
+  $("n-grp").textContent = fmt(P.n_groups);
+  $("n-merged").textContent = fmt(Object.keys(P.groups_that_merged_clusters).length);
+  $("s1").textContent = fmt(L.nodes.length);
+  $("s2").textContent = fmt(Object.keys(IDX.ligand.primary).length);
+  $("s3").textContent = fmt(Object.keys(IDX.ligand.secondary).length);
+  $("s4").textContent = fmt(P.nodes.length);
+  var single = {};
+  for (i = 0; i < P.nodes.length; i++) {
+    if (P.nodes[i].csz === 1) { single[P.nodes[i].c30] = 1; }
+  }
+  $("s5").textContent = fmt(Object.keys(single).length);
+  $("s6").textContent = fmt(Object.keys(P.groups_that_merged_clusters).length);
+}
+
+/* ------------------------------------------------------------------ 그리기 */
+
+function canvasOf(kind) { return $(kind === "ligand" ? "lig-canvas" : "pro-canvas"); }
+function tipOf(kind) { return $(kind === "ligand" ? "lig-tip" : "pro-tip"); }
+function prefix(kind) { return kind === "ligand" ? "lig" : "pro"; }
+
+function sizeCanvas(kind) {
+  var cv = canvasOf(kind), wrap = cv.parentNode;
+  var w = Math.max(240, wrap.clientWidth - 20);
+  if (wrap.clientWidth === 0) { w = Math.max(240, window.innerWidth - 80); }
+  var h = Math.round(clamp(w * 0.70, 300, 640));
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  cv.style.width = w + "px";
+  cv.style.height = h + "px";
+  cv.width = Math.round(w * DPR);
+  cv.height = Math.round(h * DPR);
+  if (VIEW[kind]) { VIEW[kind].dirty = true; }
+}
+
+function fitView(kind) {
+  var st = VIEW[kind], cv = canvasOf(kind), L = IDX[kind].lims[UI.emb[kind]];
+  var W = cv.width / DPR, H = cv.height / DPR;
+  var kx = W / Math.max(1e-9, L.x1 - L.x0);
+  var ky = H / Math.max(1e-9, L.y1 - L.y0);
+  st.k0 = Math.min(kx, ky) * 0.98;
+  st.k = st.k0;
+  st.cx = (L.x0 + L.x1) / 2;
+  st.cy = (L.y0 + L.y1) / 2;
+  st.dirty = true;
+}
+
+function invalidate(kind) { if (VIEW[kind]) { VIEW[kind].dirty = true; } }
+
+function pointRadius(st) {
+  return clamp(2.1 * Math.pow(st.k / st.k0, 0.33), 1.5, 7.5);
+}
+
+/* Keep only the points in the chosen train/cal/test bucket. Everything else
+   dims, which is how the plot already shows "these, not those". With a node
+   also selected the two narrowings intersect. */
+function applyBucket(kind, out) {
+  var bf = UI.bucket[kind];
+  if (!bf) { return out; }
+  var d = DATA[kind], n = d.nodes.length, keep = {}, i;
+  for (i = 0; i < n; i++) {
+    if (splitValueOf(kind, i) !== bf) { continue; }
+    if (out.active && !out.any[i]) { continue; }
+    keep[i] = 1;
+  }
+  out.any = keep;
+  out.active = true;
+  return out;
+}
+
+function bucketCounts(kind) {
+  var d = DATA[kind], n = d.nodes.length, c = {}, i, v;
+  for (i = 0; i < n; i++) {
+    v = splitValueOf(kind, i);
+    c[v] = (c[v] || 0) + 1;
+  }
+  c._n = n;
+  return c;
+}
+
+function highlightOf(kind) {
+  var out = {active: false, ring: {}, square: {}, cross: {}, any: {}, groupSet: null};
+  var ix = IDX[kind], d = DATA[kind];
+  if (kind === "protein" && UI.merged) {
+    var gm = d.group_members[UI.merged] || [];
+    out.groupSet = {};
+    var j;
+    for (j = 0; j < gm.length; j++) { out.groupSet[gm[j]] = 1; out.any[gm[j]] = 1; }
+    out.active = true;
+  }
+  var i = UI.sel[kind];
+  if (i < 0) { return applyBucket(kind, out); }
+  var nd = d.nodes[i];
+  out.active = true;
+  var a, b, c, t;
+  a = (kind === "ligand"
+       ? methodIndex(ligMethod())[ligClusterKey(i)]
+       : ix.primary[nd.c30]) || [];
+  b = ix.secondary[kind === "ligand" ? nd.sf : nd.gr] || [];
+  for (t = 0; t < a.length; t++) { out.ring[a[t]] = 1; out.any[a[t]] = 1; }
+  for (t = 0; t < b.length; t++) { out.square[b[t]] = 1; out.any[b[t]] = 1; }
+  if (kind === "protein") {
+    var acc = nd.acc || [];
+    for (t = 0; t < acc.length; t++) {
+      c = ix.tertiary[acc[t]] || [];
+      var u;
+      for (u = 0; u < c.length; u++) { out.cross[c[u]] = 1; out.any[c[u]] = 1; }
+    }
+  }
+  out.any[i] = 1;
+  return applyBucket(kind, out);
+}
+
+function colorFor(kind, i, hl) {
+  var nd = DATA[kind].nodes[i];
+  if (kind === "protein" && UI.merged) {
+    if (hl.groupSet && hl.groupSet[i]) { return clusterColor(nd.c30); }
+    return GREY;
+  }
+  var mode = UI.color[kind];
+  if (mode === "cluster") {
+    if (kind === "ligand") {
+      if (ligClusterSize(i) <= 1) { return GREY; }
+      return clusterColor(ligClusterKey(i));
+    }
+    if (nd.csz <= 1) { return GREY; }
+    return clusterColor(nd.c30);
+  }
+  if (mode === "split") {
+    var v = splitValueOf(kind, i);
+    return BUCKET_COLORS[v] !== undefined ? BUCKET_COLORS[v] : GREY;
+  }
+  return rampColor(nd.n, IDX[kind].maxN);
+}
+
+function renderBase(kind) {
+  var d = DATA[kind], ix = IDX[kind], st = VIEW[kind], cv = canvasOf(kind);
+  var base = st.base;
+  if (base.width !== cv.width || base.height !== cv.height) {
+    base.width = cv.width;
+    base.height = cv.height;
+  }
+  var ctx = base.getContext("2d");
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, base.width, base.height);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  var W = cv.width / DPR, H = cv.height / DPR;
+
+  var co = ix.co[UI.emb[kind]], n = d.nodes.length, i;
+  var k = st.k, cx = st.cx, cy = st.cy, sx = st.sx, sy = st.sy, vis = st.vis;
+  var nvis = 0;
+  for (i = 0; i < n; i++) {
+    var x = (co[i * 2] - cx) * k + W / 2;
+    var y = (cy - co[i * 2 + 1]) * k + H / 2;
+    sx[i] = x;
+    sy[i] = y;
+    var v = (x >= -10 && x <= W + 10 && y >= -10 && y <= H + 10) ? 1 : 0;
+    vis[i] = v;
+    nvis += v;
+  }
+  st.nvis = nvis;
+
+  var hl = highlightOf(kind);
+  var r = pointRadius(st);
+  var buckets = {}, order = [];
+  for (i = 0; i < n; i++) {
+    if (!vis[i]) { continue; }
+    var dim = hl.active && !hl.any[i];
+    var key = colorFor(kind, i, hl) + (dim ? "|d" : "|n");
+    var arr = buckets[key];
+    if (!arr) { arr = buckets[key] = []; order.push(key); }
+    arr.push(i);
+  }
+  var oi, j;
+  for (oi = 0; oi < order.length; oi++) {
+    var kk = order[oi];
+    var parts = kk.split("|");
+    ctx.fillStyle = parts[0];
+    ctx.globalAlpha = parts[1] === "d" ? 0.17 : 0.92;
+    ctx.beginPath();
+    var list = buckets[kk];
+    for (j = 0; j < list.length; j++) {
+      var ii = list[j];
+      ctx.moveTo(sx[ii] + r, sy[ii]);
+      ctx.arc(sx[ii], sy[ii], r, 0, TAU);
+    }
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  if (hl.active) {
+    drawMarks(ctx, st, hl.square, "square", THEME_COLORS.accent2, r);
+    drawMarks(ctx, st, hl.cross, "cross", THEME_COLORS.warning, r);
+    drawMarks(ctx, st, hl.ring, "ring", THEME_COLORS.accent, r);
+  }
+  var sel = UI.sel[kind];
+  if (sel >= 0 && vis[sel]) {
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = THEME_COLORS.bg;
+    ctx.beginPath();
+    ctx.arc(sx[sel], sy[sel], r + 5.5, 0, TAU);
+    ctx.stroke();
+    ctx.strokeStyle = THEME_COLORS.text;
+    ctx.beginPath();
+    ctx.arc(sx[sel], sy[sel], r + 5.5, 0, TAU);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(sx[sel] - r - 12, sy[sel]);
+    ctx.lineTo(sx[sel] - r - 7, sy[sel]);
+    ctx.moveTo(sx[sel] + r + 7, sy[sel]);
+    ctx.lineTo(sx[sel] + r + 12, sy[sel]);
+    ctx.moveTo(sx[sel], sy[sel] - r - 12);
+    ctx.lineTo(sx[sel], sy[sel] - r - 7);
+    ctx.moveTo(sx[sel], sy[sel] + r + 7);
+    ctx.lineTo(sx[sel], sy[sel] + r + 12);
+    ctx.stroke();
+  }
+}
+
+function drawMarks(ctx, st, set, shape, color, r) {
+  var idxs = Object.keys(set), i, n = idxs.length;
+  if (!n) { return; }
+  ctx.strokeStyle = color;
+  ctx.lineWidth = shape === "ring" ? 1.8 : 1.5;
+  ctx.globalAlpha = 0.95;
+  ctx.beginPath();
+  for (i = 0; i < n; i++) {
+    var ii = idxs[i] | 0;
+    if (!st.vis[ii]) { continue; }
+    var x = st.sx[ii], y = st.sy[ii];
+    if (shape === "ring") {
+      ctx.moveTo(x + r + 3, y);
+      ctx.arc(x, y, r + 3, 0, TAU);
+    } else if (shape === "square") {
+      var s = r + 5;
+      ctx.moveTo(x - s, y - s);
+      ctx.lineTo(x + s, y - s);
+      ctx.lineTo(x + s, y + s);
+      ctx.lineTo(x - s, y + s);
+      ctx.lineTo(x - s, y - s);
+    } else {
+      var t = r + 8;
+      ctx.moveTo(x - t, y - t);
+      ctx.lineTo(x + t, y + t);
+      ctx.moveTo(x + t, y - t);
+      ctx.lineTo(x - t, y + t);
+    }
+  }
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+function paint(kind) {
+  if (!DATA[kind] || !VIEW[kind]) { return; }
+  var cv = canvasOf(kind), st = VIEW[kind];
+  if (cv.width === 0) { return; }
+  if (st.dirty) { renderBase(kind); st.dirty = false; }
+  var ctx = cv.getContext("2d");
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.drawImage(st.base, 0, 0);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  var h = UI.hover[kind];
+  if (h >= 0 && st.vis[h]) {
+    var r = pointRadius(st);
+    ctx.strokeStyle = THEME_COLORS.text;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(st.sx[h], st.sy[h], r + 7, 0, TAU);
+    ctx.stroke();
+  }
+  updateStat(kind);
+}
+
+function updateStat(kind) {
+  var st = VIEW[kind], d = DATA[kind];
+  if (!st || !d) { return; }
+  var p = prefix(kind);
+  var sel = UI.sel[kind];
+  var zoom = (st.k / st.k0).toFixed(1);
+  var what = sel >= 0 ? ("선택: " + d.nodes[sel].k) : "선택한 것이 없습니다.";
+  $(p + "-stat").textContent = what + " 화면 안 점 " + fmt(st.nvis) + " 개. 배율 " + zoom + " 배.";
+  var embName = {u: "UMAP", t: "t-SNE", p: "PCA"}[UI.emb[kind]];
+  var colName = {cluster: "클러스터", split: "분할", count: "측정 수"}[UI.color[kind]];
+  $(p + "-canvas-summary").textContent =
+    (kind === "ligand"
+      ? "리간드 표본 " + fmt(d.nodes.length) + " 점의 산점도입니다. "
+      : "단백질 서열 " + fmt(d.nodes.length) + " 점 전수의 산점도입니다. ") +
+    "임베딩은 " + embName + " 이고 색 기준은 " + colName + " 입니다. " +
+    (kind === "ligand" ? "클러스터 방법은 " + methodLabel(ligMethod()) + " 입니다. " : "") +
+    "화면 안에 점 " +
+    fmt(st.nvis) + " 개가 있습니다. " + what +
+    " 그림을 보지 않고도 찾기 상자와 상세 칸으로 같은 내용을 읽을 수 있습니다.";
+}
+
+/* ------------------------------------------------------------------ 범례 */
+
+function renderLegend(kind) {
+  var el = $(prefix(kind) + "-legend");
+  var mode = UI.color[kind], html = [];
+  if (kind === "protein" && UI.merged) {
+    html.push(sw(THEME_COLORS.accent, "그룹 구성원은 30 % 클러스터별 색입니다"));
+    html.push(sw(GREY, "그룹 밖"));
+  } else if (mode === "cluster") {
+    if (kind === "ligand" && ligMethod() !== "ours") {
+      var st = (DATA.ligand.method_stats || {})[ligMethod()];
+      html.push("<span><strong>" + esc(methodLabel(ligMethod())) + "</strong> 으로 묶은 것입니다"
+        + (st ? " (표본 안 클러스터 " + fmt(st.n_clusters) + " 개)" : "") + ".</span>");
+    }
+    html.push("<span>색 12 가지를 돌려 씁니다. 색이 같아도 다른 클러스터일 수 있습니다.</span>");
+    html.push(sw(GREY, "크기 1 클러스터"));
+  } else if (mode === "split") {
+    var cnt = bucketCounts(kind), bf = UI.bucket[kind];
+    var names = {train: "train", cal: "cal", test: "test",
+                 mixed: "mixed (바구니 두 개 이상)", "": "값 없음"};
+    var bks = ["train", "cal", "test", "mixed", ""], bi;
+    for (bi = 0; bi < bks.length; bi++) {
+      var bk = bks[bi], cn = cnt[bk] || 0;
+      if (cn === 0) { continue; }
+      var pct = (cn * 100 / cnt._n).toFixed(1);
+      html.push(bkBtn(bk, BUCKET_COLORS[bk],
+        names[bk] + "  " + fmt(cn) + " 개 (" + pct + " %)", bf === bk));
+    }
+    html.push("<span><strong>" + esc(splitAxisName(kind)) + "</strong> 기준입니다.</span>");
+    html.push("<span>" + (bf
+      ? "누른 바구니만 진하게 보입니다. 다시 누르면 전부 보입니다."
+      : "바구니를 누르면 그것만 진하게 보입니다.") + "</span>");
+  } else {
+    var g = "linear-gradient(90deg," + RAMP.join(",") + ")";
+    html.push('<span><i class="rampbar" style="background:' + g + '" aria-hidden="true"></i>' +
+      " 측정 수 1 에서 " + fmt(IDX[kind] ? IDX[kind].maxN : 0) + " 까지, 로그 눈금입니다.</span>");
+  }
+  if (UI.sel[kind] >= 0) {
+    if (kind === "ligand") {
+      html.push(mark("ring", THEME_COLORS.accent, "같은 sphere 클러스터"));
+      html.push(mark("square", THEME_COLORS.accent2, "같은 scaffold 클러스터"));
+    } else {
+      html.push(mark("ring", THEME_COLORS.accent, "같은 30 % 클러스터"));
+      html.push(mark("square", THEME_COLORS.accent2, "같은 그룹"));
+      html.push(mark("cross", THEME_COLORS.warning, "같은 등록번호"));
+    }
+  }
+  el.innerHTML = html.join("");
+}
+
+function sw(color, label) {
+  return '<span><i class="sw" style="background:' + color + '" aria-hidden="true"></i>' + esc(label) + "</span>";
+}
+
+function bkBtn(bk, color, label, on) {
+  return '<button type="button" class="bk" data-bk="' + esc(bk) +
+    '" aria-pressed="' + (on ? "true" : "false") + '">' +
+    '<i class="sw" style="background:' + color + '" aria-hidden="true"></i>' +
+    esc(label) + "</button>";
+}
+
+function mark(shape, color, label) {
+  var inner;
+  if (shape === "ring") {
+    inner = '<circle cx="8" cy="8" r="6" fill="none" stroke="' + color + '" stroke-width="2"></circle>';
+  } else if (shape === "square") {
+    inner = '<rect x="2" y="2" width="12" height="12" fill="none" stroke="' + color + '" stroke-width="2"></rect>';
+  } else {
+    inner = '<path d="M2 2 L14 14 M14 2 L2 14" fill="none" stroke="' + color + '" stroke-width="2"></path>';
+  }
+  return '<span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">' + inner + "</svg>" + esc(label) + "</span>";
+}
+
+/* ------------------------------------------------------------------ 집기와 고르기 */
+
+function pick(kind, mx, my) {
+  var st = VIEW[kind], n = DATA[kind].nodes.length, i;
+  var best = -1, bd = 14 * 14;
+  for (i = 0; i < n; i++) {
+    if (!st.vis[i]) { continue; }
+    var dx = st.sx[i] - mx, dy = st.sy[i] - my;
+    var d2 = dx * dx + dy * dy;
+    if (d2 < bd) { bd = d2; best = i; }
+  }
+  return best;
+}
+
+function selectNode(kind, i, opts) {
+  UI.sel[kind] = i;
+  invalidate(kind);
+  if (i >= 0 && opts && opts.center) { centerOn(kind, i); }
+  paint(kind);
+  renderLegend(kind);
+  renderDetail(kind);
+}
+
+function clearSelection() {
+  UI.sel[UI.tab] = -1;
+  if (UI.tab === "protein") { UI.merged = ""; renderMergedDetail(); }
+  invalidate(UI.tab);
+  paint(UI.tab);
+  renderLegend(UI.tab);
+  renderDetail(UI.tab);
+  closeMenu();
+}
+
+function centerOn(kind, i) {
+  var st = VIEW[kind], co = IDX[kind].co[UI.emb[kind]];
+  st.cx = co[i * 2];
+  st.cy = co[i * 2 + 1];
+  if (st.k < st.k0 * 3) { st.k = st.k0 * 3; }
+  st.dirty = true;
+}
+
+/* ------------------------------------------------------------------ 상세 칸 */
+
+function splitBadge(v) {
+  var cls = v === "train" ? "train" : v === "cal" ? "cal" : v === "test" ? "test" : v === "mixed" ? "mixed" : "none";
+  return '<span class="badge ' + cls + '">' + esc(v ? v : "값 없음") + "</span>";
+}
+
+function flagsHtml(fl) {
+  var parts = String(fl || "").split(/[;|]/).filter(function (s) { return s.length > 0; });
+  if (!parts.length) { return '<span style="color:var(--text-secondary)">없습니다</span>'; }
+  return parts.map(function (f) { return '<span class="flag">' + esc(f) + "</span>"; }).join("");
+}
+
+function splitRows(kind, nd, idx) {
+  var names = DATA[kind].split_names, out = "", i;
+  if (kind === "ligand" && DATA.ligand.method_splits && idx !== undefined) {
+    var ms = DATA.ligand.method_splits[ligMethod()];
+    if (ms) {
+      out += "<dt>" + esc((DATA.ligand.method_split_name || "05g") + " · " +
+        methodLabel(ligMethod())) + "</dt><dd>" + splitBadge(ms[idx]) + "</dd>";
+    }
+  }
+  for (i = 0; i < names.length; i++) {
+    out += "<dt>" + esc(names[i]) + "</dt><dd>" + splitBadge(nd.sp[i]) + "</dd>";
+  }
+  return out;
+}
+
+function renderDetail(kind) {
+  if (kind === "ligand") { renderLigDetail(); } else { renderProDetail(); }
+}
+
+function renderLigDetail() {
+  var box = $("lig-detail-body"), i = UI.sel.ligand, d = DATA.ligand, ix = IDX.ligand;
+  if (i < 0 || !d) {
+    $("lig-detail-title").textContent = "선택한 것이 없습니다";
+    $("lig-detail-sub").textContent = "점을 누르거나 찾기 상자에서 고르십시오.";
+    $("lig-molbox").setAttribute("hidden", "");
+    $("lig-smiles").setAttribute("hidden", "");
+    $("mol-canvas-summary").textContent = "구조 그림 칸입니다. 고른 리간드가 없으면 비어 있습니다.";
+    box.innerHTML = "";
+    return;
+  }
+  var nd = d.nodes[i];
+  var leaderKey = d.cluster_leader[nd.sc] || "";
+  var isLeader = leaderKey !== "" && leaderKey === nd.k;
+  var leaderIdx = ix.byKey[leaderKey];
+  var inSample = Object.prototype.hasOwnProperty.call(ix.byKey, leaderKey);
+  var sameCluster = methodIndex(ligMethod())[ligClusterKey(i)] || [];
+  var clusterPts = sameCluster.length;
+  var scafPts = (ix.secondary[nd.sf] || []).length;
+
+  var leaderCell;
+  if (isLeader) {
+    leaderCell = "이 분자입니다";
+  } else if (inSample) {
+    leaderCell = '<button type="button" class="btn" style="padding:.1rem .4rem;font-size:.82rem" data-jump="' +
+      leaderIdx + '">' + esc(leaderKey) + "</button>";
+  } else {
+    leaderCell = "<code>" + esc(leaderKey || "없습니다") + "</code> <span style=\"color:var(--text-secondary)\">(표본에 없습니다)</span>";
+  }
+  var simCell = (nd.sim === null || nd.sim === undefined)
+    ? "값 없음"
+    : Number(nd.sim).toFixed(4) + (isLeader ? " (자기 자신)" : "");
+
+  $("lig-detail-title").textContent = nd.k;
+  $("lig-detail-sub").textContent = "측정 " + fmt(nd.n) + " 건. sphere 클러스터 " + nd.sc +
+    " (전수 크기 " + fmt(nd.csz) + " 개, 표본 안 " + fmt(clusterPts) + " 점).";
+  $("lig-molbox").removeAttribute("hidden");
+  $("lig-smiles").textContent = nd.s;
+  $("lig-smiles").removeAttribute("hidden");
+  $("mol-canvas-summary").textContent =
+    "위 그림은 고른 리간드의 구조입니다. 구조를 글자로 적으면 SMILES 는 " + nd.s + " 입니다.";
+
+  var html = [];
+  html.push('<dl class="kv">');
+  html.push("<dt>InChIKey</dt><dd><code>" + esc(nd.k) + "</code></dd>");
+  html.push("<dt>측정 수</dt><dd>" + fmt(nd.n) + "</dd>");
+  html.push("<dt>sphere 클러스터</dt><dd><code>" + esc(nd.sc) + "</code></dd>");
+  html.push("<dt>클러스터 크기 (전수)</dt><dd>" + fmt(nd.csz) + "</dd>");
+  html.push("<dt>클러스터 점 (표본)</dt><dd>" + fmt(clusterPts) + "</dd>");
+  html.push("<dt>클러스터 리더</dt><dd>" + leaderCell + "</dd>");
+  html.push("<dt>리더와의 Tanimoto</dt><dd>" + simCell + "</dd>");
+  html.push("<dt>scaffold 클러스터</dt><dd><code>" + esc(nd.sf) + "</code></dd>");
+  html.push("<dt>scaffold 크기 (전수)</dt><dd>" + fmt(nd.fsz) + "</dd>");
+  html.push("<dt>scaffold 점 (표본)</dt><dd>" + fmt(scafPts) + "</dd>");
+  html.push("<dt>scaffold SMILES</dt><dd><code>" + esc(nd.scaf_smi || "없습니다") + "</code></dd>");
+  html.push("<dt>플래그</dt><dd>" + flagsHtml(nd.fl) + "</dd>");
+  html.push(splitRows("ligand", nd, i));
+  html.push("</dl>");
+
+  if (nd.ld === 1 && !isLeader) {
+    html.push('<div class="callout"><code>is_leader</code> 가 1 입니다. 이것은 리더와 Tanimoto 가 1.0 이라는 뜻입니다. 지문이 같은 입체 이성질체가 여기에 들어갑니다. 이 클러스터의 리더 본인은 위에 적은 InChIKey 입니다.</div>');
+  }
+
+  html.push('<h4 style="margin-top:1rem">같은 클러스터 ' +
+    (ligMethod() === "ours" ? "(sphere 0.60)" : "(" + esc(methodLabel(ligMethod())) + ")") +
+    " (표본 안 " + fmt(clusterPts) + " 점)</h4>");
+  html.push(companionList("ligand", sameCluster, i));
+  html.push('<h4 style="margin-top:.8rem">같은 scaffold 클러스터 (표본 안 ' + fmt(scafPts) + ' 점)</h4>');
+  html.push(companionList("ligand", ix.secondary[nd.sf] || [], i));
+
+  box.innerHTML = html.join("");
+  wireJumps(box, "ligand");
+  renderMolecule(nd.s);
+}
+
+function renderProDetail() {
+  var box = $("pro-detail"), i = UI.sel.protein, d = DATA.protein, ix = IDX.protein;
+  if (i < 0 || !d) {
+    box.innerHTML = '<h3 id="pro-detail-title">선택한 것이 없습니다</h3>' +
+      '<p class="sub">점을 누르거나 찾기 상자에서 고르십시오.</p>';
+    return;
+  }
+  var nd = d.nodes[i];
+  var accs = nd.acc || [];
+  var clusterPts = (ix.primary[nd.c30] || []).length;
+  var groupPts = (ix.secondary[nd.gr] || []).length;
+  var accIdx = {}, t, u;
+  for (t = 0; t < accs.length; t++) {
+    var lst = ix.tertiary[accs[t]] || [];
+    for (u = 0; u < lst.length; u++) { accIdx[lst[u]] = 1; }
+  }
+  var accList = Object.keys(accIdx).map(function (s) { return s | 0; });
+  accList.sort(function (a, b) { return a - b; });
+
+  var merged = d.groups_that_merged_clusters[nd.gr];
+  var html = [];
+  html.push('<h3 id="pro-detail-title">' + esc(nd.nm || nd.k) + "</h3>");
+  html.push('<p class="sub"><code>' + esc(nd.k) + "</code> · " + fmt(nd.len) + " 잔기 · 측정 " + fmt(nd.n) + " 건" +
+    (nd.org ? " · " + esc(nd.org) : "") + "</p>");
+  html.push('<dl class="kv">');
+  html.push("<dt>이름 보기</dt><dd>" + esc(nd.nm || "없습니다") + "</dd>");
+  html.push("<dt>protein_id</dt><dd><code>" + esc(nd.k) + "</code></dd>");
+  html.push("<dt>서열 길이</dt><dd>" + fmt(nd.len) + "</dd>");
+  html.push("<dt>생물종</dt><dd>" + esc(nd.org || "없습니다") + "</dd>");
+  html.push("<dt>측정 수</dt><dd>" + fmt(nd.n) + "</dd>");
+  html.push("<dt>UniProt 등록번호</dt><dd>" + (accs.length
+    ? accs.map(function (a) { return "<code>" + esc(a) + "</code>"; }).join(", ")
+    : '<span style="color:var(--text-secondary)">없습니다</span>') + "</dd>");
+  html.push("<dt>30 % 클러스터</dt><dd><code>" + esc(nd.c30) + "</code></dd>");
+  html.push("<dt>클러스터 크기</dt><dd>" + fmt(nd.csz) + "</dd>");
+  html.push("<dt>50 % 클러스터</dt><dd><code>" + esc(nd.c50) + "</code></dd>");
+  html.push("<dt>그룹</dt><dd><code>" + esc(nd.gr) + "</code></dd>");
+  html.push("<dt>그룹 크기</dt><dd>" + fmt(nd.gsz) + "</dd>");
+  html.push("<dt>플래그</dt><dd>" + flagsHtml(nd.fl) + "</dd>");
+  html.push(splitRows("protein", nd));
+  html.push("</dl>");
+
+  if (merged) {
+    html.push('<div class="callout">이 그룹은 30 % 클러스터 ' + fmt(merged.length) +
+      " 개를 품었습니다. 같은 단백질의 조각이 클러스터 여러 개로 갈렸다는 뜻입니다. 클러스터 번호는 " +
+      merged.map(function (c) { return "<code>" + esc(c) + "</code>"; }).join(", ") + " 입니다." +
+      ' <button type="button" class="btn" style="padding:.1rem .45rem;font-size:.82rem" data-group="' +
+      esc(nd.gr) + '">이 그룹만 보기</button></div>');
+  }
+
+  html.push('<h4 style="margin-top:1rem">같은 30 % 클러스터 (' + fmt(clusterPts) + " 점)</h4>");
+  html.push(companionList("protein", ix.primary[nd.c30] || [], i));
+  html.push('<h4 style="margin-top:.8rem">같은 그룹 (' + fmt(groupPts) + " 점)</h4>");
+  html.push(companionList("protein", ix.secondary[nd.gr] || [], i));
+  html.push('<h4 style="margin-top:.8rem">같은 등록번호 (' + fmt(accList.length) + " 점)</h4>");
+  if (!accs.length) {
+    html.push('<p class="note">등록번호가 없습니다. 이 서열은 등록번호로 합쳐지지 않습니다.</p>');
+  }
+  html.push(companionList("protein", accList, i));
+
+  box.innerHTML = html.join("");
+  wireJumps(box, "protein");
+}
+
+function companionList(kind, idxs, selfIdx) {
+  var d = DATA[kind], cap = 200, out = [], i;
+  if (!idxs.length) { return '<p class="note">표본 안에 다른 것이 없습니다.</p>'; }
+  var show = idxs.slice(0, cap);
+  out.push('<ul class="linklist">');
+  for (i = 0; i < show.length; i++) {
+    var j = show[i], nd = d.nodes[j];
+    var label, meta;
+    if (kind === "ligand") {
+      label = nd.k;
+      meta = "측정 " + fmt(nd.n) + " · " + nd.sc + " · " + nd.sf +
+        (d.cluster_leader[nd.sc] === nd.k ? " · 리더" : "") +
+        " · Tanimoto " + (nd.sim === null || nd.sim === undefined ? "-" : Number(nd.sim).toFixed(3));
+    } else {
+      label = nd.nm || nd.k;
+      meta = fmt(nd.len) + " 잔기 · 측정 " + fmt(nd.n) + " · " + nd.c30 + " · " + nd.gr +
+        ((nd.acc && nd.acc.length) ? " · " + nd.acc.join(" ") : "");
+    }
+    out.push('<li><button type="button" data-jump="' + j + '"' +
+      (j === selfIdx ? ' aria-current="true"' : "") + ">" + esc(label) +
+      '<br><span class="meta">' + esc(meta) + "</span></button></li>");
+  }
+  out.push("</ul>");
+  if (idxs.length > cap) {
+    out.push('<p class="note">위에 ' + fmt(cap) + " 개만 적었습니다. 모두 " + fmt(idxs.length) + " 점입니다.</p>");
+  }
+  return out.join("");
+}
+
+function wireJumps(box, kind) {
+  var btns = box.querySelectorAll("[data-jump]"), i;
+  for (i = 0; i < btns.length; i++) { btns[i].addEventListener("click", makeJump(kind, btns[i])); }
+  var gb = box.querySelectorAll("[data-group]");
+  for (i = 0; i < gb.length; i++) { gb[i].addEventListener("click", makeGroupPick(gb[i])); }
+}
+
+function makeJump(kind, btn) {
+  return function () { selectNode(kind, parseInt(btn.getAttribute("data-jump"), 10), {center: true}); };
+}
+
+function makeGroupPick(btn) {
+  return function () { selectMergedGroup(btn.getAttribute("data-group")); };
+}
+
+/* ------------------------------------------------------------------ 분자 그림 */
+
+function renderMolecule(smiles) {
+  var cv = $("mol-canvas");
+  if (!cv) { return; }
+  var lib = window.SmilesDrawer || window.SmiDrawer;
+  if (!lib) {
+    molFallback(cv, "구조 그림을 그리는 라이브러리를 읽지 못했습니다. 아래 SMILES 글자를 쓰십시오.");
+    return;
+  }
+  try {
+    var theme = isDark() ? "dark" : "light";
+    if (window.SmilesDrawer && window.SmilesDrawer.Drawer && window.SmilesDrawer.parse) {
+      if (!MOL_DRAWER) {
+        MOL_DRAWER = new window.SmilesDrawer.Drawer({width: 440, height: 260, bondThickness: 1.1, padding: 14});
+      }
+      window.SmilesDrawer.parse(smiles, function (tree) {
+        try {
+          MOL_DRAWER.draw(tree, cv, theme, false);
+        } catch (e2) {
+          molFallback(cv, "구조를 그리지 못했습니다. 아래 SMILES 글자를 쓰십시오.");
+        }
+      }, function () {
+        molFallback(cv, "이 SMILES 를 해석하지 못했습니다. 아래 글자를 쓰십시오.");
+      });
+      return;
+    }
+    if (window.SmiDrawer) {
+      var sd = new window.SmiDrawer({width: 440, height: 260});
+      sd.draw(smiles, cv, theme);
+      return;
+    }
+    molFallback(cv, "구조 그림을 그릴 수 없습니다. 아래 SMILES 글자를 쓰십시오.");
+  } catch (e) {
+    molFallback(cv, "구조 그림을 그릴 수 없습니다. 아래 SMILES 글자를 쓰십시오.");
+  }
+}
+
+function molFallback(cv, msg) {
+  var ctx = cv.getContext("2d");
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.fillStyle = THEME_COLORS.textSec || "#999999";
+  ctx.font = "13px Inter, 'Noto Sans KR', sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(msg, cv.width / 2, cv.height / 2);
+}
+
+/* ------------------------------------------------------------------ 찾기 */
+
+function hideResults(kind) {
+  var el = $(prefix(kind) + "-results");
+  if (el) { el.setAttribute("hidden", ""); el.innerHTML = ""; }
+}
+
+function doSearch(kind) {
+  var q = $(prefix(kind) + "-search").value.trim().toUpperCase();
+  var el = $(prefix(kind) + "-results");
+  if (q.length < 2 || !DATA[kind]) { hideResults(kind); return; }
+  var d = DATA[kind], n = d.nodes.length, hits = [], i;
+  for (i = 0; i < n && hits.length < 40; i++) {
+    var nd = d.nodes[i], hay;
+    if (kind === "ligand") {
+      hay = nd.k + " " + nd.sc + " " + nd.sf;
+    } else {
+      hay = nd.k + " " + nd.nm + " " + (nd.acc || []).join(" ") + " " + nd.c30 + " " + nd.c50 + " " + nd.gr + " " + nd.org;
+    }
+    if (hay.toUpperCase().indexOf(q) >= 0) { hits.push(i); }
+  }
+  if (!hits.length) {
+    el.innerHTML = '<li><button type="button" disabled>맞는 것이 없습니다.</button></li>';
+    el.removeAttribute("hidden");
+    return;
+  }
+  var out = [];
+  for (i = 0; i < hits.length; i++) {
+    var j = hits[i], m = d.nodes[j], lab, sub;
+    if (kind === "ligand") {
+      lab = m.k;
+      sub = m.sc + " · " + m.sf + " · 측정 " + fmt(m.n);
+    } else {
+      lab = m.nm || m.k;
+      sub = (m.acc || []).join(" ") + " · " + m.c30 + " · " + fmt(m.len) + " 잔기";
+    }
+    out.push('<li><button type="button" data-hit="' + j + '">' + esc(lab) +
+      '<br><span class="meta" style="color:var(--text-secondary);font-size:.78rem">' + esc(sub) + "</span></button></li>");
+  }
+  el.innerHTML = out.join("");
+  el.removeAttribute("hidden");
+  var btns = el.querySelectorAll("[data-hit]");
+  for (i = 0; i < btns.length; i++) { btns[i].addEventListener("click", makeHit(kind, btns[i])); }
+}
+
+function makeHit(kind, btn) {
+  return function () {
+    selectNode(kind, parseInt(btn.getAttribute("data-hit"), 10), {center: true});
+    hideResults(kind);
+  };
+}
+
+/* ------------------------------------------------------------------ 합쳐진 그룹 */
+
+function renderMergedList(filter) {
+  var d = DATA.protein;
+  if (!d) { return; }
+  var g = d.groups_that_merged_clusters;
+  var keys = Object.keys(g);
+  var f = String(filter || "").trim().toUpperCase();
+  var rows = [], i;
+  for (i = 0; i < keys.length; i++) {
+    var gid = keys[i];
+    var mem = d.group_members[gid] || [];
+    var accSet = {}, t, u;
+    for (t = 0; t < mem.length; t++) {
+      var a = d.nodes[mem[t]].acc || [];
+      for (u = 0; u < a.length; u++) { accSet[a[u]] = 1; }
+    }
+    var accs = Object.keys(accSet);
+    var name = mem.length ? (d.nodes[mem[0]].nm || "") : "";
+    var hay = (gid + " " + accs.join(" ") + " " + name).toUpperCase();
+    if (f && hay.indexOf(f) < 0) { continue; }
+    rows.push({id: gid, nc: g[gid].length, nm: mem.length, accs: accs, name: name});
+  }
+  rows.sort(function (a, b) { return b.nc - a.nc || b.nm - a.nm; });
+  var out = [];
+  for (i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    out.push('<li><button type="button" data-group="' + esc(r.id) + '"' +
+      (UI.merged === r.id ? ' aria-current="true"' : "") + "><code>" + esc(r.id) + "</code> · 클러스터 " +
+      fmt(r.nc) + " 개 · 서열 " + fmt(r.nm) + " 개" +
+      '<br><span class="meta">' + esc(r.name) + " · 등록번호 " + fmt(r.accs.length) + " 개: " +
+      esc(r.accs.slice(0, 8).join(" ")) + (r.accs.length > 8 ? " 외 " + fmt(r.accs.length - 8) + " 개" : "") +
+      "</span></button></li>");
+  }
+  var el = $("merged-list");
+  el.innerHTML = out.length ? out.join("") : '<li><button type="button" disabled>맞는 그룹이 없습니다.</button></li>';
+  var btns = el.querySelectorAll("[data-group]");
+  for (i = 0; i < btns.length; i++) { btns[i].addEventListener("click", makeGroupPick(btns[i])); }
+}
+
+function selectMergedGroup(gid) {
+  UI.merged = gid;
+  setTab("protein");
+  var d = DATA.protein;
+  var mem = (d.group_members[gid] || []).slice(0);
+  if (mem.length) {
+    mem.sort(function (a, b) { return d.nodes[b].n - d.nodes[a].n; });
+    UI.sel.protein = mem[0];
+  }
+  var box = $("merged-box");
+  box.removeAttribute("hidden");
+  $("pro-merged-toggle").setAttribute("aria-expanded", "true");
+  fitGroup(mem);
+  invalidate("protein");
+  paint("protein");
+  renderLegend("protein");
+  renderDetail("protein");
+  renderMergedDetail();
+  renderMergedList($("merged-filter").value);
+}
+
+function fitGroup(mem) {
+  if (!mem.length) { return; }
+  var st = VIEW.protein, co = IDX.protein.co[UI.emb.protein], i;
+  var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (i = 0; i < mem.length; i++) {
+    var x = co[mem[i] * 2], y = co[mem[i] * 2 + 1];
+    if (x < x0) { x0 = x; }
+    if (x > x1) { x1 = x; }
+    if (y < y0) { y0 = y; }
+    if (y > y1) { y1 = y; }
+  }
+  var cv = canvasOf("protein"), W = cv.width / DPR, H = cv.height / DPR;
+  var padx = Math.max(0.4, (x1 - x0) * 0.25), pady = Math.max(0.4, (y1 - y0) * 0.25);
+  var kx = W / ((x1 - x0) + 2 * padx), ky = H / ((y1 - y0) + 2 * pady);
+  st.k = clamp(Math.min(kx, ky), st.k0 * 0.5, st.k0 * 60);
+  st.cx = (x0 + x1) / 2;
+  st.cy = (y0 + y1) / 2;
+  st.dirty = true;
+}
+
+function renderMergedDetail() {
+  var el = $("merged-detail"), d = DATA.protein;
+  if (!UI.merged || !d) { el.innerHTML = ""; return; }
+  var gid = UI.merged;
+  var cl = d.groups_that_merged_clusters[gid] || [];
+  var mem = d.group_members[gid] || [];
+  var byCluster = {}, accSet = {}, i, t;
+  for (i = 0; i < mem.length; i++) {
+    var nd = d.nodes[mem[i]];
+    if (!byCluster[nd.c30]) { byCluster[nd.c30] = []; }
+    byCluster[nd.c30].push(mem[i]);
+    var a = nd.acc || [];
+    for (t = 0; t < a.length; t++) { accSet[a[t]] = 1; }
+  }
+  var accs = Object.keys(accSet).sort();
+  var rows = [];
+  rows.push('<div class="callout good"><p style="margin:0 0 .4rem"><code>' + esc(gid) +
+    "</code> 는 30 % 클러스터 " + fmt(cl.length) + " 개와 서열 " + fmt(mem.length) +
+    " 개와 등록번호 " + fmt(accs.length) + " 개를 품습니다. 지금 이 그룹의 구성원만 클러스터별 색으로 칠합니다.</p>");
+  rows.push('<p style="margin:0 0 .4rem">등록번호: ' +
+    accs.map(function (a) { return "<code>" + esc(a) + "</code>"; }).join(" ") + "</p>");
+  rows.push('<div class="tablescroll"><table><caption class="sr-only">그룹이 품은 30 % 클러스터마다 서열 수와 색입니다.</caption>' +
+    "<thead><tr><th scope=\"col\">색</th><th scope=\"col\">30 % 클러스터</th><th scope=\"col\">서열 수</th><th scope=\"col\">이름 보기</th></tr></thead><tbody>");
+  var cks = Object.keys(byCluster);
+  cks.sort(function (a, b) { return byCluster[b].length - byCluster[a].length; });
+  for (i = 0; i < cks.length; i++) {
+    var c = cks[i], lst = byCluster[c];
+    rows.push("<tr><td><i class=\"sw\" style=\"background:" + clusterColor(c) + "\" aria-hidden=\"true\"></i></td>" +
+      "<td><code>" + esc(c) + "</code></td><td>" + fmt(lst.length) + "</td><td>" +
+      esc(d.nodes[lst[0]].nm || d.nodes[lst[0]].k) + "</td></tr>");
+  }
+  rows.push("</tbody></table></div>");
+  var absorbedOnly = [];
+  for (i = 0; i < cl.length; i++) {
+    if (!byCluster[cl[i]]) { absorbedOnly.push(cl[i]); }
+  }
+  if (absorbedOnly.length) {
+    rows.push('<p class="note">아래 클러스터는 이 그룹에 속하지만 좌표 표에는 없습니다: ' +
+      absorbedOnly.map(function (c) { return "<code>" + esc(c) + "</code>"; }).join(", ") + "</p>");
+  }
+  rows.push("</div>");
+  el.innerHTML = rows.join("");
+}
+
+/* ------------------------------------------------------------------ 탭과 조작 */
+
+function setTab(kind) {
+  UI.tab = kind;
+  var pairs = [["ligand", "tab-ligand", "panel-ligand"], ["protein", "tab-protein", "panel-protein"]], i;
+  for (i = 0; i < pairs.length; i++) {
+    var on = pairs[i][0] === kind;
+    $(pairs[i][1]).setAttribute("aria-selected", on ? "true" : "false");
+    if (on) { $(pairs[i][2]).removeAttribute("hidden"); } else { $(pairs[i][2]).setAttribute("hidden", ""); }
+  }
+  if (DATA[kind]) {
+    sizeCanvas(kind);
+    if (VIEW[kind].k0 === VIEW[kind].k) { fitView(kind); }
+    invalidate(kind);
+    paint(kind);
+    renderLegend(kind);
+  }
+}
+
+function resetView() {
+  if (!DATA[UI.tab]) { return; }
+  fitView(UI.tab);
+  paint(UI.tab);
+  closeMenu();
+}
+
+function onWheel(kind, ev) {
+  if (!DATA[kind]) { return; }
+  ev.preventDefault();
+  var st = VIEW[kind], cv = canvasOf(kind), rect = cv.getBoundingClientRect();
+  var mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
+  var W = rect.width, H = rect.height;
+  var dy = ev.deltaMode === 1 ? ev.deltaY * 16 : (ev.deltaMode === 2 ? ev.deltaY * 100 : ev.deltaY);
+  var f = Math.pow(1.0018, -dy);
+  zoomAt(kind, mx, my, W, H, f);
+  paint(kind);
+}
+
+function zoomAt(kind, mx, my, W, H, f) {
+  var st = VIEW[kind];
+  var wx = st.cx + (mx - W / 2) / st.k;
+  var wy = st.cy - (my - H / 2) / st.k;
+  var nk = clamp(st.k * f, st.k0 * 0.2, st.k0 * 600);
+  st.k = nk;
+  st.cx = wx - (mx - W / 2) / nk;
+  st.cy = wy + (my - H / 2) / nk;
+  st.dirty = true;
+}
+
+function onDown(kind, ev) {
+  if (!DATA[kind]) { return; }
+  var cv = canvasOf(kind), rect = cv.getBoundingClientRect();
+  VIEW[kind].drag = {x: ev.clientX, y: ev.clientY, moved: 0, cx: VIEW[kind].cx, cy: VIEW[kind].cy,
+    mx: ev.clientX - rect.left, my: ev.clientY - rect.top};
+  cv.style.cursor = "grabbing";
+}
+
+function onMove(kind, ev) {
+  if (!DATA[kind]) { return; }
+  var st = VIEW[kind], cv = canvasOf(kind), rect = cv.getBoundingClientRect();
+  var mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
+  if (st.drag) {
+    var dx = ev.clientX - st.drag.x, dy = ev.clientY - st.drag.y;
+    st.drag.moved = Math.max(st.drag.moved, Math.abs(dx) + Math.abs(dy));
+    st.cx = st.drag.cx - dx / st.k;
+    st.cy = st.drag.cy + dy / st.k;
+    st.dirty = true;
+    tipOf(kind).setAttribute("hidden", "");
+    paint(kind);
+    return;
+  }
+  var h = pick(kind, mx, my);
+  if (h !== UI.hover[kind]) {
+    UI.hover[kind] = h;
+    paint(kind);
+  }
+  var tip = tipOf(kind);
+  if (h >= 0) {
+    var nd = DATA[kind].nodes[h];
+    tip.innerHTML = kind === "ligand"
+      ? "<strong>" + esc(nd.k) + "</strong><br>" + esc(ligClusterKey(h)) + " · 측정 " + fmt(nd.n) + " · " + esc(splitValueOf("ligand", h) || "값 없음")
+      : "<strong>" + esc(nd.nm || nd.k) + "</strong><br>" + esc(nd.c30) + " · " + fmt(nd.len) + " 잔기 · " + esc(splitValueOf("protein", h) || "값 없음");
+    tip.style.left = clamp(mx + 14, 4, rect.width - 220) + "px";
+    tip.style.top = clamp(my + 14, 4, rect.height - 60) + "px";
+    tip.removeAttribute("hidden");
+  } else {
+    tip.setAttribute("hidden", "");
+  }
+}
+
+function onUp(kind, ev) {
+  if (!DATA[kind]) { return; }
+  var st = VIEW[kind], cv = canvasOf(kind);
+  cv.style.cursor = "crosshair";
+  if (!st.drag) { return; }
+  var moved = st.drag.moved;
+  var mx = st.drag.mx, my = st.drag.my;
+  st.drag = null;
+  if (moved < 5) {
+    var rect = cv.getBoundingClientRect();
+    if (ev && ev.clientX !== undefined) {
+      mx = ev.clientX - rect.left;
+      my = ev.clientY - rect.top;
+    }
+    var i = pick(kind, mx, my);
+    if (i >= 0) { selectNode(kind, i, {}); } else { selectNode(kind, -1, {}); }
+  }
+}
+
+function onLeave(kind) {
+  UI.hover[kind] = -1;
+  tipOf(kind).setAttribute("hidden", "");
+  if (DATA[kind]) { paint(kind); }
+}
+
+function onKey(kind, ev) {
+  if (!DATA[kind]) { return; }
+  var st = VIEW[kind], step = 40, used = true;
+  var cv = canvasOf(kind), W = cv.width / DPR, H = cv.height / DPR;
+  if (ev.key === "ArrowLeft") { st.cx -= step / st.k; }
+  else if (ev.key === "ArrowRight") { st.cx += step / st.k; }
+  else if (ev.key === "ArrowUp") { st.cy += step / st.k; }
+  else if (ev.key === "ArrowDown") { st.cy -= step / st.k; }
+  else if (ev.key === "+" || ev.key === "=") { zoomAt(kind, W / 2, H / 2, W, H, 1.3); }
+  else if (ev.key === "-" || ev.key === "_") { zoomAt(kind, W / 2, H / 2, W, H, 1 / 1.3); }
+  else if (ev.key === "0") { fitView(kind); }
+  else { used = false; }
+  if (used) {
+    ev.preventDefault();
+    st.dirty = true;
+    paint(kind);
+  }
+}
+
+function onTouchStart(kind, ev) {
+  if (!DATA[kind]) { return; }
+  var st = VIEW[kind], cv = canvasOf(kind), rect = cv.getBoundingClientRect();
+  if (ev.touches.length === 1) {
+    st.drag = {x: ev.touches[0].clientX, y: ev.touches[0].clientY, moved: 0, cx: st.cx, cy: st.cy,
+      mx: ev.touches[0].clientX - rect.left, my: ev.touches[0].clientY - rect.top};
+    st.pinch = null;
+  } else if (ev.touches.length === 2) {
+    st.drag = null;
+    st.pinch = {d: touchDist(ev), cxr: rect.width / 2, cyr: rect.height / 2};
+  }
+}
+
+function touchDist(ev) {
+  var dx = ev.touches[0].clientX - ev.touches[1].clientX;
+  var dy = ev.touches[0].clientY - ev.touches[1].clientY;
+  return Math.sqrt(dx * dx + dy * dy) || 1;
+}
+
+function onTouchMove(kind, ev) {
+  if (!DATA[kind]) { return; }
+  var st = VIEW[kind], cv = canvasOf(kind), rect = cv.getBoundingClientRect();
+  if (ev.touches.length === 2 && st.pinch) {
+    ev.preventDefault();
+    var nd = touchDist(ev);
+    var mx = (ev.touches[0].clientX + ev.touches[1].clientX) / 2 - rect.left;
+    var my = (ev.touches[0].clientY + ev.touches[1].clientY) / 2 - rect.top;
+    zoomAt(kind, mx, my, rect.width, rect.height, nd / st.pinch.d);
+    st.pinch.d = nd;
+    paint(kind);
+    return;
+  }
+  if (ev.touches.length === 1 && st.drag) {
+    ev.preventDefault();
+    var dx = ev.touches[0].clientX - st.drag.x, dy = ev.touches[0].clientY - st.drag.y;
+    st.drag.moved = Math.max(st.drag.moved, Math.abs(dx) + Math.abs(dy));
+    st.cx = st.drag.cx - dx / st.k;
+    st.cy = st.drag.cy + dy / st.k;
+    st.dirty = true;
+    paint(kind);
+  }
+}
+
+function onTouchEnd(kind, ev) {
+  if (!DATA[kind]) { return; }
+  var st = VIEW[kind];
+  st.pinch = null;
+  if (st.drag) {
+    var moved = st.drag.moved, mx = st.drag.mx, my = st.drag.my;
+    st.drag = null;
+    if (moved < 7) {
+      var i = pick(kind, mx, my);
+      if (i >= 0) { selectNode(kind, i, {}); }
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ 배선 */
+
+function wireTab(kind) {
+  var p = prefix(kind), cv = canvasOf(kind);
+  cv.addEventListener("wheel", makeWheel(kind), {passive: false});
+  cv.addEventListener("mousedown", makeEv(kind, onDown));
+  cv.addEventListener("mousemove", makeEv(kind, onMove));
+  window.addEventListener("mouseup", makeEv(kind, onUp));
+  cv.addEventListener("mouseleave", makeLeave(kind));
+  cv.addEventListener("keydown", makeEv(kind, onKey));
+  cv.addEventListener("touchstart", makeEv(kind, onTouchStart), {passive: false});
+  cv.addEventListener("touchmove", makeEv(kind, onTouchMove), {passive: false});
+  cv.addEventListener("touchend", makeEv(kind, onTouchEnd));
+
+  $(p + "-emb").addEventListener("change", makeEmb(kind));
+  $(p + "-color").addEventListener("change", makeColor(kind));
+  $(p + "-split").addEventListener("change", makeSplit(kind));
+  $(p + "-fit").addEventListener("click", makeFit(kind));
+  $(p + "-legend").addEventListener("click", makeBucket(kind));
+  if (kind === "ligand") {
+    $(p + "-method").addEventListener("change", makeMethod(kind));
+  }
+  $(p + "-search").addEventListener("input", makeSearch(kind));
+}
+
+function makeWheel(kind) { return function (ev) { onWheel(kind, ev); }; }
+function makeEv(kind, fn) { return function (ev) { fn(kind, ev); }; }
+function makeLeave(kind) { return function () { onLeave(kind); }; }
+
+function makeEmb(kind) {
+  return function (ev) {
+    UI.emb[kind] = ev.target.value;
+    fitView(kind);
+    paint(kind);
+    renderLegend(kind);
+  };
+}
+
+function makeBucket(kind) {
+  return function (ev) {
+    var b = ev.target.closest ? ev.target.closest("button.bk") : null;
+    if (!b) { return; }
+    var bk = b.getAttribute("data-bk");
+    UI.bucket[kind] = (UI.bucket[kind] === bk) ? "" : bk;
+    invalidate(kind);
+    paint(kind);
+    renderLegend(kind);
+  };
+}
+
+function makeMethod(kind) {
+  return function (ev) {
+    UI.method[kind] = ev.target.value;
+    /* 파이프라인 분할은 클러스터 방법과 무관합니다. 대안 방법을 골랐는데 색 기준이
+       분할이면 아무것도 안 바뀝니다. 그래서 05g 분할로 옮겨 줍니다. */
+    if (kind === "ligand" && UI.color.ligand === "split" &&
+        UI.method.ligand !== "ours" && UI.split.ligand !== MSPLIT) {
+      UI.split.ligand = MSPLIT;
+      $("lig-split").value = String(MSPLIT);
+    }
+    /* 클러스터를 바꾸면 동반자 집합이 달라지므로 바닥 그림을 다시 그립니다. */
+    invalidate(kind);
+    paint(kind);
+    renderLegend(kind);
+    if (UI.sel[kind] >= 0) { selectNode(kind, UI.sel[kind], {}); }
+  };
+}
+
+function makeColor(kind) {
+  return function (ev) {
+    UI.color[kind] = ev.target.value;
+    if (UI.color[kind] !== "split") { UI.bucket[kind] = ""; }
+    invalidate(kind);
+    paint(kind);
+    renderLegend(kind);
+  };
+}
+
+function makeSplit(kind) {
+  return function (ev) {
+    UI.split[kind] = parseInt(ev.target.value, 10) || 0;
+    if (UI.color[kind] !== "split") {
+      UI.color[kind] = "split";
+      $(prefix(kind) + "-color").value = "split";
+    }
+    invalidate(kind);
+    paint(kind);
+    renderLegend(kind);
+  };
+}
+
+function makeFit(kind) {
+  return function () { fitView(kind); paint(kind); };
+}
+
+function makeSearch(kind) {
+  return function () {
+    window.clearTimeout(SEARCH_TIMER[kind]);
+    SEARCH_TIMER[kind] = window.setTimeout(function () { doSearch(kind); }, 160);
+  };
+}
+
+function wire() {
+  $("tab-ligand").addEventListener("click", function () { setTab("ligand"); });
+  $("tab-protein").addEventListener("click", function () { setTab("protein"); });
+  var tl = document.querySelector(".tablist");
+  tl.addEventListener("keydown", function (ev) {
+    if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") { return; }
+    ev.preventDefault();
+    setTab(UI.tab === "ligand" ? "protein" : "ligand");
+    $(UI.tab === "ligand" ? "tab-ligand" : "tab-protein").focus();
+  });
+  wireTab("ligand");
+  wireTab("protein");
+
+  $("pro-merged-toggle").addEventListener("click", function () {
+    var box = $("merged-box"), btn = $("pro-merged-toggle");
+    if (box.hasAttribute("hidden")) {
+      box.removeAttribute("hidden");
+      btn.setAttribute("aria-expanded", "true");
+    } else {
+      box.setAttribute("hidden", "");
+      btn.setAttribute("aria-expanded", "false");
+    }
+  });
+  $("merged-filter").addEventListener("input", function (ev) { renderMergedList(ev.target.value); });
+  $("merged-clear").addEventListener("click", function () {
+    UI.merged = "";
+    renderMergedDetail();
+    renderMergedList($("merged-filter").value);
+    invalidate("protein");
+    paint("protein");
+    renderLegend("protein");
+  });
+
+  window.addEventListener("resize", function () {
+    if (!DATA[UI.tab]) { return; }
+    sizeCanvas(UI.tab);
+    paint(UI.tab);
+  });
+}
+
+if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) {
+  document.documentElement.classList.remove("theme-dark");
+  document.documentElement.classList.add("theme-light");
+}
+readTheme();
+wire();
+setTab("ligand");
+boot();
+</script>
+</body>
+</html>

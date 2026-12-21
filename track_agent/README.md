@@ -1,12 +1,12 @@
-# Track: Agent (조건 B·C·D + 교란 감사)
+# Track: Agent (조건 B·C·D·E + 교란 감사)
 
 이 트랙은 두 가지를 담당합니다.
 
-1. **조건 B·C·D 실행** - 스토리 A(기권과 보정)의 LLM 측 데이터
+1. **조건 B·C·D·E 실행** - 스토리 A(기권과 보정)의 LLM 측 데이터
 2. **교란 감사 하네스** - 스토리 B(에이전트가 틀린 도구 출력을 걸러내는가), 2/1 워크숍 원고의 중심
 
 지표 정의는 [`EVALUATION.md`](../results/benchmark/EVALUATION.md) 6절을 따릅니다. 이 문서는
-조건 B·C·D 의 설계 근거를 다룹니다. **네 조건을 처음부터 돌리는 절차는
+조건 B·C·D·E 의 설계 근거를 다룹니다. **다섯 조건을 처음부터 돌리는 절차는
 [`docs/PIPELINE.md`](../docs/PIPELINE.md) 에 있습니다.**
 
 > `EVALUATION.md` 의 6절은 아직 "(예정)" 상태입니다. 본문 초안은
@@ -22,9 +22,17 @@
 | **B** | 없음 | 없음 (사후 임계값만) | 파라메트릭 지식만으로의 기준선 |
 | **C** | ToolUniverse MCP + 문헌 검색 | **없음** (설계된 대조군) | 도구가 성능과 신뢰도에 주는 영향 |
 | **D** | C와 동일 | **있음** (명시적) | 기권 옵션 제공이 실제로 도움이 되는가 |
+| **E** | D와 동일 | **있음** (명시적) | **구간 난이도를 숫자로 알려 주면 기권이 더 잘 조준되는가** |
 
 **C의 "기권 불가"는 버그가 아니라 대조군입니다.** C와 D의 유일한 차이가 기권 옵션이어야
 그 효과를 분리할 수 있습니다. 나머지는 프롬프트·도구·모델·호출 설정이 전부 동일해야 합니다.
+
+**E와 D의 유일한 차이도 하나입니다.** E의 프롬프트에는 보정 맥락 블록이 들어갑니다. 이
+화합물이 조건 A의 train 리간드에게 갖는 최대 Tanimoto, 그것이 몇 번째 신규성 구간인지,
+그리고 **조건 A가 그 구간에서 실제로 몇 퍼센트 틀렸는지**입니다. 값은 `--context` 가 준
+표에서 채우고, 한 칸이라도 비면 `render()` 가 `KeyError` 로 멈춥니다. 조용히 넘어가면
+`{novelty}` 가 글자 그대로 모델에게 가기 때문입니다. 절차는
+[`../docs/PIPELINE.md`](../docs/PIPELINE.md) 6 절의 "조건 E" 절에 있습니다.
 
 ---
 
@@ -70,7 +78,7 @@
 후보, 가격, 제약, 비용 추산은 `.scratch/condition-pipeline/issues/07-model-selection.md` 에
 모아 두었습니다. 권장안은 세 자리입니다.
 
-- **주 모델 1 종** - 전체 쿼리에 대해 B·C·D 모두 실행
+- **주 모델 1 종** - 전체 쿼리에 대해 B·C·D·E 모두 실행
 - **보조 모델 1 종** - 동일 프로토콜, 일반화 확인용
 - **오염 대조 모델 1 종 (조건 B 만)** - 로컬 open-weight. 상용 API 모델은 학습 cutoff 을
   검증할 수 없어 temporal split (경계 2025) 오른쪽이 "처음 보는 데이터" 라고 보장하지 못합니다.
@@ -122,13 +130,14 @@ common/                          # 조건 A 와 공유합니다
 
 | 파일 | 쓰는 곳 |
 | --- | --- |
-| `prompts/system_shared.txt` | **조건 B, C, D 전부.** system 메시지 |
+| `prompts/system_shared.txt` | **조건 B, C, D, E 전부.** system 메시지 |
 | `prompts/B_zeroshot.txt` | 조건 B. user 메시지 |
 | `prompts/C_agent.txt` | 조건 C. user 메시지 |
 | `prompts/D_agent_abstain.txt` | 조건 D. user 메시지 |
+| `prompts/E_agent_abstain_calibrated.txt` | 조건 E. user 메시지. 보정 맥락 칸 8 개를 `--context` 가 채웁니다 |
 | `prompts/perturbation_addon.txt` | 교란 감사 천장 조건에서 user 뒤에 덧붙임 |
 
-`load_prompts()` 가 조건에 상관없이 같은 `system_shared.txt` 를 읽으므로 세 조건의 system
+`load_prompts()` 가 조건에 상관없이 같은 `system_shared.txt` 를 읽으므로 네 조건의 system
 메시지는 **바이트 단위로 같습니다.** 조건 사이의 차이는 user 메시지뿐입니다.
 
 조건마다 바뀌는 것은 세 가지입니다.
@@ -174,6 +183,28 @@ C 와 D 에만 `identified_target` 이 있습니다. 서열만 주고 식별자�
 ---
 
 ## 5. 실행 절차
+
+### 0단계 - 데모 쿼리를 큐레이션 트랙에서 가져옵니다
+
+`track_agent/data/bindingdb_kdki_10{.jsonl,_meta.tsv}` 는 **손으로 복사한 사본**입니다.
+원본은 `track_curation/benchmark/09_make_demo.py` 가 만드는
+`track_curation/benchmark/data/bindingdb_kdki_10{.jsonl,_meta.tsv}` 입니다. 자동으로 따라오지
+않으므로 큐레이션 쪽이 다시 돌면 직접 맞춰야 합니다.
+
+```bash
+cp track_curation/benchmark/data/bindingdb_kdki_10.jsonl      track_agent/data/
+cp track_curation/benchmark/data/bindingdb_kdki_10_meta.tsv   track_agent/data/
+```
+
+**지금 두 쪽이 어긋나 있습니다 (2026-12-17).** 07 의 쌍 키를 `inchikey_curated` 로 바꾸면서
+`query_id` 가 다시 발급되었고, 09 가 데모 10 쌍을 새로 골랐습니다. 겹치는 것은 **10 개 중
+2 개**뿐입니다 (`ki_00007c48b2`, `ki_02beea01b1`). 사본을 갱신하면
+`results/range_pilot_silent.csv` 와 `results/range_pilot_announced.csv` 의 10 행 중 8 행이
+가리킬 쿼리를 잃습니다. 그 두 파일은 실제 LLM 호출의 결과이므로 **덮어쓸지 다시 돌릴지는
+사람이 정합니다.** 자동으로 맞추지 않았습니다.
+
+사본을 읽는 곳은 넷입니다. `experiments/range_pilot.py`, `harness/runner.py`,
+`render_examples.py`, `perturb/audit.py`.
 
 ### 1단계 - 하네스 구성 (W08)
 
@@ -354,7 +385,7 @@ perturbation, tool_calls                  # 교란 감사용
 조회는 예측이 아닙니다 (문헌 문제점 8번).
 
 **Boltz-2를 조건 F로 승격할 경우 출력 해석에 주의.** W06 기록에 따르면 Boltz-2 산출이
-IC50-like이며 과적합 보고가 있습니다. 조건 A·B·C·D와 같은 pAffinity 기준으로
+IC50-like이며 과적합 보고가 있습니다. 조건 A·B·C·D·E와 같은 pAffinity 기준으로
 변환 가능한지 먼저 검증하고, 근거 문헌을 확인하세요 (문헌 목록 13번, 근거 보강 필요 표시).
 
 **모델 버전이 실행 도중 바뀌면 결과가 오염됩니다.** API 모델은 스냅샷 버전을 명시적으로

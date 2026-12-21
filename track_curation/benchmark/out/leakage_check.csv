@@ -1,0 +1,8 @@
+axis,split,n,median,mean,p90,share_over_0.6,share_over_0.9
+ligand,cold_drug,68565,0.7761,0.7616,0.9444,0.8750,0.1386
+ligand,cold_drug_cluster,54547,0.6136,0.6053,0.7802,0.5341,0.0053
+ligand,cold_scaffold,52222,0.7255,0.7124,0.9079,0.7824,0.1075
+ligand,random,67508,1.0000,0.9157,1.0000,0.9688,0.6634
+protein,cold_target,2162,0.8330,0.8342,1.0000,0.9931,0.2599
+protein,cold_target_cluster,1871,0.7770,0.7836,0.9160,0.9669,0.1010
+protein,random,3722,1.0000,0.9854,1.0000,0.9989,0.9315

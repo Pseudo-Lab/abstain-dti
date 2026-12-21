@@ -32,13 +32,32 @@ def resolve(cfg: dict, key: str) -> Path:
     return p if p.is_absolute() else (TRACK / p).resolve()
 
 
+def feature_cache_paths(cfg: dict) -> tuple[Path, Path, Path]:
+    """(리간드, 단백질, 색인) 캐시 경로. **쓰는 쪽과 읽는 쪽이 같은 함수를 부릅니다.**
+
+    2026-12-17 에 이것 때문에 깨졌습니다. `features.ligand.include_chirality` 를 켜면서
+    `features.py` 의 파일 이름에 `_chiral` 을 붙였는데 `train.py` 가 자기 경로를 따로
+    만들고 있었습니다. 그래서 새로 쓴 `ligand_morgan_chiral.npy` 대신 낡은
+    `ligand_morgan.npy` 를 읽었고, 행 수가 434,080 대 458,965 로 어긋나 죽었습니다.
+    경로 규칙이 두 벌이면 설정을 바꿀 때마다 같은 일이 납니다.
+    """
+    cache = resolve(cfg, "cache")
+    lig = cfg["features"]["ligand"]
+    chiral = "_chiral" if lig.get("include_chirality", False) else ""
+    return (
+        cache / f"ligand_{lig['kind']}{chiral}.npy",
+        cache / f"protein_{cfg['features']['protein']['kind']}.npy",
+        cache / "index.json",
+    )
+
+
 def load_queries(cfg: dict) -> list[dict]:
     """queries.jsonl 을 그대로 읽습니다. 열은 네 개입니다."""
     path = resolve(cfg, "queries")
     if not path.is_file():
         sys.exit(
             f"쿼리 파일이 없습니다: {path}\n"
-            "먼저 track_curation/benchmark/05_make_queries.py 를 돌리십시오."
+            "먼저 track_curation/benchmark/07_make_queries.py 를 돌리십시오."
         )
     rows = []
     with path.open(encoding="utf-8") as fh:

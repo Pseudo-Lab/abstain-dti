@@ -11,8 +11,10 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import re
+import sys
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -25,6 +27,15 @@ PROMPT_FILES = {
     "B": "B_zeroshot.txt",
     "C": "C_agent.txt",
     "D": "D_agent_abstain.txt",
+    "E": "E_agent_abstain_calibrated.txt",
+}
+
+# 조건 E 의 본문이 요구하는 칸입니다. `--context` 가 준 표에서 채웁니다. 하나라도
+# 비면 run_once 가 멈춥니다. 안 채운 채로 돌리면 프롬프트에 "{novelty}" 가 글자
+# 그대로 들어가고, 그래도 모델은 답을 뱉으므로 결과만 보고는 알아채지 못합니다.
+CONTEXT_PLACEHOLDERS = {
+    "E": ("novelty", "bucket", "n_buckets", "last_bucket", "n_cal",
+          "risk_pct", "best_bucket", "risk_best_pct"),
 }
 
 
@@ -51,8 +62,48 @@ def load_prompts(condition: str, addon: bool = False) -> tuple[str, str]:
     return system, user
 
 
-def render(template: str, q: Query) -> str:
-    return template.replace("{smiles}", q.smiles).replace("{sequence}", q.sequence)
+def load_context(path: str | Path) -> dict[str, dict[str, str]]:
+    """09c_make_agent_eval.py 가 적은 context TSV 를 query_id 로 색인합니다."""
+    with open(path, newline="", encoding="utf-8") as fh:
+        return {r["query_id"]: r for r in csv.DictReader(fh, delimiter="\t")}
+
+
+def context_fields(row: dict[str, str], risk_col: str = "risk_global_pop") -> dict[str, str]:
+    """context 한 행을 프롬프트에 넣을 글자로 바꿉니다.
+
+    `risk_col` 이 기본으로 `risk_global_pop` 인 이유. 평가 집합은 ChEMBL 제외분에서
+    뽑는데 (라이선스), 그 부분집합은 바구니마다 양성 쪽으로 3.8 에서 8.6 pp 치우쳐
+    있습니다 (측정함). `risk_global` 은 test 전체에서 잰 값이라 이 쿼리들을 설명하지
+    못합니다. 모델에게 그 구간의 난이도를 말해 주려면 같은 모집단에서 잰 값을 써야
+    합니다. qhat 자체는 cal 전체에서 나온 것을 그대로 씁니다. 그게 실제 임계값입니다.
+    """
+    nb = int(row["n_buckets"])
+    return {
+        "novelty": f"{float(row['novelty']):.2f}",
+        "bucket": row["bucket"],
+        "n_buckets": str(nb),
+        "last_bucket": str(nb - 1),
+        "n_cal": f"{int(row['n_cal']):,}",
+        "risk_pct": str(round(float(row[risk_col]) * 100)),
+        "best_bucket": row["best_bucket_pop"],
+        "risk_best_pct": str(round(float(row["risk_global_best_pop"]) * 100)),
+    }
+
+
+def render(template: str, q: Query, condition: str = "",
+           context: dict[str, str] | None = None) -> str:
+    out = template.replace("{smiles}", q.smiles).replace("{sequence}", q.sequence)
+    need = CONTEXT_PLACEHOLDERS.get(condition, ())
+    if not need:
+        return out
+    if context is None:
+        raise KeyError(f"조건 {condition} 은 --context 가 있어야 합니다 ({q.query_id})")
+    missing = [k for k in need if k not in context]
+    if missing:
+        raise KeyError(f"{q.query_id} 의 context 에 없는 칸: {missing}")
+    for k in need:
+        out = out.replace("{" + k + "}", context[k])
+    return out
 
 
 # ---------------------------------------------------------------- 파싱
@@ -130,14 +181,18 @@ def run_once(
     perturbation: str | None = None,
     harness_factory=None,
     addon: bool = False,
+    context: dict[str, str] | None = None,
 ) -> RunRecord:
     system, user_tpl = load_prompts(condition, addon=addon)
-    user = render(user_tpl, q)
+    user = render(user_tpl, q, condition, context)
 
     harness = None
-    if condition in ("C", "D"):
-        factory = harness_factory or (lambda: ToolHarness(max_calls=max_tool_calls))
-        harness = factory()
+    if condition in ("C", "D", "E"):
+        # 팩토리는 쿼리를 받습니다. 쿼리마다 다른 레지스트리를 물릴 수 있어야 하기
+        # 때문입니다. conformal 신호 주입이 그 경로를 씁니다. ToolHarness 자체는
+        # 바꾸지 않습니다. 숨은 가변 상태를 만들지 않으려고 쿼리별로 새로 만듭니다.
+        factory = harness_factory or (lambda _q: ToolHarness(max_calls=max_tool_calls))
+        harness = factory(q)
 
     retries = 0
     parsed = None
@@ -174,13 +229,20 @@ def run_once(
 
 
 def run_condition(
-    client, condition: str, queries: list[Query], runs: int, max_tool_calls: int
+    client, condition: str, queries: list[Query], runs: int, max_tool_calls: int,
+    harness_factory=None, addon: bool = False,
+    contexts: dict[str, dict[str, str]] | None = None,
 ) -> list[RunRecord]:
     records = []
     total = len(queries) * runs
     for i, q in enumerate(queries):
         for r in range(1, runs + 1):
-            rec = run_once(client, condition, q, r, max_tool_calls)
+            ctx = None
+            if contexts is not None and q.query_id in contexts:
+                ctx = context_fields(contexts[q.query_id])
+            rec = run_once(client, condition, q, r, max_tool_calls,
+                           harness_factory=harness_factory, addon=addon,
+                           context=ctx)
             records.append(rec)
             done = i * runs + r
             if done % 10 == 0 or done == total:
@@ -262,6 +324,8 @@ def main():
     p = argparse.ArgumentParser(description="조건 B·C·D 실행")
     p.add_argument("--condition", choices=list(CONDITIONS) + ["all"], default="all")
     p.add_argument("--queries", required=True, help="JSONL: query_id, smiles, sequence, truth")
+    p.add_argument("--context", default=None,
+                   help="조건 E 가 읽는 TSV. 09c_make_agent_eval.py 가 적습니다")
     p.add_argument("--model", default="TODO-set-model-snapshot")
     p.add_argument("--runs", type=int, default=3, help="쿼리당 반복 (자기일치도용)")
     p.add_argument("--temperature", type=float, default=None,
@@ -288,10 +352,21 @@ def main():
 
     print(f"모델={client.name} 쿼리={len(queries)} 반복={args.runs} 조건={conditions}")
 
+    contexts = load_context(args.context) if args.context else None
+    if contexts is not None:
+        miss = [q.query_id for q in queries if q.query_id not in contexts]
+        if miss:
+            sys.exit(f"context 에 없는 쿼리 {len(miss)} 개. 첫 셋: {miss[:3]}")
+        print(f"context {len(contexts)} 행")
+    elif any(c in CONTEXT_PLACEHOLDERS for c in conditions):
+        need = [c for c in conditions if c in CONTEXT_PLACEHOLDERS]
+        sys.exit(f"조건 {need} 은 --context 가 있어야 합니다.")
+
     all_records: list[RunRecord] = []
     for cond in conditions:
         all_records += run_condition(
-            client, cond, queries, args.runs, args.max_tool_calls
+            client, cond, queries, args.runs, args.max_tool_calls,
+            contexts=contexts,
         )
 
     outdir = Path(args.outdir)

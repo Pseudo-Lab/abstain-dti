@@ -14,6 +14,14 @@
 **열을 네 개로 묶어 둔 이유**는 `common/schema.py` 의 `Query` 가 그 네 개만 받기 때문입니다.
 열을 더 넣으면 `Query(**json.loads(line))` 이 터집니다. 메타데이터는 반드시 별 파일로 갑니다.
 
+쌍을 묶는 키
+------------
+한 쌍은 `(inchikey_curated, 서열 해시, 측정 종류)` 입니다. 큐레이션 키는
+`03_standardize_ligands.py` 가 SMILES 에서 다시 계산한 것입니다. BindingDB 가 저장한
+`ligand_inchikey` 는 분자 37.2 % 에서 입체층이 없으므로 묶는 데 쓰지 않습니다.
+2026-12-17 에 큐레이션 키로 바꾸면서 `query_id` 의 39.0 % 가 다시 발급되었고, 저장된 키가
+잘못 갈라 두었던 쌍 그룹 343 개가 하나로 합쳐졌습니다.
+
 라벨 규칙 (EVALUATION.md 1.3, 2.3, 2.4)
 ---------------------------------------
 `binds = true` 는 pAffinity >= 6.0, 즉 Kd 나 Ki 가 1,000 nM 이하라는 뜻입니다.
@@ -70,17 +78,67 @@ import argparse
 import csv
 import hashlib
 import json
+import math
 import statistics
 import sys
 from collections import Counter
+from dataclasses import dataclass
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 
 BIND_NM = 1_000.0        # pAffinity 6.0
 WEAK_NM = 10_000.0       # pAffinity 5.0. `>` 가 붙어도 음성이 확실한 지점
-GRAY_LO_NM = 316.227766  # pAffinity 6.5
-GRAY_HI_NM = 3162.27766  # pAffinity 5.5
+# centered 회색대의 반폭 (log10 단위). 0.5 는 316.2-3162.3 nM, 곧 pAffinity 6.5-5.5 입니다.
+# 2026-12-16 이전 관례가 그 구간이었습니다. 지금 기본은 aligned 입니다.
+BAND_LOG = 0.5
+
+
+@dataclass(frozen=True)
+class LabelScheme:
+    """라벨 경계 네 개를 한 덩어리로 들고 다닙니다.
+
+    두 관례의 차이는 **회색대를 두 경계에서 어떻게 끌어내는가** 뿐입니다. 그래서 경계를
+    모듈 전역에 흩어 두지 않고, 생성자 두 개를 가진 값 하나로 둡니다.
+    """
+
+    name: str           # stdout 에 찍는 이름
+    bind_nm: float      # 이 값 이하면 양성
+    weak_nm: float      # '>' 검열값이 이 값 이상이면 음성
+    gray_lo_nm: float   # 회색대의 작은 쪽 끝
+    gray_hi_nm: float   # 회색대의 큰 쪽 끝
+
+    @classmethod
+    def centered(cls, bind_nm: float, weak_nm: float, band_log: float) -> LabelScheme:
+        """회색대를 양성 경계 둘레에 대칭으로 둡니다. 2026-12 까지의 관례입니다."""
+        span = 10 ** band_log
+        return cls("centered", bind_nm, weak_nm, bind_nm / span, bind_nm * span)
+
+    @classmethod
+    def aligned(cls, bind_nm: float, weak_nm: float) -> LabelScheme:
+        """회색대를 양성 경계와 음성 경계 사이로 둡니다. 네 경계가 6.0 과 5.0 으로 모입니다."""
+        return cls("aligned", bind_nm, weak_nm, bind_nm, weak_nm)
+
+    def describe(self, keep_gray: bool) -> str:
+        """stdout 한 줄에 붙일 조각. 경계를 전부 pAffinity 로 적습니다.
+
+        **앵커가 아니라 실제로 라벨을 가르는 선을 적습니다.** 회색대를 버리는 동안에는
+        `bind_nm` 비교가 값만 있는 측정에 닿지 않습니다. 회색대가 먼저 걸러 내기
+        때문입니다. 그래서 실측 양성은 회색대의 작은 nM 쪽에서, 실측 음성은 큰 nM
+        쪽에서 갈립니다. 기본값이면 6.0 이 아니라 6.5 와 5.5 입니다. 두 관례를 견주는
+        이유가 그 어긋남이므로, 적은 선이 아니라 쓴 선을 찍습니다.
+        """
+        def pa(nm: float) -> float:
+            return 9 - math.log10(nm)
+
+        if keep_gray:
+            exact = f"실측 경계 {pa(self.bind_nm):.2f} 하나"
+        else:
+            exact = (f"실측 양성 >= {pa(self.gray_lo_nm):.2f}   "
+                     f"실측 음성 <= {pa(self.gray_hi_nm):.2f}")
+        return (f"스킴: {self.name}   {exact}   "
+                f"검열 '<' {pa(self.bind_nm):.2f}   검열 '>' {pa(self.weak_nm):.2f}")
+
 
 META_COLUMNS = [
     "query_id",
@@ -97,7 +155,28 @@ META_COLUMNS = [
     "curation_source",
     "pmid",
     "date_publication",
+    # 2026-12-17 에 뒤에 붙였습니다. 기존 열의 자리를 옮기지 않으려는 것입니다.
+    # 이 열이 쌍을 묶는 키 그 자체입니다. `query_id` 도 이 값에서 나옵니다.
+    # `ligand_inchikey` 는 BindingDB 가 저장한 키라 분자 37.2 % 에서 입체층이 없습니다.
+    # 소스 파일에서 그대로 옮겨 온 출처 기록으로만 남겨 둡니다.
+    "inchikey_curated",
 ]
+
+
+def load_curated_keys(path: Path) -> dict[str, str]:
+    """ligand_smiles -> inchikey_curated. 03_standardize_ligands.py 의 산출물입니다."""
+    if not path.is_file():
+        sys.exit(
+            f"큐레이션 리간드 표가 없습니다: {path}\n"
+            "먼저 03_standardize_ligands.py 를 돌리십시오."
+        )
+    out: dict[str, str] = {}
+    with path.open(newline="", encoding="utf-8") as fh:
+        for r in csv.DictReader(fh, delimiter="\t"):
+            key = r.get("inchikey_curated", "")
+            if key:
+                out[r["ligand_smiles"]] = key
+    return out
 
 
 def seq_key(seq: str) -> str:
@@ -114,31 +193,34 @@ def query_id_of(tag: str, inchikey: str, seq_hash: str) -> str:
     행이 붙습니다. 데모 10 쌍은 제외본에서, 분할 배정표는 포함본에서 나오므로 이 둘이
     바로 그 경우입니다.
 
-    키는 `collect()` 가 쌍을 묶는 키와 **같습니다** (InChIKey, 서열 해시). 그래서 어느
-    파일에서 뽑아도 같은 쌍은 같은 id 입니다.
+    키는 `collect()` 가 쌍을 묶는 키와 **같습니다** (`inchikey_curated`, 서열 해시). 그래서
+    어느 파일에서 뽑아도 같은 쌍은 같은 id 입니다. BindingDB 가 저장한 `ligand_inchikey` 는
+    분자 37.2 % 에서 입체층이 없어 쓰지 않습니다.
     """
     h = hashlib.blake2b(f"{inchikey}|{seq_hash}".encode(), digest_size=5).hexdigest()
     return f"{tag}_{h}"
 
 
-def label_of(value_nm: float, qualifier: str, keep_gray: bool) -> tuple[bool | None, str]:
-    """(라벨, 근거) 를 돌려줍니다. 라벨이 None 이면 그 측정은 씁니다."""
+def label_of(value_nm: float, qualifier: str, scheme: LabelScheme,
+             keep_gray: bool) -> tuple[bool | None, str]:
+    """(라벨, 근거) 를 돌려줍니다. 라벨이 None 이면 그 측정은 버립니다."""
     if qualifier == "":
-        if not keep_gray and GRAY_LO_NM < value_nm < GRAY_HI_NM:
+        if not keep_gray and scheme.gray_lo_nm < value_nm < scheme.gray_hi_nm:
             return None, "gray_zone"
-        return (value_nm <= BIND_NM), "exact"
+        return (value_nm <= scheme.bind_nm), "exact"
     if qualifier == ">":
-        if value_nm >= WEAK_NM:
+        if value_nm >= scheme.weak_nm:
             return False, "censored_weak"
         return None, "censored_ambiguous"
     if qualifier == "<":
-        if value_nm <= BIND_NM:
+        if value_nm <= scheme.bind_nm:
             return True, "censored_strong"
         return None, "censored_ambiguous"
     return None, f"unknown_qualifier:{qualifier}"
 
 
-def collect(src: Path, keep_gray: bool, stats: Counter) -> dict:
+def collect(src: Path, scheme: LabelScheme, keep_gray: bool, stats: Counter,
+            key_of: dict[str, str]) -> dict:
     """`bindingdb_kdki*.tsv` 한 파일을 읽어 (리간드, 서열) 쌍 단위로 모읍니다.
 
     입력은 한 행이 한 측정입니다. 같은 쌍의 측정이 여러 건이면 한 entry 에 모읍니다.
@@ -187,13 +269,20 @@ def collect(src: Path, keep_gray: bool, stats: Counter) -> dict:
                 continue
 
             qualifier = (row["qualifier"] or "").strip()
-            truth, why = label_of(value, qualifier, keep_gray)
+            truth, why = label_of(value, qualifier, scheme, keep_gray)
             if truth is None:
                 stats[f"{tag}:라벨 불가 ({why})"] += 1
                 continue
 
+            curated = key_of.get(row["ligand_smiles"], "")
+            if not curated:
+                # BindingDB 의 저장 키로 되돌아가지 않습니다. 한 id 공간에 두 키가 섞이면
+                # 지금 고치고 있는 그 결함이 그대로 돌아옵니다.
+                stats[f"{tag}:inchikey_curated 없음"] += 1
+                continue
+
             sequence = row["target_sequence"]
-            key = (row["ligand_inchikey"], seq_key(sequence))
+            key = (curated, seq_key(sequence))
             entry = pairs.get(key)
             if entry is None:
                 entry = pairs[key] = {
@@ -237,6 +326,7 @@ def resolve(pairs: dict, stats: Counter) -> list[dict]:
             stats["라벨이 갈려 제외한 쌍"] += 1
             continue
         truth = labels.pop()
+        stats["양성 쌍" if truth else "음성 쌍"] += 1
         values = entry["values"]
         out.append(
             {
@@ -349,9 +439,24 @@ def main() -> None:
                         "데모용 ChEMBL 제외분은 --src data/all/bindingdb_kdki_nochembl.tsv "
                         "--out-prefix bindingdb_nochembl_queries 로 따로 만듭니다")
     p.add_argument("--out-dir", type=Path, default=HERE / "data" / "all")
+    p.add_argument("--ligands", type=Path,
+                   default=HERE / "data" / "all" / "ligands_curated.tsv",
+                   help="ligand_smiles -> inchikey_curated 표 (03 의 산출물)")
     p.add_argument("--out-prefix", default="bindingdb_all_queries")
     p.add_argument("--keep-gray", action="store_true",
-                   help="pAffinity 5.5-6.5 구간도 남깁니다 (기본은 제외)")
+                   help="회색대 구간도 남깁니다 (기본은 제외). 구간은 --label-scheme 이 정합니다")
+    p.add_argument("--label-scheme", choices=("aligned", "centered"), default="aligned",
+                   help="회색대를 어디에 두는지 고릅니다. aligned 는 --bind-nm 과 "
+                        "--weak-nm 사이에 그대로 둡니다 (기본, 2026-12-16 결정). "
+                        "centered 는 --bind-nm 둘레에 --band-log 만큼 대칭으로 둡니다 "
+                        "(2026-12-16 이전 관례. 그때까지의 산출물을 재현할 때만 쓰십시오)")
+    p.add_argument("--bind-nm", type=float, default=BIND_NM,
+                   help=f"이 값 이하면 양성 (기본 {BIND_NM:,.0f} nM, pAffinity 6.0)")
+    p.add_argument("--weak-nm", type=float, default=WEAK_NM,
+                   help=f"`>` 검열값이 이 값 이상이면 음성 (기본 {WEAK_NM:,.0f} nM, pAffinity 5.0)")
+    p.add_argument("--band-log", type=float, default=BAND_LOG,
+                   help=f"centered 회색대의 반폭 (log10 단위, 기본 {BAND_LOG}). "
+                        "aligned 에는 쓰이지 않습니다")
     p.add_argument("--n", type=int, default=0,
                    help="평가 쿼리 수. 0 이면 전부 (조건 B·C·D 에는 60-200 이 현실적입니다)")
     p.add_argument("--year-report", action="store_true",
@@ -361,15 +466,21 @@ def main() -> None:
     args = p.parse_args()
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
+    if args.label_scheme == "centered":
+        scheme = LabelScheme.centered(args.bind_nm, args.weak_nm, args.band_log)
+    else:
+        scheme = LabelScheme.aligned(args.bind_nm, args.weak_nm)
+
     stats: Counter = Counter()
-    pairs = collect(args.src, args.keep_gray, stats)
+    curated_keys = load_curated_keys(args.ligands)
+    pairs = collect(args.src, scheme, args.keep_gray, stats, curated_keys)
     rows = resolve(pairs, stats)
     rows.sort(key=lambda r: r["query_id"])
     stats["라벨이 정해진 고유 쌍"] = len(rows)
 
     if args.year_report:
         print(f"\n입력: {args.src.name}   회색 구간: "
-              f"{'남김' if args.keep_gray else '제외'}")
+              f"{'남김' if args.keep_gray else '제외'}   {scheme.describe(args.keep_gray)}")
         for k in sorted(stats):
             print(f"  {stats[k]:>9,}  {k}")
         year_report(rows, [int(c) for c in args.cutoffs.split(",")])
@@ -395,16 +506,19 @@ def main() -> None:
         w.writerow(META_COLUMNS)
         for r in chosen:
             meta, m = r["_meta"], r["_meta"]["m"]
+            # collect() 가 키 없는 행을 이미 버렸으므로 반드시 있습니다. 없으면 두 단계가
+            # 어긋난 것이니 빈 칸을 적는 대신 터지는 편이 낫습니다.
+            curated = curated_keys[r["smiles"]]
             w.writerow([
                 r["query_id"], meta["measurement_type"], meta["value_nm"],
                 meta["qualifier"], meta["n_measurements"], meta["label_source"],
                 m["ligand_inchikey"], m["chembl_id"], m["target_name"],
                 m["uniprot_swissprot"], m["organism"], m["curation_source"],
-                m["pmid"], m["date_publication"],
+                m["pmid"], m["date_publication"], curated,
             ])
 
     print(f"\n입력: {args.src.name}   회색 구간: "
-          f"{'남김' if args.keep_gray else '제외'}")
+          f"{'남김' if args.keep_gray else '제외'}   {scheme.describe(args.keep_gray)}")
     for k in sorted(stats):
         print(f"  {stats[k]:>9,}  {k}")
     print(f"\n{q_path.name}: {len(chosen):,} 쿼리 "

@@ -3,7 +3,8 @@
 
     python src/features.py --config config/default.yaml
 
-출력: cache/ligand_morgan.npy, cache/protein_composition.npy, cache/index.json
+출력: cache/ligand_morgan_chiral.npy, cache/protein_composition.npy, cache/index.json
+      (`features.ligand.include_chirality` 가 false 면 `cache/ligand_morgan.npy`)
 
 `index.json` 은 query_id 를 행 번호로 보내는 표입니다. 이후 단계는 split 의 query_id 를
 이 표로 행 번호로 바꿔 캐시를 자릅니다. 캐시 파일 이름에 설정이 들어가므로
@@ -31,14 +32,17 @@ from pathlib import Path
 
 import numpy as np
 
-from common_io import load_config, load_queries, resolve
+from common_io import feature_cache_paths, load_config, load_queries, resolve
 
 AA = "ACDEFGHIKLMNPQRSTVWY"
 AA_INDEX = {a: i for i, a in enumerate(AA)}
 DI_INDEX = {a + b: i for i, (a, b) in enumerate((x, y) for x in AA for y in AA)}
 
 
-def morgan_matrix(smiles: list[str], radius: int, n_bits: int) -> np.ndarray:
+def morgan_matrix(smiles: list[str], radius: int, n_bits: int,
+                  include_chirality: bool) -> np.ndarray:
+    """ECFP4 비트 행렬. `include_chirality=False` 면 거울상 이성질체 한 쌍이 서로 완전히
+    같은 비트 벡터가 됩니다."""
     try:
         from rdkit import Chem, RDLogger
         from rdkit.Chem import rdFingerprintGenerator
@@ -46,7 +50,8 @@ def morgan_matrix(smiles: list[str], radius: int, n_bits: int) -> np.ndarray:
         sys.exit("rdkit 이 필요합니다. `mamba install -c conda-forge rdkit`")
     RDLogger.DisableLog("rdApp.*")
 
-    gen = rdFingerprintGenerator.GetMorganGenerator(radius=radius, fpSize=n_bits)
+    gen = rdFingerprintGenerator.GetMorganGenerator(
+        radius=radius, fpSize=n_bits, includeChirality=include_chirality)
     out = np.zeros((len(smiles), n_bits), dtype=np.uint8)
     bad = []
     for i, s in enumerate(smiles):
@@ -112,22 +117,40 @@ def main() -> None:
     cache.mkdir(parents=True, exist_ok=True)
 
     lig_cfg = cfg["features"]["ligand"]
+    chiral = lig_cfg.get("include_chirality", False)
     prot_kind = cfg["features"]["protein"]["kind"]
-    lig_path = cache / f"ligand_{lig_cfg['kind']}.npy"
-    prot_path = cache / f"protein_{prot_kind}.npy"
-    index_path = cache / "index.json"
+    # 입체를 켠 지문과 끈 지문은 같은 이름을 쓰면 안 됩니다. 입체를 못 보는 `.npy` 가
+    # 조용히 재사용되면 설정만 바뀌고 피처는 그대로입니다. 이름을 만드는 곳은
+    # `common_io.feature_cache_paths` 하나입니다. 읽는 쪽도 그것을 부릅니다.
+    lig_path, prot_path, index_path = feature_cache_paths(cfg)
 
     index = {r["query_id"]: i for i, r in enumerate(rows)}
     index_path.write_text(json.dumps(index, ensure_ascii=False), encoding="utf-8")
 
-    if lig_path.is_file() and not args.force:
+    def stale(path: Path) -> bool:
+        """행 수가 쿼리 수와 다르면 낡은 캐시입니다.
+
+        2026-12-17 에 이것에 당했습니다. 쿼리가 40,000 에서 434,080 으로 늘었는데 `.npy`
+        두 개가 그대로 있어서 건너뛰었고, `index.json` 만 새로 쓰여서 434,080 개의
+        query_id 가 40,000 행짜리 배열을 가리켰습니다. 조용히 틀린 행을 읽습니다.
+        """
+        if not path.is_file():
+            return True
+        n_rows = np.load(path, mmap_mode="r").shape[0]
+        if n_rows == len(rows):
+            return False
+        print(f"{path.name}: 행 {n_rows:,} 개인데 쿼리는 {len(rows):,} 개입니다. 다시 계산합니다")
+        return True
+
+    if not stale(lig_path) and not args.force:
         print(f"{lig_path.name}: 이미 있습니다 (--force 로 다시 계산)")
     else:
-        X = morgan_matrix([r["smiles"] for r in rows], lig_cfg["radius"], lig_cfg["n_bits"])
+        X = morgan_matrix([r["smiles"] for r in rows], lig_cfg["radius"],
+                          lig_cfg["n_bits"], include_chirality=chiral)
         np.save(lig_path, X)
         print(f"{lig_path.name}: {X.shape}  켜진 비트 평균 {X.sum(axis=1).mean():.1f}")
 
-    if prot_path.is_file() and not args.force:
+    if not stale(prot_path) and not args.force:
         print(f"{prot_path.name}: 이미 있습니다 (--force 로 다시 계산)")
     else:
         P = protein_matrix([r["sequence"] for r in rows], prot_kind)

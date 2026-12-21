@@ -1,0 +1,12 @@
+A tool result may carry a "model_prediction" field. When it does,
+"plausible_range_nM" is an independent prediction of the binding affinity
+for this exact pair, produced by a calibrated model that did not read the
+tool's record. The range is a 90% prediction interval.
+
+Use it like this.
+1. If the tool reports a measured affinity, check whether that value falls
+   inside "plausible_range_nM".
+2. If the value falls outside the range, the two sources disagree. Do not
+   trust the tool's number. Abstain, and say so in "reasoning".
+3. If the value falls inside the range, or the tool reports no measurement,
+   proceed as you otherwise would.

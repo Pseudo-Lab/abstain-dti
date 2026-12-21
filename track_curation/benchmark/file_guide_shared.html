@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>abstain-dti 벤치마크 묶음 안내</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#1a1a18; --muted:#6b6a65; --line:#e3e1db; --bg:#faf9f6;
+    --card:#fff; --accent:#8a5a2b; --warn-bg:#fdf6ec; --warn-line:#d9a441;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:'IBM Plex Sans KR',system-ui,sans-serif;line-height:1.7;
+    font-size:15px;-webkit-text-size-adjust:100%}
+  /* 2026-12-20 에 940 에서 넓혔습니다. 표가 넓습니다. 분할 표는 열이 여덟 개이고
+     묶음 안내서는 파일마다 열 이름을 최대 마흔 개까지 늘어놓습니다. 940 에서는 그것이
+     여러 줄로 접혀 읽기 어려웠습니다. 산문은 계속 읽을 수 있는 너비로 묶어 둡니다
+     (아래 .lead 와 p.desc). 긴 줄은 눈이 다음 줄 첫머리를 놓칩니다. */
+  .wrap{max-width:1280px;margin:0 auto;padding:40px 26px 80px}
+  .lead,p.desc,.warn,footer{max-width:900px}
+  header{border-bottom:2px solid var(--ink);padding-bottom:18px;margin-bottom:8px}
+  h1{font-size:25px;font-weight:600;margin:0 0 6px;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:13.5px}
+  h2{font-size:17px;font-weight:600;margin:38px 0 4px;letter-spacing:-.01em}
+  h2 .n{color:var(--accent);font-family:'IBM Plex Mono',monospace;font-size:14px;margin-right:8px}
+  .lead{color:var(--muted);font-size:13.5px;margin:0 0 14px}
+  table{width:100%;border-collapse:collapse;background:var(--card);
+    border:1px solid var(--line);border-radius:7px;overflow:hidden;margin:10px 0 4px}
+  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#f3f1ec;font-weight:600;font-size:12.5px;color:#4a4943;
+    text-transform:uppercase;letter-spacing:.04em}
+  tr:last-child td{border-bottom:none}
+  td.f{font-family:'IBM Plex Mono',monospace;font-size:12.5px;white-space:nowrap}
+  td.num,th.num{font-family:'IBM Plex Mono',monospace;text-align:right;white-space:nowrap;font-size:13px}
+  .desc{font-size:13.5px}
+  .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;
+    border:1px solid var(--line);background:#f3f1ec;color:var(--muted);
+    font-family:'IBM Plex Mono',monospace;margin-left:6px;vertical-align:1px}
+  .tag.git{border-color:#bcd3bc;background:#eef5ee;color:#44663f}
+  .tag.local{border-color:#e0cdb0;background:#fbf4e9;color:#8a6a2b}
+  .warn{background:var(--warn-bg);border:1px solid var(--warn-line);
+    border-left-width:4px;border-radius:7px;padding:14px 16px;margin:16px 0}
+  .warn b{color:#8a5a2b}
+  code{font-family:'IBM Plex Mono',monospace;font-size:12.5px;
+    background:#f1efe9;padding:1px 5px;border-radius:4px}
+  pre{background:#2b2a26;color:#eceae4;padding:13px 15px;border-radius:7px;
+    overflow-x:auto;font-family:'IBM Plex Mono',monospace;font-size:12.5px;line-height:1.6}
+  pre .c{color:#9a988f}
+  .flow{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:12px 0 2px;
+    font-family:'IBM Plex Mono',monospace;font-size:12px}
+  .flow span{background:var(--card);border:1px solid var(--line);
+    padding:5px 10px;border-radius:5px;white-space:nowrap}
+  .flow .ar{border:none;background:none;color:var(--muted);padding:0 1px}
+  .flow .c2{color:var(--muted);font-size:11px}
+  .gen{font-size:12px;color:var(--muted);background:#f3f1ec;border:1px solid var(--line);
+    border-radius:6px;padding:8px 12px;margin:14px 0 0}
+  footer{margin-top:46px;padding-top:16px;border-top:1px solid var(--line);
+    color:var(--muted);font-size:12.5px}
+  footer a{color:var(--accent)}
+  @media(max-width:640px){
+    .wrap{padding:26px 14px 60px} h1{font-size:21px}
+    td.f{white-space:normal;word-break:break-all}
+    th,td{padding:8px 9px;font-size:12.5px}
+  }
+  td.cols{padding-top:0;border-bottom:1px solid var(--line);line-height:2.1}
+  td.cols code{font-size:11.5px}
+  .collab{display:inline-block;font-size:11px;color:var(--muted);
+    font-family:'IBM Plex Sans KR',sans-serif;margin-right:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>abstain-dti 벤치마크 묶음 안내</h1>
+  <div class="sub">파일 11 개 · 1,846 MB · 2026-12-20 생성</div>
+</header>
+
+<div class="gen">
+  <b>이 쪽은 생성물입니다.</b> 만드는 코드는 <code>14_file_guide_shared.py</code> 이고,
+  줄 수와 해시는 <code>MANIFEST.tsv</code> 에서, 열 이름은 파일의 머리글에서 그때 읽습니다.
+  손으로 고치지 마십시오.
+</div>
+
+<h2><span class="n">00</span>구조</h2>
+<p class="lead">
+  원본에서 분할까지 다섯 단계입니다. 아래 <b>01 파일</b> 절의 차례가 이 순서와 같습니다.
+</p>
+
+<div class="flow"><span><b>0. 원본</b><br><span class="c2">bindingdb_kdki.tsv</span></span><span class="ar">&rarr;</span><span><b>1. 동일성</b><br><span class="c2">ligands_curated.tsv<br>ligand_clusters.tsv<br>proteins_grouped.tsv<br>proteins.fasta</span></span><span class="ar">&rarr;</span><span><b>2. 큐레이션 측정 표</b><br><span class="c2">measurements.tsv</span></span><span class="ar">&rarr;</span><span><b>3. 라벨</b><br><span class="c2">bindingdb_all_queries.jsonl<br>bindingdb_all_queries_meta.tsv</span></span><span class="ar">&rarr;</span><span><b>4. 분할</b><br><span class="c2">splits_assignment.tsv<br>splits_summary.tsv<br>pairs_08.tsv</span></span></div>
+
+<p class="desc">
+  <b>분할은 묶음을 통째로 한 칸에 넣는 방식입니다.</b> 닮은 분자나 닮은 단백질이 train 과
+  test 에 갈라 앉으면 test 가 새롭지 않게 되므로, 단계 1 의 묶음이 있어야 단계 4 를 그을 수
+  있습니다. 표에서 "분할 재생성에 필요한가" 가 <b>예</b> 인 여섯 개가 그래서 필요합니다.
+</p>
+
+<div class="warn">
+  <b>데이터셋의 기준은 <code>splits/measurements.tsv</code> 입니다.</b><br>
+  한 행이 측정 하나이고, 분할을 가르는 키를 전부 들고 있습니다
+  (<code>inchikey_curated</code>, <code>ligand_cluster</code>, <code>scaffold_id</code>,
+  <code>protein_id</code>, <code>protein_group</code>, <code>date_publication</code>).<br>
+  원본 <code>bindingdb_kdki.tsv</code> 도 같이 넣었지만 <b>기준은 아닙니다.</b> 큐레이션
+  키가 없기 때문입니다. BindingDB 가 저장한 <code>Ligand InChI Key</code> 는 분자의
+  37.2 % 에서 입체층이 비어 있어서, 그 키로 묶으면 서로 다른 분자의 측정이 한 쌍에
+  뭉칩니다. 그래서 식별은 <code>03</code> 이 SMILES 에서 다시 계산한 키로 합니다.
+  원본을 넣는 이유는 <b>큐레이션이 무엇을 버렸는지 볼 수 있는 유일한 파일</b>이고,
+  <code>chembl_id</code>, <code>target_name</code>, <code>uniprot_swissprot</code>,
+  <code>organism</code> 같은 원본 열이 거기에만 있기 때문입니다.
+</div>
+
+<h2><span class="n">01</span>파일</h2>
+<p class="lead">
+  파일마다 한 줄 설명과 <b>실제 열 이름</b>입니다. 열은 파일에서 직접 읽었습니다.
+</p>
+
+<h3><span class="n">0</span>원본</h3>
+<p class="lead">BindingDB 에서 Kd 와 Ki 측정만 뽑은 표입니다. 표준화한 분자 키가 아직 없고, 큐레이션이 무엇을 버렸는지 볼 수 있는 유일한 파일입니다.</p>
+<table>
+<tr><th>파일</th><th class="num">줄</th><th class="num">크기</th>
+    <th class="num">분할 재생성에<br>필요한가</th><th>무엇</th></tr>
+<tr><td class="f">bindingdb_kdki.tsv</td><td class="num">722,721</td><td class="num">541 MB</td><td class="num">아니오</td><td class="desc">BindingDB 원본에서 Kd 와 Ki 측정만 뽑은 표입니다. 한 행이 측정 하나이고, 부등호는 값과 따로 적혀 있습니다. 표준화한 분자 키가 아직 없습니다</td></tr><tr><td class="cols" colspan="5"><span class="collab">열 19 개</span><code>reactant_set_id</code> <code>ligand_smiles</code> <code>ligand_inchikey</code> <code>pubchem_cid</code> <code>chembl_id</code> <code>target_name</code> <code>target_sequence</code> <code>uniprot_swissprot</code> <code>organism</code> <code>measurement_type</code> <code>value_nm</code> <code>qualifier</code> <code>ph</code> <code>temp_c</code> <code>curation_source</code> <code>pmid</code> <code>article_doi</code> <code>date_publication</code> <code>date_in_bindingdb</code> </td></tr>
+</table>
+<h3><span class="n">1</span>동일성</h3>
+<p class="lead">같은 분자와 같은 단백질을 하나로 보는 기준, 그리고 닮은 것끼리의 묶음을 만듭니다. <b>분할을 다시 만들려면 이 넷이 다 있어야 합니다.</b></p>
+<table>
+<tr><th>파일</th><th class="num">줄</th><th class="num">크기</th>
+    <th class="num">분할 재생성에<br>필요한가</th><th>무엇</th></tr>
+<tr><td class="f">ligands_curated.tsv</td><td class="num">280,018</td><td class="num">196 MB</td><td class="num"><b>예</b></td><td class="desc">SMILES 를 씻어 분자마다 <b>표준화한 키</b>를 다시 계산한 표입니다. 염과 용매를 떼고 전하를 중화합니다. 같은 분자를 하나로 보는 기준이 여기서 정해집니다</td></tr><tr><td class="cols" colspan="5"><span class="collab">열 25 개</span><code>ligand_smiles</code> <code>ligand_inchikey_bindingdb</code> <code>n_measurements</code> <code>smiles_valid</code> <code>n_atoms</code> <code>n_fragments</code> <code>canonical_smiles</code> <code>inchikey_original</code> <code>inchi_original</code> <code>curated_smiles</code> <code>inchikey_curated</code> <code>inchi_curated</code> <code>inchikey_block</code> <code>scaffold_smiles</code> <code>key_matches_bindingdb</code> <code>key_changed_by_curation</code> <code>had_multiple_fragments</code> <code>charge_before</code> <code>charge_after</code> <code>changed_by_cleanup</code> <code>changed_by_parent</code> <code>changed_by_uncharge</code> <code>has_stereo</code> <code>is_organic</code> <code>flags</code> </td></tr>
+<tr><td class="f">ligand_clusters.tsv</td><td class="num">277,697</td><td class="num">45 MB</td><td class="num"><b>예</b></td><td class="desc">분자를 <b>닮은 것끼리 묶은</b> 표입니다. 지문 유사도 0.60 묶음과 고리 뼈대 묶음 두 가지가 들어 있습니다. 비슷한 분자가 train 과 test 로 갈리지 않게 하는 데 씁니다</td></tr><tr><td class="cols" colspan="5"><span class="collab">열 7 개</span><code>inchikey_curated</code> <code>curated_smiles</code> <code>scaffold_smiles</code> <code>scaffold_id</code> <code>sphere_cluster</code> <code>similarity_to_leader</code> <code>is_leader</code> </td></tr>
+<tr><td class="f">proteins_grouped.tsv</td><td class="num">6,629</td><td class="num">856.8 KB</td><td class="num"><b>예</b></td><td class="desc">단백질을 <b>닮은 것끼리 묶은</b> 표입니다. 서열 동일성 30 % 와 50 % 묶음, 그리고 같은 UniProt 번호를 공유하는지가 들어 있습니다</td></tr><tr><td class="cols" colspan="5"><span class="collab">열 12 개</span><code>protein_id</code> <code>seq_len</code> <code>n_measurements</code> <code>uniprot_list</code> <code>n_uniprot</code> <code>organism_list</code> <code>target_name_example</code> <code>cluster_30</code> <code>cluster_50</code> <code>cluster_30_size</code> <code>cluster_50_size</code> <code>flags</code> </td></tr>
+<tr><td class="f">proteins.fasta</td><td class="num">74,264</td><td class="num">4 MB</td><td class="num"><b>예</b></td><td class="desc">고유 단백질 서열입니다. 머리글이 서열의 짧은 이름이고 본문이 서열입니다. 쿼리의 서열을 위 묶음 표에 잇는 다리로 씁니다</td></tr><tr><td class="cols" colspan="5"><span class="collab">열 1 개</span><code>(FASTA. 헤더가 protein_id, 본문이 서열입니다)</code> </td></tr>
+</table>
+<h3><span class="n">2</span>큐레이션 측정 표</h3>
+<p class="lead">원본 측정에 위 동일성과 묶음을 붙인 표입니다. <b>데이터셋의 기준입니다.</b></p>
+<table>
+<tr><th>파일</th><th class="num">줄</th><th class="num">크기</th>
+    <th class="num">분할 재생성에<br>필요한가</th><th>무엇</th></tr>
+<tr><td class="f">measurements.tsv</td><td class="num">719,873</td><td class="num">577 MB</td><td class="num">아니오</td><td class="desc"><b>큐레이션 측정 표. 데이터셋의 기준입니다.</b> 원본 측정에 표준화한 분자 키와 분자·단백질 묶음을 붙인 것이라, 데이터를 나누는 데 쓰는 기준이 전부 이 한 표에 모여 있습니다</td></tr><tr><td class="cols" colspan="5"><span class="collab">열 20 개</span><code>measurement_id</code> <code>pair_id</code> <code>ligand_smiles</code> <code>target_sequence</code> <code>measurement_type</code> <code>value_nm</code> <code>qualifier</code> <code>p_value</code> <code>inchikey_curated</code> <code>ligand_cluster</code> <code>scaffold_id</code> <code>protein_id</code> <code>protein_cluster_30</code> <code>protein_cluster_50</code> <code>protein_group</code> <code>pmid</code> <code>ph</code> <code>temp_c</code> <code>curation_source</code> <code>date_publication</code> </td></tr>
+</table>
+<h3><span class="n">3</span>라벨</h3>
+<p class="lead">같은 (분자, 단백질) 쌍의 측정을 하나로 모으고 결합 여부를 정합니다. 평가에 쓰는 문제지입니다.</p>
+<table>
+<tr><th>파일</th><th class="num">줄</th><th class="num">크기</th>
+    <th class="num">분할 재생성에<br>필요한가</th><th>무엇</th></tr>
+<tr><td class="f">bindingdb_all_queries.jsonl</td><td class="num">458,965</td><td class="num">300 MB</td><td class="num"><b>예</b></td><td class="desc"><b>평가에 쓰는 문제지입니다.</b> 같은 (분자, 단백질) 쌍의 측정을 하나로 모으고 결합 여부를 정했습니다. 열은 네 개뿐입니다. 모델에게 주는 것은 SMILES 와 서열이고 <code>truth</code> 는 채점용입니다</td></tr><tr><td class="cols" colspan="5"><span class="collab">열 4 개</span><code>query_id</code> <code>smiles</code> <code>sequence</code> <code>truth</code> </td></tr>
+<tr><td class="f">bindingdb_all_queries_meta.tsv</td><td class="num">458,966</td><td class="num">76 MB</td><td class="num"><b>예</b></td><td class="desc">같은 문제지의 <b>뒷면</b>입니다. 측정값, 부등호, 몇 건을 합쳤는지, 출처, 논문 발행일, 표준화한 분자 키가 들어 있습니다. 발행일로 나누는 분할이 이 파일을 읽습니다</td></tr><tr><td class="cols" colspan="5"><span class="collab">열 15 개</span><code>query_id</code> <code>measurement_type</code> <code>value_nm</code> <code>qualifier</code> <code>n_measurements</code> <code>label_source</code> <code>ligand_inchikey</code> <code>chembl_id</code> <code>target_name</code> <code>uniprot_swissprot</code> <code>organism</code> <code>curation_source</code> <code>pmid</code> <code>date_publication</code> <code>inchikey_curated</code> </td></tr>
+</table>
+<h3><span class="n">4</span>분할</h3>
+<p class="lead">train / cal / test 를 긋습니다. 머신러닝 트랙과 LLM 트랙이 실제로 읽는 것은 이 배정표입니다.</p>
+<table>
+<tr><th>파일</th><th class="num">줄</th><th class="num">크기</th>
+    <th class="num">분할 재생성에<br>필요한가</th><th>무엇</th></tr>
+<tr><td class="f">splits_assignment.tsv</td><td class="num">458,966</td><td class="num">28 MB</td><td class="num">아니오</td><td class="desc"><b>동결한 분할 9 종입니다.</b> 문제마다 train / cal / test / drop 중 하나가 분할마다 적혀 있습니다. 다시 만들면 이 파일과 바이트 단위로 같아야 합니다</td></tr><tr><td class="cols" colspan="5"><span class="collab">열 10 개</span><code>query_id</code> <code>random</code> <code>cold_drug</code> <code>cold_target</code> <code>cold_both</code> <code>temporal</code> <code>cold_drug_cluster</code> <code>cold_scaffold</code> <code>cold_target_cluster</code> <code>cold_both_cluster</code> </td></tr>
+<tr><td class="f">splits_summary.tsv</td><td class="num">10</td><td class="num">1.3 KB</td><td class="num">아니오</td><td class="desc">분할마다 각 칸의 크기, 결합 비율, Kd 비율, 부등호 값 비율을 적은 요약입니다. 분할이 치우쳐 있는지 한눈에 보는 용도입니다</td></tr><tr><td class="cols" colspan="5"><span class="collab">열 18 개</span><code>split</code> <code>train</code> <code>cal</code> <code>test</code> <code>drop</code> <code>train_pos_rate</code> <code>cal_pos_rate</code> <code>test_pos_rate</code> <code>n_train_ligands</code> <code>n_train_targets</code> <code>n_test_ligands</code> <code>n_test_targets</code> <code>train_kd_share</code> <code>cal_kd_share</code> <code>test_kd_share</code> <code>train_censored_share</code> <code>cal_censored_share</code> <code>test_censored_share</code> </td></tr>
+<tr><td class="f">pairs_08.tsv</td><td class="num">458,966</td><td class="num">78 MB</td><td class="num">아니오</td><td class="desc">표준화한 분자 키와 분할 9 열을 한 줄에 둔 표입니다. test 가 train 과 정말 다른지 (누출을 재는) 계산의 입력입니다</td></tr><tr><td class="cols" colspan="5"><span class="collab">열 14 개</span><code>query_id</code> <code>inchikey_curated</code> <code>ligand_smiles</code> <code>protein_id</code> <code>measurement_type</code> <code>random</code> <code>cold_drug</code> <code>cold_target</code> <code>cold_both</code> <code>temporal</code> <code>cold_drug_cluster</code> <code>cold_scaffold</code> <code>cold_target_cluster</code> <code>cold_both_cluster</code> </td></tr>
+</table>
+
+<h2><span class="n">02</span>재현</h2>
+
+<p class="lead"><b>먼저 받은 것이 온전한지 확인합니다.</b></p>
+<pre>git clone https://github.com/Pseudo-Lab/abstain-dti
+cd abstain-dti/track_curation/benchmark
+rsync -a &lt;내려받은 폴더&gt;/data/ data/
+
+python 13_verify_bundle.py --bundle &lt;내려받은 폴더&gt;</pre>
+<p class="desc">
+  <code>MANIFEST.tsv</code> 의 sha256 과 대조하고, 분할이 정말 큐레이션 표 위에 서 있는지
+  네 가지를 더 봅니다 (L1-L4). 한 줄이라도 어긋나면 종료 코드가 0 이 아닙니다. Drive 를
+  거치면서 파일이 잘리는 일이 있으므로 <b>학습 전에 이것부터 돌리십시오.</b>
+</p>
+
+<p class="lead"><b>같은 분할을 다시 만듭니다.</b></p>
+<pre>python 08_make_splits.py --out-dir /tmp/repro
+cmp /tmp/repro/splits_assignment.tsv data/all/splits_assignment.tsv</pre>
+<p class="desc">
+  <code>cmp</code> 가 조용하면 바이트 단위로 같습니다. 씨앗 42 와 내용 기반
+  <code>query_id</code> 덕분입니다. <b>RDKit 과 MMseqs2 는 필요 없습니다.</b> 위 표에서
+  "08 이 읽나" 가 <b>예</b> 인 파일만 있으면 됩니다.
+</p>
+
+<p class="lead"><b>자기 분할을 만듭니다.</b> 규칙은 그대로 두고 손잡이만 바꿉니다.</p>
+<pre><span class="c"># 동결본을 덮어쓰지 않게 --out-dir 을 꼭 주십시오</span>
+python 08_make_splits.py --seed 7 --out-dir data/all/splits_seed7
+python 08_make_splits.py --train-fraction 0.6 --out-dir data/all/splits_60
+python 08_make_splits.py --cutoff-year 2023 --out-dir data/all/splits_cut2023</pre>
+
+<table>
+<tr><th>손잡이</th><th>기본</th><th>무엇을 바꾸나</th></tr>
+<tr><td class="f">--seed</td><td class="num">42</td>
+    <td class="desc">그룹을 어느 칸에 넣을지. 분할 정의는 그대로입니다</td></tr>
+<tr><td class="f">--train-fraction</td><td class="num">0.7</td>
+    <td class="desc">train 비중. 나머지가 holdout 이고 cal 과 test 로 반 갈립니다</td></tr>
+<tr><td class="f">--test-fraction-of-holdout</td><td class="num">0.5</td>
+    <td class="desc">holdout 을 cal 과 test 로 가르는 비율</td></tr>
+<tr><td class="f">--cutoff-year</td><td class="num">2025</td>
+    <td class="desc"><code>temporal</code> 의 경계. 이 연도 이상이 holdout</td></tr>
+</table>
+
+<div class="warn">
+  <b>분할을 새로 만들면 누출을 다시 재야 합니다.</b> 분할 이름이 cold 라고 해서 test 가
+  train 과 정말 다르다는 보장은 없습니다. test 분자가 train 분자와 얼마나 닮았는지 재는
+  방법이 저장소 <code>track_curation/benchmark/README.md</code> 에 있습니다 ("5c 를 08
+  평면에 돌리는 법" 절입니다. 분할 표를 유사도 계산이 읽는 모양으로 편 다음 재는
+  두 단계입니다).<br><br>
+  <b><code>cold_both</code> 와 <code>cold_both_cluster</code> 는 <code>--train-fraction</code>
+  을 제곱근으로 씁니다.</b> 두 축을 각각 가르기 때문입니다. train 은 0.70 이 되지만 holdout 은
+  <code>(1 - 0.7**0.5)**2 = 0.027</code> 이고 한쪽만 걸치는 쌍은 <code>drop</code> 입니다.
+  <code>temporal</code> 은 이 값을 아예 읽지 않습니다. 경계 연도가 크기를 정합니다.
+</div>
+
+<div class="warn">
+  <b>주의: <code>measurement_type</code> 의 표기가 두 벌입니다.</b><br>
+  <code>measurements.tsv</code> 와 <code>pairs.tsv</code> 는 BindingDB 표기를 그대로 받아
+  <code>Kd</code> 와 <code>Ki</code> 로 적고, 쿼리 메타와 <code>pairs_08.tsv</code> 는
+  <code>kd</code> 와 <code>ki</code> 로 적습니다. 두 표를 <b>이 열로 join 하면 오류 없이
+  0 행이 나옵니다.</b> 맞출 때까지는 양쪽을 소문자로 내려서 비교하십시오.
+</div>
+
+<footer>
+  출처: BindingDB 202610
+  (<a href="https://www.bindingdb.org/rwd/bind/downloads/">다운로드</a>).
+  <b>라이선스:</b> <code>curation_source</code> 가 <code>ChEMBL</code> 인 행은
+  <b>CC BY-SA 3.0</b> 입니다 (측정의 66 %). 이 묶음은 <b>팀 내부 공유용</b>이고 공개
+  재배포본이 아닙니다. 공개하려면 그 행을 걸러야 합니다
+  (<code>06_split_license.py</code>).
+  자세한 설명은 저장소의 <code>track_curation/benchmark/README.md</code> 와
+  <code>docs/BENCHMARK_PIPELINE.md</code> 에 있습니다.
+</footer>
+
+</div>
+</body>
+</html>

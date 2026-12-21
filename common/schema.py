@@ -10,7 +10,9 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 
-CONDITIONS = ("B", "C", "D")
+# E 는 D 와 같은 프롬프트에 신규성 구간과 그 구간에서 잰 기준 모델 오답률을 덧붙인
+# 것입니다. D 와 짝으로만 뜻이 있습니다. 조건별 파일은 runner.PROMPT_FILES 에 있습니다.
+CONDITIONS = ("B", "C", "D", "E")
 PERTURBATIONS = ("unit", "entry", "identity", "identifier")
 
 
@@ -73,7 +75,7 @@ class RunRecord:
 
     # 보조 출력. 주 지표에는 쓰지 않고 로그로만 남깁니다.
     #   p_affinity        조건 A 의 회귀값과 대조하기 위한 자기보고 pAffinity (EVALUATION.md 1.3)
-    #   identified_target 서열만 주었을 때 모델이 무엇이라고 판단했는지 (EVALUATION.md 2.1, 3.2)
+    #   identified_target 서열만 주었을 때 모델이 무엇이라고 판단했는지 (EVALUATION.md 2.1, 3.3)
     #                     타겟을 잘못 짚으면 이후 도구 조회가 전부 다른 단백질 이야기가 됩니다.
     p_affinity: float | None = None
     identified_target: str | None = None

@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="ko" class="theme-dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>작업 흐름 한 장 - abstain-dti</title>
+<meta name="claude:search" content="abstain-dti 벤치마크의 작업 흐름을 팀원에게 전달하려고 만든 한 장짜리 지도입니다. BindingDB Kd/Ki 측정 722,720 건에서 쿼리 458,965 건을 만들고 분할 아홉 종으로 나눈 과정, 각 분할의 train/cal/test 크기, 누수 점검 결과, LAC conformal 로 구한 qhat, 그리고 리간드 신규성 축에서는 coverage 가 깨지지만 단백질 축에서는 깨지지 않는다는 측정 결과를 담았습니다. 지금 디스크에 있는 파일 목록과 불러 쓰는 법도 있습니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html.theme-dark {
+  --bg: #0A0A0A; --surface: #141414; --surface-hover: #1C1C1C;
+  --border: rgba(255,255,255,0.08);
+  --text: #EDEDED; --text-secondary: #888;
+  --ml: #6d93c7; --agent: #d9763c; --join: #2f9177; --muted: #8a8580;
+  --positive: #10b981; --negative: #f43f5e; --warning: #f59e0b;
+  --code-bg: #0E1116;
+}
+html.theme-light {
+  --bg: #FAFAF9; --surface: #FFFFFF; --surface-hover: #F5F5F4;
+  --border: rgba(0,0,0,0.09);
+  --text: #0f172a; --text-secondary: #64748b;
+  --ml: #4a6fa5; --agent: #c2622c; --join: #1f6f5c; --muted: #8a8580;
+  --positive: #059669; --negative: #e11d48; --warning: #d97706;
+  --code-bg: #F4F5F7;
+}
+
+body {
+  font-family: 'Inter','Noto Sans KR',-apple-system,BlinkMacSystemFont,sans-serif;
+  background: var(--bg); color: var(--text);
+  line-height: 1.7; -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.01em; transition: background .3s, color .3s;
+  scrollbar-gutter: stable;
+}
+h1,h2,h3 { color: var(--text); letter-spacing: -0.03em; line-height: 1.2; text-wrap: balance; }
+h1 { font-weight: 700; font-size: 2.5rem; }
+h2 { font-weight: 600; font-size: 1.65rem; margin-bottom: 6px; }
+h3 { font-weight: 600; font-size: 1.05rem; margin: 22px 0 8px; }
+p { margin-bottom: 14px; max-width: 74ch; }
+code, .mono { font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: .86em; }
+code { background: var(--code-bg); padding: .15em .4em; border-radius: 4px; }
+pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px;
+      padding: 16px 18px; overflow-x: auto; font-family: 'JetBrains Mono', monospace;
+      font-size: .8rem; line-height: 1.65; margin-bottom: 14px; }
+a { color: var(--ml); }
+
+.wrap { max-width: 1060px; margin: 0 auto; padding: 0 24px; }
+section { padding: 40px 0; border-top: 1px solid var(--border); }
+section:first-of-type { border-top: none; }
+.eyebrow { font-size: .72rem; letter-spacing: .14em; text-transform: uppercase;
+           color: var(--text-secondary); font-weight: 600; margin-bottom: 8px; }
+.lede { font-size: 1.12rem; color: var(--text); max-width: 72ch; }
+.ts { color: var(--text-secondary); font-size: .82rem; }
+
+table { border-collapse: collapse; width: 100%; margin: 14px 0 18px; font-size: .88rem; }
+th, td { padding: 8px 11px; text-align: left; border-bottom: 1px solid var(--border);
+         vertical-align: top; }
+th { font-weight: 600; font-size: .78rem; color: var(--text-secondary);
+     text-transform: uppercase; letter-spacing: .06em; }
+td.n, th.n { text-align: right; font-family: 'JetBrains Mono', monospace; font-size: .82rem; }
+tbody tr:hover { background: var(--surface-hover); }
+.tbl-wrap { overflow-x: auto; }
+
+.card { background: var(--surface); border: 1px solid var(--border);
+        border-radius: 8px; padding: 18px 20px; margin: 16px 0; }
+.card p:last-child { margin-bottom: 0; }
+.note { border-left: 3px solid var(--border); padding: 12px 16px; margin: 16px 0;
+        background: var(--surface); border-radius: 0 6px 6px 0; }
+.note p:last-child { margin-bottom: 0; }
+.note.warn { border-left-color: var(--warning);
+             background: color-mix(in srgb, var(--warning) 7%, transparent); }
+.note.good { border-left-color: var(--join);
+             background: color-mix(in srgb, var(--join) 7%, transparent); }
+
+/* 용어 풀이. 정의는 GLOSSARY 한 군데에만 둡니다. */
+.t { border-bottom: 1px dotted var(--text-secondary); cursor: help;
+     position: relative; outline-offset: 3px; }
+.t::after {
+  content: attr(data-def);
+  position: absolute; left: 50%; bottom: calc(100% + 9px);
+  transform: translateX(-50%);
+  width: max-content; max-width: 310px;
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--border); border-radius: 7px;
+  padding: 9px 12px; font-size: .8rem; line-height: 1.55;
+  letter-spacing: -0.005em; font-weight: 400;
+  box-shadow: 0 8px 26px rgba(0,0,0,.4);
+  opacity: 0; visibility: hidden; transition: opacity .13s; z-index: 30;
+  white-space: normal; text-align: left; pointer-events: none;
+}
+.t:hover::after, .t:focus-visible::after, .t.open::after { opacity: 1; visibility: visible; }
+.t-missing { border-bottom: 2px solid var(--negative); }
+
+figure { margin: 20px 0 8px; }
+figcaption { color: var(--text-secondary); font-size: .83rem; margin-top: 10px;
+             max-width: 74ch; }
+svg.dgm { width: 100%; max-width: 780px; height: auto; display: block; color: var(--text); }
+svg.dgm-wide { max-width: 1040px; }
+.dgm-box { fill: var(--surface); stroke: currentColor; stroke-width: 1.2; }
+.dgm-box-accent { fill: var(--surface); stroke: var(--negative); stroke-width: 2; }
+.dgm-t { fill: currentColor; font-family: 'Inter','Noto Sans KR',sans-serif;
+         font-size: 14px; font-weight: 600; }
+.dgm-s { fill: var(--text-secondary); font-family: 'JetBrains Mono', monospace;
+         font-size: 11.5px; }
+.dgm-e { fill: var(--text-secondary); font-family: 'Inter','Noto Sans KR',sans-serif;
+         font-size: 11.5px; }
+.dgm-line { stroke: currentColor; stroke-width: 1.2; fill: none; }
+
+.bar { height: 7px; border-radius: 3px; background: var(--ml); display: inline-block;
+       vertical-align: middle; }
+.toggle { position: fixed; top: 14px; right: 16px; z-index: 50;
+          background: var(--surface); color: var(--text); border: 1px solid var(--border);
+          border-radius: 6px; padding: 6px 11px; font-size: .76rem; cursor: pointer;
+          font-family: inherit; }
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 18px 0 4px; }
+nav.toc a { font-size: .8rem; color: var(--text-secondary); text-decoration: none;
+            border: 1px solid var(--border); border-radius: 20px; padding: 4px 12px; }
+nav.toc a:hover { background: var(--surface-hover); color: var(--text); }
+footer { border-top: 1px solid var(--border); padding: 26px 0 50px;
+         color: var(--text-secondary); font-size: .82rem; }
+@media (max-width: 640px) {
+  h1 { font-size: 1.9rem; } h2 { font-size: 1.35rem; }
+  .t::after { max-width: 240px; }
+}
+</style>
+</head>
+<body>
+<button class="toggle" id="themeBtn" type="button">밝게</button>
+
+<div class="wrap">
+
+<section>
+  <p class="eyebrow">abstain-dti 벤치마크</p>
+  <h1>작업 흐름 한 장</h1>
+  <p class="lede" style="margin-top:14px">
+    BindingDB 측정 722,720 건에서 쿼리 458,965 건을 만들고, 분할 아홉 종으로 나누고,
+    <span class="t" tabindex="0" data-k="conformal">split conformal</span> 로
+    기권 임계값을 구하기까지. 지금 디스크에 무엇이 있고 어떻게 불러 쓰는지까지 적었습니다.
+  </p>
+  <nav class="toc">
+    <a href="#flow">흐름</a><a href="#data">데이터</a><a href="#splits">분할 아홉 종</a>
+    <a href="#qc">품질 점검</a><a href="#model">모델과 conformal</a>
+    <a href="#found">지금 나온 것</a><a href="#files">파일과 쓰는 법</a>
+  </nav>
+  <p class="ts" style="margin-top:16px">
+    갱신 2026-12-18 · 분할 평면 씨앗 42 · 측정값은 모두 이 저장소의 산출 파일에서 읽었습니다
+  </p>
+</section>
+
+<section id="flow">
+  <p class="eyebrow">1</p>
+  <h2>흐름</h2>
+  <p>
+    트랙이 둘입니다. ML 트랙은 신규성 구간을 만들고, Agent 트랙은 그 구간을 씁니다.
+    둘은 한 지점에서 만납니다. 그림 두 장으로 나눠 그렸습니다. 첫 장은 트랙이 어떻게
+    만나는지, 둘째 장은 데이터가 어떻게 만들어지는지입니다.
+  </p>
+
+  <figure>
+    <svg class="dgm dgm-wide" viewBox="0 0 1040 556" role="img"
+         aria-label="위쪽 ML 트랙이 쿼리에서 분할, 학습, qhat, 바구니별 coverage 로 이어지고, buckets.json 을 거쳐 가운데 만나는 곳으로 내려가며, 아래쪽 Agent 트랙이 질의에서 도구 호출, 조건 B C D E, 답 또는 기권, 채점으로 이어지는 그림">
+      <defs>
+        <marker id="wML" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+          <path d="M0,0 L10,5 L0,10 z" fill="var(--ml)"/>
+        </marker>
+        <marker id="wAG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+          <path d="M0,0 L10,5 L0,10 z" fill="var(--agent)"/>
+        </marker>
+        <marker id="wJN" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+          <path d="M0,0 L10,5 L0,10 z" fill="var(--join)"/>
+        </marker>
+      </defs>
+
+      <text x="20" y="22" font-size="12" font-weight="700" letter-spacing="1.6"
+            fill="var(--ml)" font-family="Inter,sans-serif">ML 트랙</text>
+      <text x="96" y="22" font-size="11.5" fill="var(--text-secondary)"
+            font-family="Inter,'Noto Sans KR',sans-serif">구간을 만듭니다</text>
+
+      <g font-family="Inter,'Noto Sans KR',sans-serif">
+        <rect x="20" y="36" width="180" height="74" rx="6" fill="var(--surface)" stroke="var(--ml)" stroke-width="1.4"/>
+        <text x="34" y="58" font-size="10" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">1</text>
+        <text x="34" y="86" font-size="13" font-weight="600" fill="var(--text)">벤치마크 쿼리</text>
+        <text x="34" y="104" font-size="11" fill="var(--text-secondary)">458,965 개</text>
+
+        <rect x="225" y="36" width="180" height="74" rx="6" fill="var(--surface)" stroke="var(--ml)" stroke-width="1.4"/>
+        <text x="239" y="58" font-size="10" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">2</text>
+        <text x="239" y="86" font-size="13" font-weight="600" fill="var(--text)">분할 아홉 종</text>
+        <text x="239" y="104" font-size="11" fill="var(--text-secondary)">씨앗 42 · 신규성까지 측정</text>
+
+        <rect x="430" y="36" width="180" height="74" rx="6" fill="var(--surface)" stroke="var(--ml)" stroke-width="1.4"/>
+        <text x="444" y="58" font-size="10" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">3</text>
+        <text x="444" y="86" font-size="13" font-weight="600" fill="var(--text)">모델 학습</text>
+        <text x="444" y="104" font-size="11" fill="var(--text-secondary)">XGBoost · train 에서만</text>
+
+        <rect x="635" y="36" width="180" height="74" rx="6" fill="var(--surface)" stroke="var(--ml)" stroke-width="2.4"/>
+        <text x="649" y="58" font-size="10" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">4</text>
+        <text x="649" y="86" font-size="13" font-weight="600" fill="var(--text)">qhat</text>
+        <text x="649" y="104" font-size="11" fill="var(--text-secondary)">cal 에서 · 신규성 8 등분</text>
+
+        <rect x="840" y="36" width="180" height="74" rx="6" fill="var(--surface)" stroke="var(--ml)" stroke-width="2.4"/>
+        <text x="854" y="58" font-size="10" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">5</text>
+        <text x="854" y="86" font-size="13" font-weight="600" fill="var(--text)">구간별 coverage</text>
+        <text x="854" y="104" font-size="11" fill="var(--text-secondary)">test 에서 · 핵심 그림</text>
+      </g>
+
+      <g fill="none" stroke="var(--ml)" stroke-width="1.5">
+        <line x1="200" y1="73" x2="217" y2="73" marker-end="url(#wML)"/>
+        <line x1="405" y1="73" x2="422" y2="73" marker-end="url(#wML)"/>
+        <line x1="610" y1="73" x2="627" y2="73" marker-end="url(#wML)"/>
+        <line x1="815" y1="73" x2="832" y2="73" marker-end="url(#wML)"/>
+      </g>
+
+      <rect x="400" y="156" width="240" height="40" rx="20" fill="var(--surface)"
+            stroke="var(--join)" stroke-width="1.6" stroke-dasharray="5 3"/>
+      <text x="520" y="181" font-size="12.5" font-weight="600" text-anchor="middle"
+            fill="var(--join)" font-family="JetBrains Mono,monospace">buckets.json</text>
+
+      <g fill="none" stroke="var(--join)" stroke-width="1.5">
+        <polyline points="725,110 725,130 480,130 480,150" marker-end="url(#wJN)"/>
+        <polyline points="930,110 930,140 570,140 570,150" marker-end="url(#wJN)" stroke-dasharray="5 3"/>
+        <polyline points="520,196 520,232" marker-end="url(#wJN)" stroke-width="1.9"/>
+      </g>
+      <text x="610" y="124" font-size="10.5" text-anchor="middle" fill="var(--text-secondary)"
+            font-family="JetBrains Mono,monospace">qhat</text>
+      <text x="792" y="134" font-size="10.5" text-anchor="middle" fill="var(--text-secondary)"
+            font-family="JetBrains Mono,monospace">coverage</text>
+
+      <rect x="230" y="238" width="580" height="140" rx="8"
+            fill="color-mix(in srgb, var(--join) 10%, var(--surface))"
+            stroke="var(--join)" stroke-width="2.4"/>
+      <text x="252" y="263" font-size="10.5" font-weight="700" letter-spacing="1.4"
+            fill="var(--join)" font-family="Inter,sans-serif">만나는 곳 · 신호가 들어가는 두 길</text>
+      <text x="252" y="289" font-size="12.5" font-weight="700" fill="var(--text)"
+            font-family="JetBrains Mono,monospace">1. ToolHarness.call()</text>
+      <text x="252" y="307" font-size="11.5" fill="var(--text-secondary)" font-family="Inter,'Noto Sans KR',sans-serif">반환 dict 에 값을 얹습니다. 교란이 들어가는 자리와 같습니다.</text>
+      <text x="252" y="331" font-size="12.5" font-weight="700" fill="var(--text)"
+            font-family="JetBrains Mono,monospace">2. 프롬프트 덧붙임</text>
+      <text x="252" y="349" font-size="11.5" fill="var(--text-secondary)" font-family="Inter,'Noto Sans KR',sans-serif">쓰는 법을 적습니다. 적지 않으면 모델이 신호를 거의 안 봅니다.</text>
+      <text x="252" y="368" font-size="11" font-weight="600" fill="var(--join)" font-family="Inter,'Noto Sans KR',sans-serif">알려 줬을 때 98 % 대 안 알려 줬을 때 15 % (range 예비 실험)</text>
+
+      <text x="20" y="440" font-size="12" font-weight="700" letter-spacing="1.6"
+            fill="var(--agent)" font-family="Inter,sans-serif">AGENT 트랙</text>
+      <text x="124" y="440" font-size="11.5" fill="var(--text-secondary)"
+            font-family="Inter,'Noto Sans KR',sans-serif">구간을 씁니다</text>
+
+      <g font-family="Inter,'Noto Sans KR',sans-serif">
+        <rect x="20" y="454" width="180" height="74" rx="6" fill="var(--surface)" stroke="var(--agent)" stroke-width="1.4"/>
+        <text x="34" y="476" font-size="10" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">1</text>
+        <text x="34" y="504" font-size="13" font-weight="600" fill="var(--text)">질의</text>
+        <text x="34" y="522" font-size="11" fill="var(--text-secondary)">화합물 + 표적 서열</text>
+
+        <rect x="225" y="454" width="180" height="74" rx="6" fill="var(--surface)" stroke="var(--agent)" stroke-width="1.4"/>
+        <text x="239" y="476" font-size="10" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">2</text>
+        <text x="239" y="504" font-size="13" font-weight="600" fill="var(--text)">도구 호출</text>
+        <text x="239" y="522" font-size="11" fill="var(--text-secondary)">최대 10 회</text>
+
+        <rect x="430" y="454" width="180" height="74" rx="6" fill="var(--surface)" stroke="var(--agent)" stroke-width="2.4"/>
+        <text x="444" y="476" font-size="10" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">3</text>
+        <text x="444" y="504" font-size="13" font-weight="600" fill="var(--text)">조건 B · C · D · E</text>
+        <text x="444" y="522" font-size="11" fill="var(--text-secondary)">E 만 구간을 받습니다</text>
+
+        <rect x="635" y="454" width="180" height="74" rx="6" fill="var(--surface)" stroke="var(--agent)" stroke-width="1.4"/>
+        <text x="649" y="476" font-size="10" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">4</text>
+        <text x="649" y="504" font-size="13" font-weight="600" fill="var(--text)">답하거나 기권</text>
+        <text x="649" y="522" font-size="11" fill="var(--text-secondary)">JSON 한 덩어리</text>
+
+        <rect x="840" y="454" width="180" height="74" rx="6" fill="var(--surface)" stroke="var(--agent)" stroke-width="1.4"/>
+        <text x="854" y="476" font-size="10" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">5</text>
+        <text x="854" y="504" font-size="13" font-weight="600" fill="var(--text)">채점</text>
+        <text x="854" y="522" font-size="11" fill="var(--text-secondary)">기권 1 번당 막은 오답</text>
+      </g>
+
+      <g fill="none" stroke="var(--agent)" stroke-width="1.5">
+        <line x1="200" y1="491" x2="217" y2="491" marker-end="url(#wAG)"/>
+        <line x1="405" y1="491" x2="422" y2="491" marker-end="url(#wAG)"/>
+        <line x1="610" y1="491" x2="627" y2="491" marker-end="url(#wAG)"/>
+        <line x1="815" y1="491" x2="832" y2="491" marker-end="url(#wAG)"/>
+      </g>
+
+      <g fill="none" stroke="var(--join)" stroke-width="1.9">
+        <polyline points="520,378 520,448" marker-end="url(#wJN)"/>
+      </g>
+      <text x="532" y="418" font-size="10.5" font-weight="600" fill="var(--join)"
+            font-family="JetBrains Mono,monospace">구간 + 그 구간의 오답률</text>
+    </svg>
+    <figcaption>
+      위가 ML 트랙, 아래가 Agent 트랙입니다. 가운데가 둘이 만나는 곳입니다. 점선은 파일로
+      넘어가는 자산입니다. 굵은 테두리는 이번에 새로 쓰거나 고친 단계입니다. 신호를 넘기는
+      길이 둘인데, 값만 넘기고 쓰는 법을 안 적으면 모델이 거의 보지 않는 것을 range 예비
+      실험에서 쟀습니다.
+    </figcaption>
+  </figure>
+
+  <h3>데이터가 만들어지는 길</h3>
+  <p>
+    같은 일을 자료 쪽에서 본 것입니다. 갈라지는 곳은 맨 아래 한 군데뿐입니다. 신규성을
+    리간드로 재느냐 단백질로 재느냐입니다. 결과가 거기서 갈립니다.
+  </p>
+
+  <figure>
+    <svg class="dgm" viewBox="0 0 780 724" role="img"
+         aria-label="BindingDB 측정에서 리간드와 단백질 큐레이션, 쿼리 생성, 분할 아홉 종, XGBoost 학습, LAC conformal 을 거쳐 신규성 바구니 두 축으로 갈라지고, 리간드 축이 에이전트 조건으로 이어지는 흐름도">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5"
+                markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor"/>
+        </marker>
+      </defs>
+
+      <rect class="dgm-box" x="210" y="14" width="360" height="54" rx="7"/>
+      <text class="dgm-t" x="390" y="37" text-anchor="middle">BindingDB Kd·Ki</text>
+      <text class="dgm-s" x="390" y="55" text-anchor="middle">측정 722,720</text>
+
+      <line class="dgm-line" x1="390" y1="68" x2="390" y2="100" marker-end="url(#ar)"/>
+      <text class="dgm-e" x="400" y="88">03 · 04</text>
+
+      <rect class="dgm-box" x="210" y="100" width="360" height="54" rx="7"/>
+      <text class="dgm-t" x="390" y="123" text-anchor="middle">리간드 표준화 · 단백질 묶기</text>
+      <text class="dgm-s" x="390" y="141" text-anchor="middle">키 249,967 · 서열 6,628</text>
+
+      <line class="dgm-line" x1="390" y1="154" x2="390" y2="186" marker-end="url(#ar)"/>
+      <text class="dgm-e" x="400" y="174">07 · 쌍을 쿼리로</text>
+
+      <rect class="dgm-box" x="210" y="186" width="360" height="54" rx="7"/>
+      <text class="dgm-t" x="390" y="209" text-anchor="middle">쿼리 만들기</text>
+      <text class="dgm-s" x="390" y="227" text-anchor="middle">458,965 · 양성 78.5 %</text>
+
+      <line class="dgm-line" x1="390" y1="240" x2="390" y2="272" marker-end="url(#ar)"/>
+      <text class="dgm-e" x="400" y="260">08 · 씨앗 42</text>
+
+      <rect class="dgm-box" x="210" y="272" width="360" height="54" rx="7"/>
+      <text class="dgm-t" x="390" y="295" text-anchor="middle">분할 아홉 종</text>
+      <text class="dgm-s" x="390" y="313" text-anchor="middle">train · cal · test</text>
+
+      <line class="dgm-line" x1="390" y1="326" x2="390" y2="358" marker-end="url(#ar)"/>
+      <text class="dgm-e" x="400" y="346">피처 2,468 차원</text>
+
+      <rect class="dgm-box" x="210" y="358" width="360" height="54" rx="7"/>
+      <text class="dgm-t" x="390" y="381" text-anchor="middle">XGBoost · 조건 A</text>
+      <text class="dgm-s" x="390" y="399" text-anchor="middle">트리 500 · 깊이 6</text>
+
+      <line class="dgm-line" x1="390" y1="412" x2="390" y2="444" marker-end="url(#ar)"/>
+      <text class="dgm-e" x="400" y="432">cal 에서 분위수</text>
+
+      <rect class="dgm-box" x="210" y="444" width="360" height="54" rx="7"/>
+      <text class="dgm-t" x="390" y="467" text-anchor="middle">LAC conformal</text>
+      <text class="dgm-s" x="390" y="485" text-anchor="middle">qhat 하나</text>
+
+      <path class="dgm-line" d="M 390 498 L 390 516 L 175 516 L 175 546" marker-end="url(#ar)"/>
+      <path class="dgm-line" d="M 390 498 L 390 516 L 605 516 L 605 546" marker-end="url(#ar)"/>
+      <text class="dgm-e" x="390" y="536" text-anchor="middle">구간마다 다시 긋기</text>
+
+      <rect class="dgm-box-accent" x="30" y="546" width="290" height="58" rx="7"/>
+      <text class="dgm-t" x="175" y="570" text-anchor="middle">리간드 신규성 축</text>
+      <text class="dgm-s" x="175" y="589" text-anchor="middle">coverage 0.768 로 떨어짐</text>
+
+      <rect class="dgm-box" x="460" y="546" width="290" height="58" rx="7"/>
+      <text class="dgm-t" x="605" y="570" text-anchor="middle">단백질 신규성 축</text>
+      <text class="dgm-s" x="605" y="589" text-anchor="middle">추세 없음</text>
+
+      <line class="dgm-line" x1="175" y1="604" x2="175" y2="638" marker-end="url(#ar)"/>
+      <text class="dgm-e" x="185" y="626">context 넘김</text>
+
+      <rect class="dgm-box" x="30" y="638" width="290" height="58" rx="7"/>
+      <text class="dgm-t" x="175" y="662" text-anchor="middle">에이전트 B·C·D·E</text>
+      <text class="dgm-s" x="175" y="681" text-anchor="middle">평가 집합 200 쿼리</text>
+    </svg>
+    <figcaption>
+      측정에서 에이전트까지. 빨간 테두리는 측정된 문제가 있는 곳입니다. 리간드 신규성이
+      가장 높은 구간에서 coverage 가 목표 0.900 에 못 미쳐 0.768 이 됩니다. 단백질 축에서는
+      같은 일이 일어나지 않습니다. 숫자는 각 단계의 산출 파일에서 읽은 값입니다.
+    </figcaption>
+  </figure>
+</section>
+
+<section id="data">
+  <p class="eyebrow">2</p>
+  <h2>데이터 지금 상태</h2>
+
+  <h3>원천과 라이선스</h3>
+  <p>
+    BindingDB 의 Kd·Ki 측정입니다. 라이선스가 섞여 있어 세 갈래로 갈라 둡니다. 저장소가
+    MIT 라 공개 파일은 ChEMBL 제외분에서만 만듭니다.
+  </p>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>파일</th><th class="n">측정</th><th class="n">비율</th><th>라이선스</th></tr></thead>
+    <tbody>
+      <tr><td><code>bindingdb_kdki.tsv</code></td><td class="n">722,720</td><td class="n">100 %</td><td>섞임</td></tr>
+      <tr><td><code>bindingdb_kdki_chembl.tsv</code></td><td class="n">479,689</td><td class="n">66.4 %</td><td>CC BY-SA 3.0</td></tr>
+      <tr><td><code>bindingdb_kdki_nochembl.tsv</code></td><td class="n">243,031</td><td class="n">33.6 %</td><td>공개 가능</td></tr>
+      <tr><td><code>bindingdb_kdki_bdbonly.tsv</code></td><td class="n">208,626</td><td class="n">28.9 %</td><td>BindingDB 자체</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>큐레이션 결과</h3>
+  <p>
+    리간드는 RDKit 2026.03.6 으로 표준화해
+    <span class="t" tabindex="0" data-k="inchikey">inchikey_curated</span> 를 신원으로 씁니다.
+    입체는 유지합니다. 단백질은 서열 해시를 신원으로 쓰고 그 위에
+    <span class="t" tabindex="0" data-k="pgroup">protein_group</span> 을 올립니다.
+  </p>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>항목</th><th class="n">값</th><th>설명</th></tr></thead>
+    <tbody>
+      <tr><td>SMILES 문자열</td><td class="n">250,465</td><td>표준화 전, 글자 그대로 센 것</td></tr>
+      <tr><td><code>inchikey_curated</code></td><td class="n">249,967</td><td><strong>분할이 쓰는 신원.</strong> 498 개가 표준화로 합쳐짐</td></tr>
+      <tr><td>BindingDB 저장 InChIKey</td><td class="n">233,114</td><td>쓰지 않음. 37.2 % 에서 입체층이 빠져 있음</td></tr>
+      <tr><td>입체 변이가 있는 골격</td><td class="n">15,890</td><td>입체를 버리면 이만큼이 뭉개짐</td></tr>
+      <tr><td><span class="t" tabindex="0" data-k="butina">Taylor-Butina</span> 군집</td><td class="n">61,062</td><td>구 배제 0.60, 홀로 남은 것 20,338</td></tr>
+      <tr><td>Bemis-Murcko <span class="t" tabindex="0" data-k="scaffold">골격</span> 묶음</td><td class="n">104,661</td><td>가장 큰 묶음 5,320</td></tr>
+      <tr><td>단백질 서열</td><td class="n">6,628</td><td>길이 중앙값 444</td></tr>
+      <tr><td><span class="t" tabindex="0" data-k="mmseqs">MMseqs2</span> 30 % 군집</td><td class="n">3,502</td><td>홀로 남은 것 2,544, 가장 큰 것 87</td></tr>
+      <tr><td>UniProt 종</td><td class="n">5,583</td><td>서열이 여럿인 UniProt 199 개</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>쿼리</h3>
+  <p>
+    쌍 하나에 측정이 여럿이면 하나로 합쳐 쿼리 한 건으로 만듭니다. 라벨은 pAffinity 6.0
+    기준입니다. <span class="t" tabindex="0" data-k="censored">검열값</span> 중 한쪽으로 분명한 것만
+    남기고 애매한 것은 버립니다.
+  </p>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>항목</th><th class="n">값</th></tr></thead>
+    <tbody>
+      <tr><td>쿼리</td><td class="n">458,965</td></tr>
+      <tr><td>양성 (결합)</td><td class="n">360,399 (78.5 %)</td></tr>
+      <tr><td>음성</td><td class="n">98,566 (21.5 %)</td></tr>
+      <tr><td>리간드 종 · 단백질 종</td><td class="n">249,967 · 6,181</td></tr>
+      <tr><td>라벨 근거 <code>exact</code></td><td class="n">384,970 (83.9 %)</td></tr>
+      <tr><td>라벨 근거 <code>censored_weak</code> (비결합 확실)</td><td class="n">58,403 (12.7 %)</td></tr>
+      <tr><td>라벨 근거 <code>censored_strong</code> (결합 확실)</td><td class="n">15,592 (3.4 %)</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="splits">
+  <p class="eyebrow">3</p>
+  <h2>분할 아홉 종을 어떻게 만들었나</h2>
+  <p>
+    전부 쿼리 단위입니다. 씨앗은 42 입니다. 분할마다 <strong>무엇을 통째로 빼내는지</strong>가
+    다릅니다. 빼낸 것은 train 에 한 번도 안 나옵니다.
+  </p>
+
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>분할</th><th>무엇을 빼내나</th><th>왜 쓰나</th></tr></thead>
+    <tbody>
+      <tr><td><code>random</code></td><td>아무것도 안 뺌. 쿼리를 섞어 자름</td><td>위쪽 기준선. 리간드도 단백질도 train 에 다 있음</td></tr>
+      <tr><td><code>cold_drug</code></td><td><code>inchikey_curated</code> 를 통째로</td><td>처음 보는 화합물</td></tr>
+      <tr><td><code>cold_target</code></td><td>서열을 통째로</td><td>처음 보는 단백질</td></tr>
+      <tr><td><code>cold_both</code></td><td>리간드와 서열을 동시에</td><td>가장 엄격. 아래쪽 기준선</td></tr>
+      <tr><td><code>temporal</code></td><td>2025 년 이후 발표분</td><td>실제 배포 상황에 가장 가까움</td></tr>
+      <tr><td><code>cold_drug_cluster</code></td><td>Taylor-Butina 군집을 통째로</td><td>비슷한 화합물이 train 에 남는 것을 막음</td></tr>
+      <tr><td><code>cold_scaffold</code></td><td>Bemis-Murcko 골격을 통째로</td><td>골격은 같고 곁사슬만 다른 경우를 막음</td></tr>
+      <tr><td><code>cold_target_cluster</code></td><td><code>protein_group</code> 을 통째로</td><td>같은 단백질의 다른 구조체가 train 에 남는 것을 막음</td></tr>
+      <tr><td><code>cold_both_cluster</code></td><td>리간드 군집과 단백질 묶음을 동시에</td><td>가장 엄격한 군집판</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>크기</h3>
+  <p>목표는 70 / 15 / 15 입니다. 두 분할은 구조상 그게 안 됩니다. 아래에 이유가 있습니다.</p>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr>
+      <th>분할</th><th class="n">train</th><th class="n">cal</th><th class="n">test</th>
+      <th class="n"><span class="t" tabindex="0" data-k="drop">버림</span></th><th class="n"><span class="t" tabindex="0" data-k="posrate">test 양성</span></th>
+    </tr></thead>
+    <tbody>
+      <tr><td><code>random</code></td><td class="n">321,275</td><td class="n">68,845</td><td class="n">68,845</td><td class="n">0</td><td class="n">0.785</td></tr>
+      <tr><td><code>cold_drug</code></td><td class="n">321,276</td><td class="n">68,844</td><td class="n">68,845</td><td class="n">0</td><td class="n">0.790</td></tr>
+      <tr><td><code>cold_target</code></td><td class="n">321,283</td><td class="n">68,841</td><td class="n">68,841</td><td class="n">0</td><td class="n">0.797</td></tr>
+      <tr><td><code>cold_both</code></td><td class="n">316,245</td><td class="n">6,542</td><td class="n">6,543</td><td class="n">129,635</td><td class="n">0.793</td></tr>
+      <tr><td><code>temporal</code></td><td class="n">432,952</td><td class="n">7,059</td><td class="n">7,060</td><td class="n">11,894</td><td class="n">0.841</td></tr>
+      <tr><td><code>cold_drug_cluster</code></td><td class="n">321,248</td><td class="n">68,838</td><td class="n">68,839</td><td class="n">40</td><td class="n">0.786</td></tr>
+      <tr><td><code>cold_scaffold</code></td><td class="n">321,276</td><td class="n">68,844</td><td class="n">68,845</td><td class="n">0</td><td class="n">0.806</td></tr>
+      <tr><td><code>cold_target_cluster</code></td><td class="n">338,017</td><td class="n">60,474</td><td class="n">60,474</td><td class="n">0</td><td class="n">0.816</td></tr>
+      <tr><td><code>cold_both_cluster</code></td><td class="n">329,913</td><td class="n">5,159</td><td class="n">5,160</td><td class="n">118,733</td><td class="n">0.763</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="note warn">
+    <p><strong>예외 둘. 70 / 15 / 15 가 아닙니다.</strong></p>
+    <p>
+      <code>cold_both</code> 와 <code>cold_both_cluster</code> 는 두 축을 동시에 비웁니다.
+      train 을 70 % 로 맞추려면 축마다 0.7 의 제곱근인 0.8367 에서 잘라야 하고, 그러면
+      holdout 은 양쪽 다 바깥인 것만 남아 <code>(1 - 0.8367)² = 2.7 %</code> 가 됩니다. 한쪽만
+      바깥인 쌍은 어느 쪽에도 못 넣어 버립니다. 그래서 버린 것이 12 만 건대입니다. 비율
+      인자를 바꿔도 15 / 15 는 나오지 않습니다. 곱셈 구조라서 그렇습니다.
+    </p>
+    <p>
+      <code>temporal</code> 은 비율 인자를 아예 안 봅니다. 2025 년 발표 경계가 크기를 정합니다.
+      그 결과 train 이 94.3 % 입니다. 연도를 바꾸면 크기가 바뀝니다.
+    </p>
+  </div>
+
+  <div class="note">
+    <p>
+      <strong><code>protein_group</code> 이 왜 따로 있나.</strong> MMseqs2 를 30 % 로 돌려도
+      BindingDB 의 구조체는 온전한 단백질이 아니라 조각이라 <code>-c 0.8</code> 의 덮임 조건을
+      통과 못 하고 다른 군집으로 갈라집니다. <code>cluster_30</code> 만 쓰면
+      <code>cold_target_cluster</code> test 서열의 <strong>12.9 %</strong> 가 train 에 90 % 이상
+      일치하는 짝을 가졌습니다 (측정함). 그래서 UniProt 번호를 공유하는 군집을 union-find 로
+      합쳐 <code>protein_group</code> 을 만들고, 그것을 통째로 빼냅니다.
+    </p>
+  </div>
+</section>
+
+<section id="qc">
+  <p class="eyebrow">4</p>
+  <h2>분할 품질 점검</h2>
+
+  <h3>누수</h3>
+  <p>
+    분할마다 "빼냈다고 한 것이 정말 train 에 없는지" 를 다시 셉니다. 리간드 축 일곱 가지,
+    단백질 축 다섯 가지, 군집 축까지 합쳐 <strong>점검 17 가지 전부 0</strong> 입니다.
+    <code>cold_target</code> 에서 한때 의심한 해시 불일치 15 건도 서열을 정규화해 다시 재니
+    영향 쿼리 0 건이었습니다.
+  </p>
+
+  <h3><span class="t" tabindex="0" data-k="exch">교환가능성</span></h3>
+  <p>
+    conformal 이 성립하려면 cal 과 test 가 같은 분포에서 나와야 합니다. 두 쪽의 측정 종류
+    비율과 검열 비율이 얼마나 벌어지는지 쟀습니다. 단위는 퍼센트포인트입니다.
+  </p>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>분할</th><th class="n"><span class="t" tabindex="0" data-k="kdgap">Kd 비율 차</span></th><th class="n"><span class="t" tabindex="0" data-k="cengap">검열 비율 차</span></th></tr></thead>
+    <tbody>
+      <tr><td><code>random</code></td><td class="n">0.33</td><td class="n">0.08</td></tr>
+      <tr><td><code>cold_drug</code></td><td class="n">0.02</td><td class="n">0.19</td></tr>
+      <tr><td><code>cold_target</code></td><td class="n">0.09</td><td class="n">0.16</td></tr>
+      <tr><td><code>cold_both</code></td><td class="n">1.02</td><td class="n">0.69</td></tr>
+      <tr><td><code>temporal</code></td><td class="n">0.50</td><td class="n">0.28</td></tr>
+      <tr><td><code>cold_drug_cluster</code></td><td class="n">0.09</td><td class="n">0.31</td></tr>
+      <tr><td><code>cold_scaffold</code></td><td class="n">0.22</td><td class="n">0.44</td></tr>
+      <tr><td><code>cold_target_cluster</code></td><td class="n">0.27</td><td class="n">0.09</td></tr>
+      <tr><td><code>cold_both_cluster</code></td><td class="n">0.93</td><td class="n">0.90</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="note good">
+    <p>
+      가장 큰 것이 <code>cold_both</code> 의 1.02 pp 입니다. 전부 1 pp 안팎이라 교환가능성
+      가정을 깰 만한 쏠림은 없습니다. 벌어짐이 큰 둘은 holdout 자체가 5 천에서 6 천 건대로
+      작아서 생긴 표본 변동입니다.
+    </p>
+  </div>
+</section>
+
+<section id="model">
+  <p class="eyebrow">5</p>
+  <h2>모델과 conformal</h2>
+
+  <h3>조건 A 모델</h3>
+  <p>
+    피처는 리간드 ECFP4 2,048 비트에 단백질 3-mer 조성 420 차원을 이어 붙인 2,468 차원입니다.
+    <span class="t" tabindex="0" data-k="chiral">모델용 지문은 입체를 켜고</span>,
+    군집용 지문은 끕니다. 일부러 다르게 둔 것입니다. XGBoost 트리 500 개, 깊이 6,
+    학습률 0.1 입니다.
+  </p>
+  <div class="note warn">
+    <p>
+      <strong>씨앗은 아무것도 안 바꿉니다.</strong> 씨앗 42·43·44 의 출력 파일이 바이트까지
+      같습니다. 설정에 <code>subsample</code> 과 <code>colsample_bytree</code> 가 없어 기본값
+      1.0 이고, 그러면 XGBoost 가 완전히 결정적입니다. <code>A_metrics.csv</code> 의
+      <code>aurc_sd</code> 가 아홉 분할 전부 정확히 0.0 인 것이 그 결과입니다. 안정적이라는
+      뜻이 아니라 무작위성이 없다는 뜻입니다. 오차 막대는 씨앗이 아니라 유한한 cal 에서
+      오는 퍼짐으로 내야 합니다.
+    </p>
+  </div>
+
+  <h3>기권 임계값</h3>
+  <p>
+    방법은 <span class="t" tabindex="0" data-k="lac">LAC</span> 입니다. <span class="t" tabindex="0" data-k="cal">cal</span> 의
+    <span class="t" tabindex="0" data-k="nonconf">nonconformity score</span> 분포에서
+    <span class="t" tabindex="0" data-k="qhat">qhat</span> 을 분위수로 긋고,
+    test 의 각 쌍에 <span class="t" tabindex="0" data-k="predset">예측 집합</span> 을 만듭니다.
+    집합이 한 라벨이면 답한 것이고, 두 라벨을 다 담으면 기권한 것입니다.
+  </p>
+  <pre>예측 집합 = { y : 1 - p(y) &lt;= qhat }
+
+<span class="t" tabindex="0" data-k="coverage">coverage</span>      참 라벨이 집합 안에 있던 비율. 목표는 1 - alpha
+<span class="t" tabindex="0" data-k="answered">answered_rate</span>  집합 크기가 정확히 1 인 비율
+<span class="t" tabindex="0" data-k="risk">risk</span>          답한 것 중 틀린 비율</pre>
+
+  <div class="note good">
+    <p>
+      <strong><span class="t" tabindex="0" data-k="marginal">주변 coverage</span> 는 지켜집니다.</strong> <span class="t" tabindex="0" data-k="alpha">alpha</span> 0.1 에서 아홉 분할 두 축 전부
+      0.895 에서 0.903 사이입니다. 목표 0.900 입니다. 분할 수준에서는 아무 문제가 없습니다.
+      문제는 그 다음 절에 있습니다.
+    </p>
+  </div>
+</section>
+
+<section id="found">
+  <p class="eyebrow">6</p>
+  <h2>지금 나온 것</h2>
+  <p>
+    test 를 신규성으로 여덟 구간으로 갈라 구간마다 coverage 를 다시 쟀습니다. 신규성은
+    그 개체가 train 에서 가장 가까운 것과 얼마나 닮았는지입니다. 리간드는
+    <span class="t" tabindex="0" data-k="tanimoto">Tanimoto</span>, 단백질은 서열 일치도입니다.
+  </p>
+  <p>
+    <code>rho</code> 는 구간 순서와 coverage 의 Spearman 상관입니다. 1 에 가까우면 신규성이
+    낮아질수록 coverage 가 꾸준히 오른다는 뜻입니다.
+  </p>
+
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr>
+      <th>축</th><th>분할</th><th class="n"><span class="t" tabindex="0" data-k="newest">가장 새 구간</span></th><th class="n">최소</th>
+      <th class="n">최대</th><th class="n"><span class="t" tabindex="0" data-k="rho">rho</span></th><th class="n"><span class="t" tabindex="0" data-k="pval">p</span></th>
+    </tr></thead>
+    <tbody>
+      <tr><td>리간드</td><td><code>cold_drug_cluster</code></td><td class="n">0.778</td><td class="n">0.778</td><td class="n">0.967</td><td class="n"><strong>0.98</strong></td><td class="n"><strong>0.000</strong></td></tr>
+      <tr><td>리간드</td><td><code>cold_scaffold</code></td><td class="n">0.780</td><td class="n">0.780</td><td class="n">0.957</td><td class="n"><strong>0.98</strong></td><td class="n"><strong>0.000</strong></td></tr>
+      <tr><td>리간드</td><td><code>temporal</code></td><td class="n">0.829</td><td class="n">0.829</td><td class="n">0.961</td><td class="n"><strong>0.93</strong></td><td class="n"><strong>0.001</strong></td></tr>
+      <tr><td>리간드</td><td><code>cold_drug</code></td><td class="n">0.768</td><td class="n">0.768</td><td class="n">0.933</td><td class="n">0.62</td><td class="n">0.102</td></tr>
+      <tr><td>리간드</td><td><code>random</code></td><td class="n">0.833</td><td class="n">0.833</td><td class="n">0.956</td><td class="n">0.40</td><td class="n">0.505</td></tr>
+      <tr><td>리간드</td><td><code>cold_both</code></td><td class="n">0.844</td><td class="n">0.844</td><td class="n">0.938</td><td class="n">0.36</td><td class="n">0.385</td></tr>
+      <tr><td>리간드</td><td><code>cold_both_cluster</code></td><td class="n">0.902</td><td class="n">0.860</td><td class="n">0.932</td><td class="n">0.38</td><td class="n">0.352</td></tr>
+      <tr><td>단백질</td><td><code>cold_target</code></td><td class="n">0.909</td><td class="n">0.852</td><td class="n">0.929</td><td class="n">0.43</td><td class="n">0.289</td></tr>
+      <tr><td>단백질</td><td><code>cold_target_cluster</code></td><td class="n">0.866</td><td class="n">0.866</td><td class="n">0.926</td><td class="n">0.21</td><td class="n">0.610</td></tr>
+      <tr><td>단백질</td><td><code>cold_both</code></td><td class="n">0.835</td><td class="n">0.832</td><td class="n">0.940</td><td class="n">0.93</td><td class="n">0.003</td></tr>
+      <tr><td>단백질</td><td><code>cold_both_cluster</code></td><td class="n">0.833</td><td class="n">0.833</td><td class="n">0.944</td><td class="n">0.21</td><td class="n">0.645</td></tr>
+      <tr><td>단백질</td><td><code>random</code></td><td class="n">0.901</td><td colspan="4">구간이 하나뿐. test 단백질이 전부 train 에 있어 신규성이 전원 1.0</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="note warn">
+    <p><strong>리간드 축에서만 깨집니다.</strong></p>
+    <p>
+      리간드 축 셋은 rho 가 0.93 이상이고 p 가 0.001 이하입니다. 가장 새로운 구간에서
+      coverage 가 0.768 에서 0.780 으로 떨어집니다. 목표보다 12 에서 13 pp 낮습니다.
+    </p>
+    <p>
+      단백질 축은 다릅니다. <code>cold_target</code> 은 가장 새로운 구간이 오히려 0.909 로
+      목표 위고, rho 0.43 에 p 0.289 입니다. <code>cold_target_cluster</code> 는 rho 0.21 에
+      p 0.610 입니다. 구간당 test 가 8,500 쌍쯤이라 검정력이 모자라서 안 나온 것이 아닙니다.
+      단백질 축에서 유일하게 유의한 <code>cold_both</code> 는 두 축을 동시에 비우는 분할이라
+      리간드 축 효과와 섞여 있어 증거로 쓸 수 없습니다.
+    </p>
+  </div>
+
+  <h3>구간별 qhat 이 고치는 것과 그 값</h3>
+  <p>
+    구간마다 qhat 을 따로 그으면 coverage 가 돌아옵니다. 대신 답하는 비율이 내려갑니다.
+    alpha 0.1 의 가장 새로운 구간입니다.
+  </p>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr>
+      <th>분할</th><th class="n">coverage 전역</th><th class="n">coverage 구간별</th>
+      <th class="n">답함 전역</th><th class="n">답함 구간별</th>
+    </tr></thead>
+    <tbody>
+      <tr><td><code>cold_drug</code></td><td class="n">0.768</td><td class="n">0.905</td><td class="n">0.948</td><td class="n">0.623</td></tr>
+      <tr><td><code>cold_drug_cluster</code></td><td class="n">0.778</td><td class="n">0.908</td><td class="n">0.808</td><td class="n">0.478</td></tr>
+      <tr><td><code>cold_scaffold</code></td><td class="n">0.780</td><td class="n">0.900</td><td class="n">0.878</td><td class="n">0.585</td></tr>
+      <tr><td><code>cold_target</code></td><td class="n">0.909</td><td class="n">0.905</td><td class="n">0.859</td><td class="n">0.871</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>
+    마지막 줄이 요점입니다. <code>cold_target</code> 처럼 애초에 멀쩡한 곳에서는 구간별 qhat
+    이 거의 아무것도 안 바꿉니다. 고칠 데서만 기권을 늘립니다.
+  </p>
+
+  <h3>기권이 겨냥을 하는가</h3>
+  <p>
+    답 하나를 포기해서 오답 몇 개를 막는지입니다. 같은 수만큼 무작위로 기권했을 때와
+    비교합니다.
+  </p>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>축</th><th>분할</th><th class="n"><span class="t" tabindex="0" data-k="aimed">겨냥</span></th><th class="n"><span class="t" tabindex="0" data-k="atrandom">무작위</span></th><th class="n"><span class="t" tabindex="0" data-k="lift">배수</span></th></tr></thead>
+    <tbody>
+      <tr><td>리간드</td><td><code>random</code></td><td class="n">0.419</td><td class="n">0.132</td><td class="n">3.18x</td></tr>
+      <tr><td>리간드</td><td><code>cold_both</code></td><td class="n">0.451</td><td class="n">0.201</td><td class="n">2.24x</td></tr>
+      <tr><td>리간드</td><td><code>temporal</code></td><td class="n">0.393</td><td class="n">0.188</td><td class="n">2.10x</td></tr>
+      <tr><td>리간드</td><td><code>cold_drug</code></td><td class="n">0.422</td><td class="n">0.245</td><td class="n">1.72x</td></tr>
+      <tr><td>리간드</td><td><code>cold_scaffold</code></td><td class="n">0.410</td><td class="n">0.250</td><td class="n">1.64x</td></tr>
+      <tr><td>리간드</td><td><code>cold_drug_cluster</code></td><td class="n">0.393</td><td class="n">0.274</td><td class="n">1.43x</td></tr>
+      <tr><td>단백질</td><td><code>random</code></td><td class="n">0.512</td><td class="n">0.079</td><td class="n">6.48x</td></tr>
+      <tr><td>단백질</td><td><code>cold_both_cluster</code></td><td class="n">0.451</td><td class="n">0.250</td><td class="n">1.80x</td></tr>
+      <tr><td>단백질</td><td><code>cold_target_cluster</code></td><td class="n">0.273</td><td class="n">0.157</td><td class="n">1.75x</td></tr>
+      <tr><td>단백질</td><td><code>cold_both</code></td><td class="n">0.437</td><td class="n">0.281</td><td class="n">1.55x</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>
+    읽는 법. <code>cold_drug</code> 에서 답 하나를 포기하면 오답 0.422 개를 막습니다. 무작위로
+    포기했으면 0.245 개입니다. 1.72 배 겨냥합니다. 전 분할에서 무작위보다 낫습니다. 다만
+    겨냥의 출처는 구간 나누기가 아니라 nonconformity score 의 순서입니다. 구간은 자르는
+    위치를 옮길 뿐입니다. 레버가 둘이고 역할이 다릅니다.
+  </p>
+
+  <h3>에이전트 쪽</h3>
+  <p>
+    조건은 넷입니다. B 는 도구 없이 답만, C 는 도구를 쓰고, D 는 스스로 판단해 기권하고,
+    E 는 D 에 그 쌍의 신규성 구간과 그 구간에서 잰 기준 모델 오답률을 프롬프트로 받습니다.
+    평가 집합은 <code>cold_drug</code> test 에서 구간마다 25 건씩 뽑은 200 쿼리입니다.
+    리간드 200 종, 단백질 200 종으로 겹침이 없습니다.
+  </p>
+  <div class="note">
+    <p>
+      <strong>아직 안 쟀습니다.</strong> D 와 E 를 실제 모델로 돌린 결과가 없습니다. 배선과
+      평가 집합까지만 되어 있습니다. "기권 1 번당 막은 오답" 을 D 와 E 에서 각각 재서
+      비교하는 것이 다음 차례입니다.
+    </p>
+  </div>
+</section>
+
+<section id="files">
+  <p class="eyebrow">7</p>
+  <h2>파일과 쓰는 법</h2>
+  <p>
+    큰 파일은 <code>.gitignore</code> 입니다. 저장소에는 스크립트와 요약만 올라갑니다.
+    경로는 전부 <code>track_curation/benchmark/</code> 또는 <code>track_ml-baselines/</code>
+    기준입니다.
+  </p>
+
+  <h3>분할을 쓰려면 이 둘만 있으면 됩니다</h3>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>파일</th><th class="n">크기</th><th>내용</th></tr></thead>
+    <tbody>
+      <tr><td><code>data/all/splits_assignment.tsv</code></td><td class="n">29.7 MB</td><td><code>query_id</code> + 분할 아홉 열. 값은 <code>train</code>/<code>cal</code>/<code>test</code>/빈칸</td></tr>
+      <tr><td><code>data/all/bindingdb_all_queries.jsonl</code></td><td class="n">314.6 MB</td><td><code>query_id</code>, <code>smiles</code>, <code>sequence</code>, <code>truth</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <pre>import csv, json
+
+part = {}
+with open("data/all/splits_assignment.tsv") as fh:
+    for r in csv.DictReader(fh, delimiter="\t"):
+        part[r["query_id"]] = r["cold_drug"]      # 분할 이름을 바꿔 쓰십시오
+
+with open("data/all/bindingdb_all_queries.jsonl") as fh:
+    train = [json.loads(l) for l in fh
+             if l.strip() and part.get(json.loads(l)["query_id"]) == "train"]</pre>
+
+  <h3>그 밖에 지금 있는 것</h3>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>파일</th><th class="n">크기</th><th>내용</th></tr></thead>
+    <tbody>
+      <tr><td><code>data/all/splits_summary.tsv</code></td><td class="n">1.3 KB</td><td>위 크기 표의 원본. 양성·Kd·검열 비율까지</td></tr>
+      <tr><td><code>data/all/bindingdb_all_queries_meta.tsv</code></td><td class="n">79.9 MB</td><td>쿼리별 측정 종류, 값, 출처, PMID, 연도, <code>inchikey_curated</code></td></tr>
+      <tr><td><code>data/all/ligands_curated.tsv</code></td><td class="n">205.1 MB</td><td>SMILES 에서 다시 만든 리간드 신원과 골격</td></tr>
+      <tr><td><code>data/all/ligand_clusters.tsv</code></td><td class="n">47.4 MB</td><td>Taylor-Butina 군집 배정</td></tr>
+      <tr><td><code>data/all/proteins.fasta</code></td><td class="n">4.1 MB</td><td>서열 6,628. 헤더가 서열 해시</td></tr>
+      <tr><td><code>data/all/proteins_grouped.tsv</code></td><td class="n">877 KB</td><td>MMseqs2 군집과 <code>protein_group</code></td></tr>
+      <tr><td><code>out/novelty_per_entity_08.tsv</code></td><td class="n">26.8 MB</td><td>축 · 분할 · part 별 개체의 train 최대 유사도</td></tr>
+      <tr><td><code>out/leakage_check_08.csv</code></td><td class="n">795 B</td><td>축 12 가지의 누수 점검 결과</td></tr>
+      <tr><td><code>results/buckets.json</code></td><td class="n">120 KB</td><td>리간드 축 구간 경계와 구간별 qhat, coverage</td></tr>
+      <tr><td><code>results/buckets_protein.json</code></td><td class="n">70.9 KB</td><td>단백질 축 같은 것</td></tr>
+      <tr><td><code>results/A_novelty_buckets.csv</code></td><td class="n">34 KB</td><td>위 결과 표의 원본 (리간드 축)</td></tr>
+      <tr><td><code>results/A_metrics.csv</code></td><td class="n">559 B</td><td>분할별 <span class="t" tabindex="0" data-k="aurc">AURC</span>, <span class="t" tabindex="0" data-k="ece">ECE</span>, 정확도</td></tr>
+      <tr><td><code>track_agent/data/agent_eval_cold_drug_ligand.jsonl</code></td><td class="n">153.9 KB</td><td>에이전트 평가 집합 200 쿼리</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>다시 만들려면</h3>
+  <pre># 큐레이션 (track_curation/benchmark)
+python 03_standardize_ligands.py      # 리간드 신원과 군집
+python 04_group_proteins.py           # 서열 군집과 protein_group
+python 07_make_queries.py             # 쌍을 쿼리로
+python 08_make_splits.py              # 분할 아홉 종
+python 05c_leakage_check.py --sample 0 --procs 32   # 누수와 신규성
+
+# ML (track_ml-baselines)
+python src/features.py                # 피처 캐시
+python src/train.py --split all --seed 42
+python src/curves.py
+python src/novelty_buckets.py --split all --seed 42 --axis ligand
+python src/novelty_buckets.py --split all --seed 42 --axis protein</pre>
+  <p>
+    <code>05c</code> 는 32 코어로 40 분대, <code>train</code> 은 씨앗 하나에 16 분대입니다.
+    컴퓨트 노드로 보내십시오.
+  </p>
+</section>
+
+</div>
+
+<footer>
+  <div class="wrap">
+    abstain-dti · 작업 흐름 한 장 · 2026-12-18 · 분할 평면 씨앗 42
+    <br>
+    점선 밑줄이 있는 말에 마우스를 올리면 뜻이 나옵니다. 키보드로는 Tab 으로 짚으십시오.
+  </div>
+</footer>
+
+<script>
+// 용어 정의는 여기 한 군데에만 둡니다. 본문은 data-k 로 가리키기만 합니다.
+// 같은 말이 두 곳에서 다르게 설명되는 일을 막으려는 것입니다.
+const GLOSSARY = {
+  conformal:
+    "split conformal: 학습에 안 쓴 calibration 묶음으로 임계값 하나를 정하고, " +
+    "그 임계값으로 새 자료의 예측 집합을 만드는 방법입니다. 모델을 안 바꾸고 겉에 씌웁니다.",
+  qhat:
+    "qhat: calibration 묶음의 nonconformity score 분포에서 뽑은 분위수입니다. " +
+    "이 값보다 그럴듯한 라벨만 예측 집합에 들어갑니다. 클수록 집합이 커지고 더 자주 기권합니다.",
+  coverage:
+    "coverage: 참 라벨이 예측 집합 안에 들어 있던 비율입니다. 목표는 1 - alpha 입니다. " +
+    "집합이 두 라벨을 다 담아도 coverage 에는 들어갑니다. 그래서 answered_rate 와 같이 봐야 합니다.",
+  answered:
+    "answered_rate: 예측 집합의 크기가 정확히 1 인 비율입니다. 즉 모델이 답을 한 비율입니다. " +
+    "나머지는 두 라벨을 다 담은 것이고 기권으로 셉니다.",
+  risk:
+    "risk: 답한 것 중에서 틀린 비율입니다. 기권한 것은 분모에서 뺍니다. " +
+    "coverage 가 같아도 risk 는 다를 수 있습니다.",
+  nonconf:
+    "nonconformity score: 모델이 그 라벨에 준 확률을 1 에서 뺀 값입니다. " +
+    "즉 모델이 오답을 줄 확률입니다. 클수록 그 라벨이 안 맞는다는 뜻입니다.",
+  predset:
+    "예측 집합: 라벨 후보 중 nonconformity score 가 qhat 이하인 것만 모은 것입니다. " +
+    "결합 여부는 라벨이 둘이라 집합 크기가 0, 1, 2 중 하나입니다.",
+  exch:
+    "교환가능성: calibration 과 test 가 같은 분포에서 나왔다는 가정입니다. " +
+    "conformal 의 보장이 여기에 걸려 있습니다. 깨지면 coverage 보장이 사라집니다.",
+  inchikey:
+    "inchikey_curated: SMILES 를 RDKit 으로 표준화한 뒤 다시 계산한 InChIKey 입니다. " +
+    "입체를 유지합니다. BindingDB 가 저장해 둔 InChIKey 는 37.2 % 에서 입체층이 빠져 있어 쓰지 않습니다.",
+  pgroup:
+    "protein_group: MMseqs2 30 % 군집을 UniProt 번호 공유로 union-find 해서 합친 묶음입니다. " +
+    "BindingDB 구조체는 조각이라 군집만으로는 같은 단백질이 갈라집니다.",
+  mmseqs:
+    "MMseqs2: 서열 군집 도구입니다. easy-cluster 를 최소 일치도 30 % 와 50 %, " +
+    "덮임 0.8 (cov-mode 0) 로 돌렸습니다.",
+  butina:
+    "Taylor-Butina: 지문 유사도로 분자를 묶는 방법입니다. 가장 이웃이 많은 분자를 중심으로 " +
+    "잡고 문턱 안의 것을 한 군집으로 빼내는 일을 되풀이합니다. 여기서는 문턱 0.60 입니다.",
+  scaffold:
+    "Bemis-Murcko 골격: 곁사슬을 떼고 고리와 고리를 잇는 뼈대만 남긴 구조입니다. " +
+    "골격이 같으면 화학적으로 가까운 집안으로 봅니다.",
+  tanimoto:
+    "Tanimoto: 두 지문의 겹치는 비트 수를 합집합 비트 수로 나눈 값입니다. 0 에서 1 입니다. " +
+    "1 이면 지문이 같습니다.",
+  chiral:
+    "includeChirality: ECFP4 를 만들 때 입체 정보를 비트에 넣을지 정하는 옵션입니다. " +
+    "모델용 지문은 켜고 (거울상을 다른 분자로 봄), 군집용 지문은 끕니다 (한 집안으로 묶으려고).",
+  lac:
+    "LAC: least ambiguous set-valued classifier. 라벨마다 nonconformity score 를 " +
+    "구하고 qhat 이하인 것만 집합에 넣는 가장 단순한 conformal 방식입니다. " +
+    "APS 나 RAPS 와 달리 라벨을 누적하지 않습니다.",
+  alpha:
+    "alpha: 허용하는 실수 비율입니다. alpha 0.1 이면 목표 coverage 가 0.900 입니다. " +
+    "작게 잡을수록 집합이 커지고 더 자주 기권합니다. 여기서는 0.05, 0.1, 0.2 를 같이 잽니다.",
+  cal:
+    "cal (calibration): 학습에도 평가에도 안 쓰는 묶음입니다. qhat 을 정하는 데만 씁니다. " +
+    "train 으로 모델을 만들고, cal 로 임계값을 긋고, test 로 잽니다.",
+  marginal:
+    "주변 coverage: test 전체를 한 덩어리로 보고 잰 coverage 입니다. conformal 이 보장하는 " +
+    "것이 이것입니다. 부분 묶음마다 따로 잰 조건부 coverage 는 보장하지 않습니다. " +
+    "이 프로젝트가 보는 틈이 바로 그 차이입니다.",
+  aurc:
+    "AURC: area under the risk-coverage curve. 신뢰도 순으로 답을 버려 가며 그린 곡선의 " +
+    "아래 넓이입니다. 작을수록 신뢰도가 오답을 잘 가려냅니다.",
+  ece:
+    "ECE: expected calibration error. 모델이 말한 확률과 실제 맞힌 비율의 차이를 구간마다 " +
+    "재서 평균한 값입니다. 여기서는 신뢰도 범위가 0.5 에서 1.0 이라 그 구간에서 잽니다.",
+  drop:
+    "버림: 어느 묶음에도 못 넣어 통째로 뺀 쿼리 수입니다. 두 축을 동시에 비우는 분할에서 " +
+    "한쪽 축만 바깥인 쌍이 여기로 갑니다. 다른 분할은 버리는 것이 없거나 거의 없습니다.",
+  posrate:
+    "test 양성: test 묶음에서 라벨이 결합(pAffinity 6.0 이상)인 비율입니다. " +
+    "벤치마크 전체는 0.785 입니다. cal 과 test 의 이 값이 비슷해야 교환가능성 가정에 맞습니다.",
+  kdgap:
+    "Kd 비율 차: cal 과 test 에서 측정 종류가 Kd 인 비율이 얼마나 벌어지는지입니다. " +
+    "단위는 퍼센트포인트입니다. 나머지는 Ki 입니다. 두 종류는 뜻이 달라서 섞인 비율이 " +
+    "양쪽에서 비슷해야 qhat 이 test 에 그대로 맞습니다. 작을수록 좋습니다.",
+  cengap:
+    "검열 비율 차: cal 과 test 에서 검열값(부등호 붙은 측정)이 차지하는 비율의 차이입니다. " +
+    "단위는 퍼센트포인트입니다. 검열값은 대부분 비결합이라 한쪽에 몰리면 난이도가 " +
+    "달라집니다. 작을수록 좋습니다.",
+  newest:
+    "가장 새 구간: 신규성이 가장 낮은 구간, 즉 train 에 닮은 것이 가장 적은 구간의 " +
+    "coverage 입니다. 구간 번호 0 입니다. 여기가 가장 먼저 무너집니다.",
+  rho:
+    "rho: 구간 번호와 coverage 사이의 Spearman 순위 상관입니다. 1 에 가까우면 구간이 " +
+    "익은 쪽으로 갈수록 coverage 가 꾸준히 오른다는 뜻이고, 0 에 가까우면 " +
+    "구간 순서와 coverage 사이에 추세가 없다는 뜻입니다.",
+  pval:
+    "p: 그 rho 가 우연히 나올 확률입니다. 작을수록 추세가 진짜일 가능성이 큽니다. " +
+    "보통 0.05 아래를 유의하다고 봅니다. 여기서는 구간이 여덟 개뿐이라 " +
+    "p 가 커도 벌어짐 자체는 클 수 있습니다. 두 칸을 같이 보십시오.",
+  aimed:
+    "겨냥: 답 하나를 포기할 때 막은 오답의 수입니다. 구간별 qhat 으로 바꿔 더 기권하게 " +
+    "했을 때, 늘어난 기권 1 건마다 오답이 몇 건 줄었는지를 센 것입니다.",
+  atrandom:
+    "무작위: 같은 수만큼 아무거나 골라 기권했다면 막았을 오답 수입니다. 그 구간에서 " +
+    "답한 것들의 오답률과 같습니다. 비교 기준입니다.",
+  lift:
+    "배수: 겨냥을 무작위로 나눈 값입니다. 1.0 이면 아무 데나 기권한 것과 같고, " +
+    "클수록 틀릴 것을 골라서 기권했다는 뜻입니다.",
+  censored:
+    "검열값: 부등호가 붙은 측정입니다. '>10000 nM' 처럼 한쪽으로 분명하면 라벨을 정할 수 " +
+    "있어 씁니다. 결합 문턱을 가로지르는 애매한 것은 버립니다."
+};
+
+let missing = [];
+document.querySelectorAll("[data-k]").forEach(function (el) {
+  const def = GLOSSARY[el.dataset.k];
+  if (def) {
+    el.setAttribute("data-def", def);
+  } else {
+    el.classList.add("t-missing");
+    missing.push(el.dataset.k);
+  }
+});
+if (missing.length) {
+  console.warn("GLOSSARY 에 없는 용어:", missing);
+}
+
+// 손가락으로도 열리게 합니다. 마우스가 없으면 hover 가 안 옵니다.
+document.querySelectorAll(".t").forEach(function (el) {
+  el.addEventListener("click", function (e) {
+    e.stopPropagation();
+    const was = el.classList.contains("open");
+    document.querySelectorAll(".t.open").forEach(function (o) { o.classList.remove("open"); });
+    if (!was) el.classList.add("open");
+  });
+});
+document.addEventListener("click", function () {
+  document.querySelectorAll(".t.open").forEach(function (o) { o.classList.remove("open"); });
+});
+
+const btn = document.getElementById("themeBtn");
+function setTheme(dark) {
+  document.documentElement.className = dark ? "theme-dark" : "theme-light";
+  btn.textContent = dark ? "밝게" : "어둡게";
+}
+btn.addEventListener("click", function () {
+  setTheme(document.documentElement.className !== "theme-dark");
+});
+</script>
+</body>
+</html>

@@ -73,7 +73,15 @@ def read_raw(path: Path) -> dict[str, tuple[np.ndarray, np.ndarray]]:
 
 
 def lac_qhat(y_cal: np.ndarray, p_cal: np.ndarray, alpha: float) -> float:
-    """LAC 임계값. 유한 표본 보정이 들어간 분위수입니다."""
+    """LAC 임계값. 유한 표본 보정이 들어간 분위수입니다.
+
+    `scores` 는 nonconformity score 입니다. 한국어로 옮기지 않습니다. "점수" 라고 쓰면
+    낮을수록 좋다는 방향이 사라집니다. 이진 분류에서 이 값은 **모델이 오답에 준 확률**
+    입니다. 클수록 나쁩니다.
+
+    돌려주는 qhat 은 그 상한선입니다. 집합을 만들 때는 정답을 모르므로, 후보마다
+    "그 후보가 아닐 확률" 을 재서 qhat 이하인 후보만 집합에 넣습니다.
+    """
     p_true = np.where(y_cal == 1, p_cal, 1.0 - p_cal)
     scores = 1.0 - p_true
     n = len(scores)
@@ -106,7 +114,7 @@ def conformal_rows(y_cal, p_cal, y_test, p_test, alphas) -> list[dict]:
         rows.append({
             "alpha": alpha,
             "qhat": round(qhat, 6),
-            "coverage": round(float(singleton.mean()), 6),
+            "answered_rate": round(float(singleton.mean()), 6),
             "risk": round(risk, 6) if risk == risk else None,
             "n_answered": int(singleton.sum()),
             "empirical_coverage": round(float(covered.mean()), 6),

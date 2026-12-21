@@ -247,11 +247,22 @@ Our three principles:
 | Target maturity        | Pharos target development level (Tclin / Tchem / Tbio / Tdark)                               | Pharos, IDG          |
 | Contamination axis     | Publication date of the original measurement paper (before or after the LLM training cutoff) | ChEMBL, PubMed       |
 
-**Split protocol.** The 4 splits `random` / `cold-drug` / `cold-target` / `cold-both`, plus a ligand scaffold
-split, are **always all reported**. They are frozen at the end of W04 and no changes are allowed afterwards. If the
-splits are touched later, all results must be rerun.
+**Split protocol.** The evaluation plane carries **9 splits** and **all of them are always reported**:
+four identity-based (`random`, `cold_drug`, `cold_target`, `cold_both`), two ligand-similarity
+(`cold_drug_cluster`, `cold_scaffold`), two protein-similarity (`cold_target_cluster`,
+`cold_both_cluster`), and one publication-date (`temporal`). A single assignment
+table, `track_curation/benchmark/data/all/splits_assignment.tsv`, is the only thing both tracks read.
+The ligand-similarity pair was added on 2026-12-16 and the protein-similarity pair on 2026-12-17.
+If the splits are touched later, all results must be rerun.
 
-### Comparison conditions (4-way core + 2 extensions)
+**`08_make_splits.py` is the only place a split is defined.** Until 2026-12-17 the curation track's
+pair table carried split columns of its own, and while two definitions existed they drifted apart in
+silence: of the 249,967 ligands present on both planes, only **43.5 %** landed in the same
+`cold_drug` partition. `data/all/splits/pairs.tsv` now carries pair-level **facts** only
+(representative value, spread, flags, cluster ids). The protein-similarity splits became buildable on
+the evaluation plane by bridging through `proteins.fasta` instead of a `protein_group` column.
+
+### Comparison conditions (5-way core + 1 extension)
 
 | Item                         | Details                                                                                                        | Owning track | Type                        |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------ | --------------------------- |
@@ -259,15 +270,25 @@ splits are touched later, all results must be rerun.
 | **B. Zero-shot LLM**         | Prompt only, self-reported confidence                                                                          | Agent        | Core                        |
 | **C. Agent**                 | Tool calling based on ToolUniverse MCP + literature search. Cannot abstain                                     | Agent        | Core                        |
 | **D. Agent + abstention**    | Same as C, but with an explicit abstention option                                                              | Agent        | Core                        |
-| **E. Agent + conformal**     | Applies the **same conformal procedure** as A to the confidence of C and D (self-reported or self-consistency) | Agent + ML   | Extension (no GPU needed)   |
+| **E. Agent + calibration context** | Same as D, but the prompt is told **this pair's novelty regime and the error rate condition A actually recorded in that regime** | Agent + ML   | Core                        |
 | **F. Boltz-2 co-folding**    | Conformal applied to the affinity head + `ligand_iptm` of open-weight Boltz-2                                  | ML           | Extension (GPU-conditional) |
 
-- **B → C → D is a staircase that adds one capability at a time.** It separates the effect of tools (B→C) from the
-  effect of the abstention option (C→D).
-- **E is the condition that makes the comparison fair.** If only A uses conformal, the difference becomes "whether a
-  calibration device is present". E checks whether LLM confidence still fails to track difficulty when the same
-  device is applied. Using answer agreement across the logs of 3 repeated runs of C and D as the self-consistency
-  score, a reduced version can be produced **with no extra API cost**.
+- **B → C → D → E is a staircase that adds one capability at a time.** It separates the effect of tools (B→C),
+  of the abstention option (C→D), and of being told how hard this regime is (D→E). Each step differs in
+  **exactly one** thing.
+- **E asks whether a difficulty signal aims the abstention better.** The prompt is given this compound's
+  maximum Tanimoto to condition A's training ligands, which novelty regime that puts it in, and **what
+  percentage of answers condition A actually got wrong in that regime**. A bare number gets largely ignored,
+  so the prompt also states how to read it. The canonical text is
+  [`track_agent/prompts/E_agent_abstain_calibrated.txt`](track_agent/prompts/E_agent_abstain_calibrated.txt)
+  and the procedure is section 6 of [`docs/PIPELINE.md`](docs/PIPELINE.md).
+  **E consumes condition A's bucket numbers, so A has to run first.**
+- **Applying conformal to agent confidence is an analysis, not a condition.** If only A uses conformal, the
+  comparison degenerates into "whether a calibration device is present", so the same procedure A uses is also
+  applied to the self-reported confidence and self-consistency of B, C, D and E, and reported alongside. It
+  reuses the 3-repeat logs, so it costs **no extra API calls** and needs no separate run. That is why it gets
+  no letter. Before 2026-12-18 this was called "condition E"; the name was separated once a different
+  experiment was implemented under that letter.
 - **F is promoted or not at the W01 resource gate.** If no GPU is secured, it stays in the existing 3-stage plan
   (Extension Track). The main conclusions are designed to be complete with A-E alone.
 
@@ -461,7 +482,7 @@ The three tracks run at the same time. **Work is done in pairs, and moving betwe
 | Week    | Period      | Regular meeting (KST)        | ML & Calibration                                                 | Agent & Perturbation                                                                                                                                                                                       | Curation                                                                                                           |
 | ------- | ----------- | ---------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | **W09** | 12.05-12.11 | 2026.12.05 (Sat) 10:00-12:00 | Full run of condition A                                          | Full runs of conditions B, C, D, **3 repeats**                                                                                                                                                             | First review of error logs produced during runs                                                                    |
-| **W10** | 12.12-12.18 | 2026.12.12 (Sat) 10:00-12:00 | Compute risk-coverage, AURC, ECE, difficulty-stratified analysis | Compute abstention **flip rate**, aggregate cost per condition. **Produce the reduced condition E** from the 3-repeat logs (based on answer agreement, zero extra cost), verify `direct_measurement_found` | Collect and organize wrong-answer cases                                                                            |
+| **W10** | 12.12-12.18 | 2026.12.12 (Sat) 10:00-12:00 | Compute risk-coverage, AURC, ECE, difficulty-stratified analysis | Compute abstention **flip rate**, aggregate cost per condition. **Apply conformal to agent confidence** using the 3-repeat logs (based on answer agreement, zero extra cost), verify `direct_measurement_found` | Collect and organize wrong-answer cases                                                                            |
 | **W11** | 12.19-12.25 | 2026.12.19 (Sat) 10:00-12:00 | Finalize the final metrics table. **Freeze gate**                | Log-based root-cause tracing                                                                                                                                                                               | Qualitative classification of failure modes (search failure / reasoning error / tool selection error / unit error) |
 
 ### Phase 4. Release and wrap-up (W12-W14)
@@ -585,7 +606,7 @@ logs. Templates: Issue (bug / task / question) and PR templates.
 | Not making it to a paper                                                                            | **Releasing the repository is the primary goal.** All submission deadlines are after the cohort ends, so there is time to write the draft                                                        |
 | Agent looks up the answer directly in a DB (search rather than prediction)                          | Exclude identifiers from the input. Report lookup cases separately using `direct_measurement_found` and the evidence log. Designate the contamination axis "after cutoff" range as the key range |
 | LLM self-reported confidence clusters on discrete values, so conformal quantiles cannot be computed | Check the distribution in the W08 pilot. If it clusters, switch to the self-consistency score                                                                                                    |
-| Cost of condition E explodes (K samples × 3 repeats)                                                | Limit E to 1 run + K internal samples, measure flip rate only on B, C, D. First produce the reduced version from the 3-repeat logs                                                               |
+| Extra run cost for condition E                                                                      | E runs only on the same 200-row evaluation set as D (`09c_make_agent_eval.py`, 25 per regime), never on the full query set. Applying conformal to agent confidence reuses the 3-repeat logs, so it costs nothing extra |
 | Evaluation set is too small to split off a conformal calibration set                                | Use cross-conformal. Do not create extra calibration-only queries                                                                                                                                |
 | Mixed affinity measurement types (Kd/Ki/IC50) distort comparisons                                   | Keep a measurement type column, report per type. Convert Boltz-2 output to pAffinity before comparison                                                                                           |
 

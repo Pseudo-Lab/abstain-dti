@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en" class="theme-dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>abstain-dti - One-Page Project View &amp; Review Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html.theme-dark {
+  --bg: #0A0A0A;
+  --surface: #141414;
+  --surface-hover: #1C1C1C;
+  --border: rgba(255, 255, 255, 0.09);
+  --text: #EDEDED;
+  --text-secondary: #949494;
+  --ml: #6d93c7;
+  --agent: #d9763c;
+  --join: #2f9177;
+  --curation: #9b87f5;
+  --positive: #10b981;
+  --warning: #f59e0b;
+  --negative: #f43f5e;
+  --code-bg: #0E1116;
+}
+
+html.theme-light {
+  --bg: #FAFAF9;
+  --surface: #FFFFFF;
+  --surface-hover: #F4F4F3;
+  --border: rgba(0, 0, 0, 0.10);
+  --text: #0f172a;
+  --text-secondary: #57606a;
+  --ml: #3b6db0;
+  --agent: #c2591f;
+  --join: #1b7a62;
+  --curation: #6d4aff;
+  --positive: #059669;
+  --warning: #d97706;
+  --negative: #e11d48;
+  --code-bg: #F1F3F5;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+  transition: background 0.25s, color 0.25s;
+}
+
+h1, h2, h3, h4 { color: var(--text); letter-spacing: -0.025em; line-height: 1.2; }
+h1 { font-size: 2.25rem; font-weight: 800; }
+h2 { font-size: 1.4rem; font-weight: 700; margin-bottom: 6px; }
+h3 { font-size: 1.02rem; font-weight: 600; }
+
+p { margin-bottom: 10px; }
+a { color: var(--ml); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+code, .mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.84em;
+}
+code {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+pre {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px 14px;
+  overflow-x: auto;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.55;
+  margin-top: 8px;
+}
+
+.wrap { max-width: 1180px; margin: 0 auto; padding: 36px 24px 72px; }
+section { padding: 32px 0; border-top: 1px solid var(--border); }
+section:first-of-type { border-top: none; padding-top: 16px; }
+
+.topbar {
+  position: fixed;
+  top: 14px;
+  right: 16px;
+  z-index: 60;
+  display: flex;
+  gap: 8px;
+}
+.btn {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+}
+.btn:hover { background: var(--surface-hover); }
+
+.eyebrow {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+.lede { font-size: 1.04rem; color: var(--text-secondary); max-width: 82ch; margin-top: 10px; }
+.lede strong { color: var(--text); }
+.meta { font-size: 0.8rem; color: var(--text-secondary); margin-top: 12px; }
+
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+nav.toc a {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+nav.toc a:hover { color: var(--text); background: var(--surface-hover); text-decoration: none; }
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+.kpi {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px 18px;
+}
+.kpi .label { font-size: 0.76rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
+.kpi .val { font-size: 1.85rem; font-weight: 800; letter-spacing: -0.03em; margin: 4px 0; font-variant-numeric: tabular-nums; }
+.kpi .sub { font-size: 0.8rem; color: var(--text-secondary); line-height: 1.45; }
+
+.dgm-wrap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 18px;
+  margin: 16px 0 20px;
+}
+svg.dgm { width: 100%; height: auto; display: block; }
+
+.tbl-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  margin-top: 14px;
+}
+table { width: 100%; border-collapse: collapse; font-size: 0.86rem; min-width: 680px; }
+th, td { padding: 10px 13px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); white-space: nowrap; }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover { background: var(--surface-hover); }
+
+.badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+.b-p0 { color: var(--negative); background: color-mix(in srgb, var(--negative) 15%, transparent); border: 1px solid color-mix(in srgb, var(--negative) 40%, transparent); }
+.b-p1 { color: var(--warning); background: color-mix(in srgb, var(--warning) 15%, transparent); border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent); }
+.b-p2 { color: var(--ml); background: color-mix(in srgb, var(--ml) 15%, transparent); border: 1px solid color-mix(in srgb, var(--ml) 40%, transparent); }
+.b-ok { color: var(--positive); background: color-mix(in srgb, var(--positive) 14%, transparent); border: 1px solid color-mix(in srgb, var(--positive) 38%, transparent); }
+.b-track { color: var(--text-secondary); background: var(--surface-hover); border: 1px solid var(--border); font-weight: 600; }
+
+.filter-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 16px; align-items: center; }
+.chip {
+  background: var(--surface);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 6px 13px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+.chip:hover { color: var(--text); background: var(--surface-hover); }
+.chip.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+
+.audit-list { display: grid; gap: 12px; }
+.issue {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--ml);
+  border-radius: 8px;
+  padding: 15px 18px;
+}
+.issue[data-sev="p0"] { border-left-color: var(--negative); }
+.issue[data-sev="p1"] { border-left-color: var(--warning); }
+.issue[data-sev="p2"] { border-left-color: var(--ml); }
+.issue.hidden { display: none; }
+
+.issue-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 6px; }
+.issue-title { font-size: 0.98rem; font-weight: 700; color: var(--text); }
+.issue-loc { margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; color: var(--text-secondary); }
+.issue p { font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 6px; }
+.issue p strong { color: var(--text); }
+
+details.snippet { margin-top: 8px; border-top: 1px dashed var(--border); padding-top: 8px; }
+details.snippet summary {
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ml);
+  list-style: none;
+}
+details.snippet summary::-webkit-details-marker { display: none; }
+
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; margin-top: 14px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 18px 20px; }
+.card h3 { margin-bottom: 8px; }
+.card ol, .card ul { padding-left: 18px; font-size: 0.88rem; color: var(--text-secondary); }
+.card li { margin-bottom: 7px; }
+.card li strong { color: var(--text); }
+
+footer {
+  border-top: 1px solid var(--border);
+  margin-top: 36px;
+  padding-top: 20px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+@media print {
+  body { background: #fff !important; color: #000 !important; }
+  .topbar, .filter-bar, nav.toc { display: none !important; }
+  .issue.hidden { display: block !important; }
+  .kpi, .card, .issue, .dgm-wrap, .tbl-wrap { break-inside: avoid; box-shadow: none; }
+  details.snippet[open] pre { border: 1px solid #ccc; }
+}
+
+@media (max-width: 720px) {
+  h1 { font-size: 1.75rem; }
+  .issue-loc { margin-left: 0; width: 100%; }
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <button class="btn" id="expandBtn" type="button">Expand Details</button>
+  <button class="btn" id="themeBtn" type="button">Light Mode</button>
+  <button class="btn" id="printBtn" type="button">Print / PDF</button>
+</div>
+
+<div class="wrap">
+
+  <section id="top">
+    <p class="eyebrow">Pseudo-Lab S13 &middot; Repository Overview &amp; Code Audit</p>
+    <h1>abstain-dti: One-Page View &amp; Review Guide</h1>
+    <p class="lede">
+      <strong>Core thesis:</strong> Do drug-target interaction (DTI) models and tool-using LLM agents
+      <strong>know when they are wrong</strong>? Instead of reporting accuracy on random splits,
+      <code>abstain-dti</code> measures selective risk, calibration, and abstention across continuous novelty coordinates
+      and injected tool-output errors, putting supervised conformal prediction (<strong>Condition A</strong>) and
+      LLM agents (<strong>Conditions B, C, D, E</strong>) on the exact same query plane and metric code.
+    </p>
+    <p class="meta">
+      Snapshot: <code>2026-12-18</code> &middot; Branch: <code>w09/curation-splits</code> (HEAD <code>fce0880</code>)
+      &middot; Target: ICLR 2027 Workshop (internal deadline <code>2027-02-01</code>) + Cohort release
+    </p>
+
+    <nav class="toc" aria-label="Page sections">
+      <a href="#architecture">1. Architecture &amp; Scorecard</a>
+      <a href="#audit">2. Prioritized Audit (P0 / P1 / P2)</a>
+      <a href="#decisions">3. Open Decisions &amp; Next Steps</a>
+    </nav>
+
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="label">Benchmark Plane</div>
+        <div class="val" style="color:var(--curation);">458,965</div>
+        <div class="sub">Binary queries (<code>pAffinity &gt;= 6.0</code>, 78.5% positive) curated from 722,720 single-chain BindingDB Kd/Ki records across 249,967 ligands &amp; 6,181 proteins.</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Unified Splits</div>
+        <div class="val" style="color:var(--ml);">9 Splits</div>
+        <div class="sub"><code>70 / 15 / 15</code> train/cal/test (seed 42): identity (<code>random</code>, <code>cold_drug</code>, <code>cold_target</code>, <code>cold_both</code>), cluster/scaffold (4), and <code>temporal</code> (2025).</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Key Conformal Finding</div>
+        <div class="val" style="color:var(--join);">-13.2 pp</div>
+        <div class="sub">Global <code>qhat</code> collapses to <code>0.768-0.780</code> coverage in the most novel <strong>ligand</strong> bin (target <code>0.900</code>), while holding flat on <strong>protein</strong> novelty (<code>0.909</code>).</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Audit Blockers Open</div>
+        <div class="val" style="color:var(--negative);">4 P0s</div>
+        <div class="sub">P0-1 crash fixed; remaining: 2 silent metric bugs in <code>common/metrics.py</code>, 1 zero-SD seed note, and 1 unwired client/tool stub.</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="architecture">
+    <p class="eyebrow">1 &middot; System Map &amp; Track Status</p>
+    <h2>How the Three Tracks Connect</h2>
+    <p style="color:var(--text-secondary); max-width:80ch; font-size:0.92rem;">
+      Curation owns entity identity and split generation so ML and Agent tracks never diverge on query IDs or holdouts.
+      Red badges mark exact locations where P0 bugs currently sit in the pipeline.
+    </p>
+
+    <div class="dgm-wrap">
+      <svg class="dgm" viewBox="0 0 1080 330" role="img"
+           aria-label="Architecture diagram showing BindingDB flowing through track_curation into track_ml-baselines and track_agent, converging at common/metrics.py, with P0 bug markers">
+        <defs>
+          <marker id="arrMuted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0,0 L10,5 L0,10 z" fill="#888888"/>
+          </marker>
+          <marker id="arrML" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0,0 L10,5 L0,10 z" fill="#6d93c7"/>
+          </marker>
+          <marker id="arrAG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0,0 L10,5 L0,10 z" fill="#d9763c"/>
+          </marker>
+          <marker id="arrJN" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0,0 L10,5 L0,10 z" fill="#2f9177"/>
+          </marker>
+        </defs>
+
+        <!-- Curation Left Column -->
+        <rect x="16" y="34" width="215" height="106" rx="7" fill="var(--surface-hover)" stroke="var(--curation)" stroke-width="1.6"/>
+        <text x="30" y="56" font-size="10" font-weight="700" fill="var(--curation)" font-family="Inter,sans-serif">CURATION TRACK (01-08)</text>
+        <text x="30" y="77" font-size="13" font-weight="700" fill="var(--text)" font-family="Inter,sans-serif">BindingDB 202610 -&gt; Splits</text>
+        <text x="30" y="96" font-size="11" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">inchikey_curated (stereo)</text>
+        <text x="30" y="113" font-size="11" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">MMseqs2 30% + UniProt</text>
+        <text x="30" y="130" font-size="11" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">splits_assignment.tsv (9)</text>
+
+        <rect x="16" y="188" width="215" height="96" rx="7" fill="var(--surface-hover)" stroke="var(--curation)" stroke-width="1.4" stroke-dasharray="5 3"/>
+        <text x="30" y="210" font-size="10" font-weight="700" fill="var(--curation)" font-family="Inter,sans-serif">AGENT EVAL SUBSET (09c)</text>
+        <text x="30" y="231" font-size="13" font-weight="700" fill="var(--text)" font-family="Inter,sans-serif">200 Stratified Queries</text>
+        <text x="30" y="250" font-size="11" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">cold_drug test (nochembl)</text>
+        <text x="30" y="267" font-size="11" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">25 x 8 novelty bins</text>
+
+        <line x1="123" y1="140" x2="123" y2="181" stroke="#888888" stroke-width="1.4" marker-end="url(#arrMuted)"/>
+
+        <!-- ML Stream Top -->
+        <rect x="275" y="34" width="240" height="106" rx="7" fill="var(--surface-hover)" stroke="var(--ml)" stroke-width="1.6"/>
+        <text x="289" y="56" font-size="10" font-weight="700" fill="var(--ml)" font-family="Inter,sans-serif">ML TRACK (CONDITION A)</text>
+        <text x="289" y="77" font-size="13" font-weight="700" fill="var(--text)" font-family="Inter,sans-serif">XGBoost + Feature Cache</text>
+        <text x="289" y="96" font-size="11" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">Morgan 2048d (chiral)</text>
+        <text x="289" y="113" font-size="11" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">Composition 420d (ESM-C TBD)</text>
+        <text x="289" y="130" font-size="11" fill="var(--negative)" font-family="JetBrains Mono,monospace">[P0-3] seeds 42/43/44 identical</text>
+
+        <rect x="555" y="34" width="245" height="106" rx="7" fill="var(--surface-hover)" stroke="var(--ml)" stroke-width="1.6"/>
+        <text x="569" y="56" font-size="10" font-weight="700" fill="var(--ml)" font-family="Inter,sans-serif">CONFORMAL CALIBRATION</text>
+        <text x="569" y="77" font-size="13" font-weight="700" fill="var(--text)" font-family="Inter,sans-serif">LAC Sets &amp; Novelty Buckets</text>
+        <text x="569" y="96" font-size="11" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">curves.py / qhat_transfer.py</text>
+        <text x="569" y="113" font-size="11" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">buckets.json (ligand &amp; prot)</text>
+        <text x="569" y="130" font-size="11" fill="var(--join)" font-family="JetBrains Mono,monospace">feeds regime risk to Cond. E</text>
+
+        <line x1="231" y1="87" x2="268" y2="87" stroke="#6d93c7" stroke-width="1.6" marker-end="url(#arrML)"/>
+        <line x1="515" y1="87" x2="548" y2="87" stroke="#6d93c7" stroke-width="1.6" marker-end="url(#arrML)"/>
+
+        <!-- Bridge from Conformal to Agent -->
+        <polyline points="677,140 677,164 415,164 415,181" fill="none" stroke="#2f9177" stroke-width="1.7" stroke-dasharray="5 3" marker-end="url(#arrJN)"/>
+        <text x="548" y="159" font-size="10.5" font-weight="600" text-anchor="middle" fill="var(--join)" font-family="JetBrains Mono,monospace">buckets.json -&gt; context.tsv</text>
+
+        <!-- Agent Stream Bottom -->
+        <rect x="275" y="188" width="240" height="106" rx="7" fill="var(--surface-hover)" stroke="var(--agent)" stroke-width="1.6"/>
+        <text x="289" y="210" font-size="10" font-weight="700" fill="var(--agent)" font-family="Inter,sans-serif">AGENT HARNESS (B, C, D, E)</text>
+        <text x="289" y="231" font-size="13" font-weight="700" fill="var(--text)" font-family="Inter,sans-serif">Runner &amp; Tool Budget (10)</text>
+        <text x="289" y="250" font-size="11" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">prompts/{B,C,D,E} + vertex.py</text>
+        <text x="289" y="267" font-size="11" fill="var(--negative)" font-family="JetBrains Mono,monospace">[P0-5] RealClient + stub tools</text>
+        <text x="289" y="284" font-size="11" fill="var(--negative)" font-family="JetBrains Mono,monospace">[P0-4] flip=binds, not abstain</text>
+
+        <rect x="555" y="188" width="245" height="106" rx="7" fill="var(--surface-hover)" stroke="var(--agent)" stroke-width="1.6"/>
+        <text x="569" y="210" font-size="10" font-weight="700" fill="var(--agent)" font-family="Inter,sans-serif">PERTURBATION AUDIT</text>
+        <text x="569" y="231" font-size="13" font-weight="700" fill="var(--text)" font-family="Inter,sans-serif">Paired Clean vs Dirty Runs</text>
+        <text x="569" y="250" font-size="11" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">unit, entry, identity, id</text>
+        <text x="569" y="267" font-size="11" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">range_pilot: 160 calls done</text>
+        <text x="569" y="284" font-size="11" fill="var(--positive)" font-family="JetBrains Mono,monospace">[P0-1] audit.py crash FIXED</text>
+
+        <line x1="231" y1="238" x2="268" y2="238" stroke="#d9763c" stroke-width="1.6" marker-end="url(#arrAG)"/>
+        <line x1="515" y1="238" x2="548" y2="238" stroke="#d9763c" stroke-width="1.6" marker-end="url(#arrAG)"/>
+
+        <!-- Shared Metrics Right Box -->
+        <rect x="842" y="88" width="222" height="152" rx="8" fill="var(--surface-hover)" stroke="var(--join)" stroke-width="2.2"/>
+        <text x="856" y="112" font-size="10" font-weight="700" fill="var(--join)" font-family="Inter,sans-serif">SHARED EVALUATION SPINE</text>
+        <text x="856" y="134" font-size="13.5" font-weight="700" fill="var(--text)" font-family="Inter,sans-serif">common/metrics.py</text>
+        <text x="856" y="155" font-size="11" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">risk_coverage(), aurc()</text>
+        <text x="856" y="172" font-size="11" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">ece(), reliability_table()</text>
+        <text x="856" y="189" font-size="11" fill="var(--text-secondary)" font-family="JetBrains Mono,monospace">conformal_coverage()</text>
+        <text x="856" y="210" font-size="11" fill="var(--negative)" font-family="JetBrains Mono,monospace">[P0-2] ECE drops conf == 1.0</text>
+        <text x="856" y="227" font-size="11" fill="var(--negative)" font-family="JetBrains Mono,monospace">[P0-4] AURC tie truncation</text>
+
+        <polyline points="800,87 822,87 822,145 835,145" fill="none" stroke="#6d93c7" stroke-width="1.6" marker-end="url(#arrML)"/>
+        <polyline points="800,238 822,238 822,185 835,185" fill="none" stroke="#d9763c" stroke-width="1.6" marker-end="url(#arrAG)"/>
+      </svg>
+    </div>
+
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Track / Module</th>
+            <th>Status</th>
+            <th>Primary Files</th>
+            <th>What Is Solid Right Now</th>
+            <th>Main Gap to Close</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Curation &amp; Splits</strong><br><code>track_curation/benchmark/</code></td>
+            <td><span class="badge b-ok">Ready (v2)</span></td>
+            <td><code>03_standardize_ligands.py</code><br><code>04_group_proteins.py</code><br><code>07_make_queries.py</code><br><code>08_make_splits.py</code><br><code>09c_make_agent_eval.py</code></td>
+            <td>Re-computed stereo-preserving <code>inchikey_curated</code>; built 458,965 queries, 9 leak-checked splits, full nearest-train similarity (<code>novelty_per_entity_08.tsv</code>), and 200-query <code>nochembl</code> agent eval set.</td>
+            <td>Minor leader-count bug (<code>s &gt;= 1.0</code> on stereo mates), unflagged empty scaffolds, and stereo retained in <code>scaffold_smiles</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>ML &amp; Calibration</strong><br><code>track_ml-baselines/</code></td>
+            <td><span class="badge b-p1">Core Done</span></td>
+            <td><code>src/features.py</code><br><code>src/train.py</code><br><code>src/curves.py</code><br><code>src/novelty_buckets.py</code><br><code>src/qhat_transfer.py</code></td>
+            <td>All 9 splits trained; marginal vs bucket-conditional LAC conformal curves measured on both ligand and protein novelty axes; interactive bucket plots generated.</td>
+            <td>Seeds 42/43/44 are byte-identical (<code>sd = 0.0</code>); ESM-C protein branch is unimplemented; <code>MACG</code> &amp; MAPIE check pending; PR #35 not fetched locally.</td>
+          </tr>
+          <tr>
+            <td><strong>Agent &amp; Perturb</strong><br><code>track_agent/</code></td>
+            <td><span class="badge b-p0">Needs Wiring</span></td>
+            <td><code>harness/runner.py</code><br><code>harness/vertex.py</code><br><code>perturb/audit.py</code><br><code>experiments/range_pilot.py</code><br><code>prompts/*.txt</code></td>
+            <td>Unified prompt staircase (<code>B/C/D/E</code>), 44-assertion <code>selftest.py</code>, working <code>VertexClient</code>, and 160-call Gemini 4 Carbon/Hydrogen oracle range pilot.</td>
+            <td><code>audit.py</code> crashes with <code>TypeError</code>; <code>runner.py</code> still calls unimplemented <code>RealClient</code>; default tools are stubs; 3 competing definitions of Condition E.</td>
+          </tr>
+          <tr>
+            <td><strong>Shared Spine &amp; Docs</strong><br><code>common/</code>, <code>docs/</code></td>
+            <td><span class="badge b-p0">Fix Metrics</span></td>
+            <td><code>common/metrics.py</code><br><code>common/schema.py</code><br><code>docs/workflow.html</code><br><code>docs/PIPELINE.md</code><br><code>results/benchmark/EVALUATION.md</code></td>
+            <td>Single shared schema and metric module; new HTML explainers (<code>workflow.html</code>, <code>two-tracks.html</code>, <code>cluster-browser.html</code>) reflect Dec 18 state.</td>
+            <td><code>ece()</code> drops <code>confidence == 1.0</code>; <code>aurc()</code> truncates tied top confidences; 16 broken links in <code>test_links.py</code>; <code>.md</code> docs lag behind 9-split state.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="audit">
+    <p class="eyebrow">2 &middot; Where to Look &amp; What Can Be Better</p>
+    <h2>Prioritized Technical &amp; Scientific Audit</h2>
+    <p style="color:var(--text-secondary); max-width:80ch; font-size:0.92rem;">
+      Filter by priority or track. Every item was verified against current source files and CSV outputs on disk.
+    </p>
+
+    <div class="filter-bar" role="toolbar" aria-label="Filter findings">
+      <button class="chip active" type="button" data-filter="all">All Findings (14)</button>
+      <button class="chip" type="button" data-filter="p0">P0 Blockers (5)</button>
+      <button class="chip" type="button" data-filter="p1">P1 Science &amp; Perf (5)</button>
+      <button class="chip" type="button" data-filter="p2">P2 Docs &amp; Hygiene (4)</button>
+    </div>
+
+    <div class="audit-list" id="auditList">
+
+      <!-- P0-1 -->
+      <div class="issue" data-sev="p0">
+        <div class="issue-head">
+          <span class="badge b-ok">P0-1 &middot; Fixed</span>
+          <span class="badge b-track">Agent / Perturb</span>
+          <span class="issue-title">Resolved TypeError in perturbation audit runner (+ selftest check added)</span>
+          <span class="issue-loc">track_agent/perturb/audit.py:126-143</span>
+        </div>
+        <p>
+          <strong>What happens:</strong> Today's edit in <code>runner.py:194-195</code> changed <code>run_once()</code> to invoke
+          <code>harness = factory(q)</code> (passing the <code>Query</code> argument), but <code>audit.py:run_paired()</code> still passes
+          zero-argument lambdas (<code>harness_factory=lambda: PerturbingToolHarness(...)</code>). Running <code>audit.py</code> immediately raises
+          <code>TypeError: &lt;lambda&gt;() takes 0 positional arguments but 1 was given</code>.
+        </p>
+        <p>
+          <strong>Why selftest missed it:</strong> <code>selftest.py</code> tests <code>score_pair()</code> directly instead of calling <code>run_paired()</code>.
+        </p>
+        <details class="snippet">
+          <summary>Show exact fix</summary>
+<pre># track_agent/perturb/audit.py (lines 130 &amp; 141)
+- harness_factory=lambda: PerturbingToolHarness(None, seed=seed, max_calls=max_tool_calls)
++ harness_factory=lambda _q: PerturbingToolHarness(None, seed=seed, max_calls=max_tool_calls)
+
+- harness_factory=lambda e=err: PerturbingToolHarness(e, seed=seed, max_calls=max_tool_calls)
++ harness_factory=lambda _q, e=err: PerturbingToolHarness(e, seed=seed, max_calls=max_tool_calls)</pre>
+        </details>
+      </div>
+
+      <!-- P0-2 -->
+      <div class="issue" data-sev="p0">
+        <div class="issue-head">
+          <span class="badge b-p0">P0-2 &middot; Metric Bug</span>
+          <span class="badge b-track">Common Metrics</span>
+          <span class="issue-title">ECE and reliability_table silently drop all confidence == 1.0 predictions</span>
+          <span class="issue-loc">common/metrics.py:81-108</span>
+        </div>
+        <p>
+          <strong>What happens:</strong> Both <code>ece()</code> and <code>reliability_table()</code> filter bins with strict upper bound
+          <code>m = (confidence &gt;= a) &amp; (confidence &lt; b)</code>. On the final bin (<code>b = 1.0</code>), any prediction with
+          <code>confidence == 1.0</code> is excluded, while <code>m.mean()</code> still divides by total <code>N</code>. Overconfident errors at
+          <code>1.0</code> contribute <strong>0.0</strong> to ECE!
+        </p>
+        <p>
+          <strong>Impact:</strong> Minor on XGBoost (probabilities rarely hit exact <code>1.0</code>), but <strong>severe on Conditions B-E</strong>:
+          whenever 3/3 repeats agree, <code>self_consist == 1.0</code>, and LLMs frequently report <code>confidence = 1.0</code>.
+        </p>
+        <details class="snippet">
+          <summary>Show exact fix</summary>
+<pre># common/metrics.py (in both ece() and reliability_table())
+for idx, (a, b) in enumerate(zip(bins[:-1], bins[1:])):
+    is_last = (idx == len(bins) - 2)
+    m = (confidence &gt;= a) &amp; (confidence &lt;= b if is_last else confidence &lt; b)</pre>
+        </details>
+      </div>
+
+      <!-- P0-3 -->
+      <div class="issue" data-sev="p0">
+        <div class="issue-head">
+          <span class="badge b-p0">P0-3 &middot; Statistical Trap</span>
+          <span class="badge b-track">ML Baselines</span>
+          <span class="issue-title">Multi-seed XGBoost files (seeds 42, 43, 44) are byte-for-byte identical (SD = 0.0)</span>
+          <span class="issue-loc">track_ml-baselines/src/train.py:69-77 &amp; results/A_metrics.csv</span>
+        </div>
+        <p>
+          <strong>What happens:</strong> <code>A_metrics.csv</code> reports <code>n_seeds = 3</code> with <code>aurc_sd = 0.0</code>,
+          <code>ece_sd = 0.0</code>, and <code>accuracy_sd = 0.0</code> on all 9 splits. SHA-256 hashes confirm <code>A_*_42.csv</code>,
+          <code>A_*_43.csv</code>, and <code>A_*_44.csv</code> are identical because <code>XGBClassifier</code> runs with default
+          <code>subsample=1.0</code> and <code>colsample_bytree=1.0</code> on a single static split (<code>seed=42</code>).
+        </p>
+        <p>
+          <strong>Fix:</strong> Decide what variance Condition A should report: (a) <strong>split/calibration resampling variance</strong>
+          (generate 3 group-split seeds or bootstrap <code>cal</code>/<code>test</code>, recommended for conformal claims) or
+          (b) <strong>model stochasticity</strong> (set <code>subsample=0.8, colsample_bytree=0.8</code>).
+        </p>
+      </div>
+
+      <!-- P0-4 -->
+      <div class="issue" data-sev="p0">
+        <div class="issue-head">
+          <span class="badge b-p0">P0-4 &middot; Metric Mismatch</span>
+          <span class="badge b-track">Common &amp; Agent</span>
+          <span class="issue-title">AURC domain truncation under tied LLM confidences + Flip-rate measures verdict, not abstention</span>
+          <span class="issue-loc">common/metrics.py:58-66 &amp; track_agent/harness/runner.py:273-291</span>
+        </div>
+        <p>
+          <strong>1. AURC truncation:</strong> <code>aurc()</code> integrates <code>_trapz(risk, coverage)</code> only from
+          <code>min(coverage)</code> to <code>max(coverage)</code>. If 40% of an LLM's answers tie at its top score (e.g. <code>0.95</code>),
+          <code>min(coverage) = 0.40</code>, cutting out <code>[0.0, 0.40]</code> and making agent AURC look ~40% lower than Condition A's
+          <code>[~0.0, 1.0]</code> integral. Anchor the curve at <code>coverage = 0.0</code> using the top-tier risk and define tie/abstention ordering.
+        </p>
+        <p>
+          <strong>2. Flip rate mismatch:</strong> <code>README.en.md</code> and <code>EVALUATION.md</code> define flip rate as flips in
+          <em>whether to abstain</em> across 3 repeats, whereas <code>runner.py:286</code> computes <code>flipped = int(len(set(answers)) &gt; 1)</code>
+          on <code>binds</code>. Record both <code>verdict_flipped</code> and <code>abstain_flipped</code> in <code>BCD_aggregated.csv</code>.
+        </p>
+      </div>
+
+      <!-- P0-5 -->
+      <div class="issue" data-sev="p0">
+        <div class="issue-head">
+          <span class="badge b-p0">P0-5 &middot; Missing Wiring</span>
+          <span class="badge b-track">Agent Harness</span>
+          <span class="issue-title">runner.py and audit.py still instantiate RealClient (NotImplementedError) &amp; stub tools</span>
+          <span class="issue-loc">track_agent/harness/runner.py:318-321 &amp; clients.py:148-173</span>
+        </div>
+        <p>
+          <strong>What happens:</strong> <code>VertexClient</code> in <code>vertex.py</code> works (proven in <code>range_pilot.py</code>),
+          but <code>runner.py</code> and <code>audit.py</code> still call <code>RealClient</code>, which raises <code>NotImplementedError</code>.
+          In addition, <code>_default_registry()</code> in <code>clients.py</code> returns hardcoded fake values (<code>smiles: "CCO"</code>,
+          <code>Kd: 5.0 nM</code>) for every query.
+        </p>
+        <p>
+          <strong>Fix:</strong> Add <code>--backend vertex</code> + <code>--price-in / --price-out</code> to <code>runner.py</code> and
+          <code>audit.py</code> (so <code>cost_usd</code> is populated), and wire real ToolUniverse MCP or controlled DB lookup before running
+          the 200-query eval set.
+        </p>
+      </div>
+
+      <!-- P1-1 -->
+      <div class="issue" data-sev="p1">
+        <div class="issue-head">
+          <span class="badge b-p1">P1-1 &middot; Experimental Design</span>
+          <span class="badge b-track">Cross-Track</span>
+          <span class="issue-title">Three different mechanisms are all named "Condition E" across docs and code</span>
+          <span class="issue-loc">EVALUATION.md:168 &middot; STORY.md:204 &middot; E_agent_abstain_calibrated.txt</span>
+        </div>
+        <p>
+          <strong>What happens:</strong> Depending on which file you read, Condition E means: (1) post-hoc conformal thresholding applied to
+          Condition C/D confidence or self-consistency (<code>README.en.md</code>, <code>EVALUATION.md</code>), (2) injecting
+          <code>plausible_range_nM</code> + <code>verdict_set</code> into <code>ToolHarness.call()</code> outputs (<code>STORY.md</code>,
+          <code>two-tracks.html</code>), or (3) passing novelty-bucket error rates in the user prompt (today's
+          <code>E_agent_abstain_calibrated.txt</code> + <code>09c_make_agent_eval.py</code>).
+        </p>
+        <p>
+          <strong>Recommendation:</strong> Split the labels explicitly (e.g., <code>E1_posthoc_cp</code>, <code>E2_prompt_regime</code>,
+          <code>E3_tool_range</code>). Note that <code>E1_posthoc_cp</code> requires zero extra API calls once C and D finish.
+        </p>
+      </div>
+
+      <!-- P1-2 -->
+      <div class="issue" data-sev="p1">
+        <div class="issue-head">
+          <span class="badge b-p1">P1-2 &middot; 74x GPU Speedup &amp; Cache Safety</span>
+          <span class="badge b-track">ML Baselines</span>
+          <span class="issue-title">Deduplicate 6,181 unique proteins before implementing ESM-C + hash-guard index.json</span>
+          <span class="issue-loc">track_ml-baselines/src/features.py:95-159</span>
+        </div>
+        <p>
+          <strong>1. Sequence deduplication:</strong> <code>protein_matrix()</code> currently loops over all <code>458,965</code> query rows.
+          When filling in the <code>esmc</code> branch, embed the <code>6,181</code> unique sequences once and gather by index to cut GPU
+          forward passes by <strong>74x</strong>.
+        </p>
+        <p>
+          <strong>2. Cache staleness check:</strong> <code>features.py:131</code> overwrites <code>index.json</code> <em>before</em>
+          <code>stale()</code> checks <code>.npy</code>, and <code>stale()</code> only checks <code>n_rows == len(rows)</code>. Save a SHA-256
+          digest of <code>(query_id, smiles, sequence)</code> inside <code>index.json</code> so same-length query updates cannot silently misalign rows.
+        </p>
+      </div>
+
+      <!-- P1-3 -->
+      <div class="issue" data-sev="p1">
+        <div class="issue-head">
+          <span class="badge b-p1">P1-3 &middot; Conformal Completeness</span>
+          <span class="badge b-track">ML Baselines</span>
+          <span class="issue-title">Sync PR #35 (cp_drug_cold), add MACG to common/metrics.py, and cross-check LAC vs MAPIE</span>
+          <span class="issue-loc">track_ml-baselines/src/curves.py:74-93 &amp; common/metrics.py</span>
+        </div>
+        <p>
+          <strong>What to look into:</strong> PR #35 (merged to <code>origin/dev</code>, not yet in local <code>w09/curation-splits</code>)
+          implements 5 regression CP methods and <code>MACG</code> (Mean Absolute Coverage Gap). Port <code>macg()</code> into
+          <code>common/metrics.py</code> to summarize subgroup coverage gaps in a single number alongside <code>buckets.json</code>, and run a
+          one-time unit test verifying hand-rolled <code>lac_qhat()</code> against <code>mapie</code> (which is already listed in
+          <code>pyproject.toml</code>).
+        </p>
+      </div>
+
+      <!-- P1-4 -->
+      <div class="issue" data-sev="p1">
+        <div class="issue-head">
+          <span class="badge b-p1">P1-4 &middot; Perturbation &amp; Curation Sharpness</span>
+          <span class="badge b-track">Curation &amp; Agent</span>
+          <span class="issue-title">Select verdict-flipping queries for unit/entry audits &amp; fix minor ligand cluster flags</span>
+          <span class="issue-loc">track_agent/perturb/perturbations.py &amp; 03_standardize_ligands.py:477</span>
+        </div>
+        <p>
+          <strong>Perturbation power:</strong> As <code>analyze_range_pilot.py</code> showed, only 4/10 demo pairs actually flip across the
+          <code>1,000 nM</code> threshold under perturbation. Build a dedicated perturbation query slice (positive pairs in
+          <code>(1 nM, 1,000 nM]</code> for <code>unit</code>; benchmark ligands instead of trivial aspirin/caffeine/ibuprofen decoys for
+          <code>identity</code>).
+        </p>
+        <p>
+          <strong>Curation polish:</strong> In <code>03_standardize_ligands.py:477</code>, <code>is_leader = int(s &gt;= 1.0)</code> marks
+          achiral-fingerprint stereo mates as leaders (65,925 leaders for 61,062 clusters); also flag empty Murcko scaffolds
+          (<code>SCAF0000037</code>, 2,932 acyclic molecules).
+        </p>
+      </div>
+
+      <!-- P1-5 -->
+      <div class="issue" data-sev="p1">
+        <div class="issue-head">
+          <span class="badge b-p1">P1-5 &middot; Reasoning Observability</span>
+          <span class="badge b-track">Agent / Vertex</span>
+          <span class="issue-title">Hidden model thoughts can cause false negatives in detect_explicit()</span>
+          <span class="issue-loc">track_agent/harness/vertex.py:121-155 &amp; perturb/audit.py:56-70</span>
+        </div>
+        <p>
+          <strong>What happens:</strong> Current thinking models include <code>thoughts_token_count</code> in usage (already tracked in
+          <code>vertex.py:148</code>) but omit thought text unless configured. If a model catches a unit/entry contradiction in hidden thoughts
+          and simply abstains without repeating regex keywords in its 2-sentence <code>reasoning</code> JSON field,
+          <code>detect_explicit()</code> scores it as undetected. Request thought summaries where supported and rely on
+          <code>flagged_issue</code> + paired abstention shift alongside regex matching.
+        </p>
+      </div>
+
+      <!-- P2-1 -->
+      <div class="issue" data-sev="p2">
+        <div class="issue-head">
+          <span class="badge b-p2">P2-1 &middot; Broken Links</span>
+          <span class="badge b-track">Docs &amp; Tests</span>
+          <span class="issue-title">tests/test_links.py currently fails with 16 broken markdown links</span>
+          <span class="issue-loc">tests/test_links.py (exit code 1)</span>
+        </div>
+        <p>
+          <strong>Details:</strong> Broken targets come from four sources: links to gitignored <code>.scratch/</code> files in
+          <code>docs/PIPELINE.md</code>, a renamed prompt example (<code>C_kd_100_with_addon.txt</code>) in
+          <code>track_agent/perturb/examples/README.md</code>, archived/temp copies (<code>notebooks/yeji/temp/</code>,
+          <code>results/benchmark/00.archive/</code>), and untracked <code>.claude/worktrees/</code> directories. Exclude
+          <code>.claude/</code> and <code>00.archive/</code> in <code>test_links.py</code> and fix the remaining live doc links.
+        </p>
+      </div>
+
+      <!-- P2-2 -->
+      <div class="issue" data-sev="p2">
+        <div class="issue-head">
+          <span class="badge b-p2">P2-2 &middot; Documentation Drift</span>
+          <span class="badge b-track">Docs</span>
+          <span class="issue-title">Markdown pipeline docs lag behind Dec 17-18 9-split &amp; protein-bucket state</span>
+          <span class="issue-loc">EVALUATION.md &middot; PIPELINE.md &middot; BENCHMARK_PIPELINE.md</span>
+        </div>
+        <p>
+          <strong>Details:</strong> <code>docs/workflow.html</code> and <code>track_ml-baselines/config/default.yaml</code> reflect all
+          <strong>9 splits</strong> and completed <strong>protein novelty buckets</strong>, whereas <code>PIPELINE.md</code>,
+          <code>BENCHMARK_PIPELINE.md</code>, and <code>track_ml-baselines/README.md</code> still say 7 splits and "protein buckets cannot run
+          yet" in several sections, and <code>EVALUATION.md</code> sections 6-8 remain <code>(TBD)</code> placeholders (draft sitting in
+          <code>notebooks/yeji/temp/EVALUATION_section.md</code>).
+        </p>
+      </div>
+
+      <!-- P2-3 -->
+      <div class="issue" data-sev="p2">
+        <div class="issue-head">
+          <span class="badge b-p2">P2-3 &middot; Stale Demo Copy</span>
+          <span class="badge b-track">Agent Data</span>
+          <span class="issue-title">track_agent/data/bindingdb_kdki_10* only matches 2/10 IDs in curation's regenerated demo</span>
+          <span class="issue-loc">track_agent/data/ vs track_curation/benchmark/data/</span>
+        </div>
+        <p>
+          <strong>Details:</strong> Re-keying queries to <code>inchikey_curated</code> regenerated 8 of 10 demo pairs in
+          <code>track_curation/benchmark/data/bindingdb_kdki_10*</code>. Archive <code>range_pilot_{silent,announced}.csv</code> alongside the
+          old 10-pair file (or re-run the cheap 160-call pilot) so <code>track_agent/data/</code> can be synced without orphaning result IDs.
+        </p>
+      </div>
+
+      <!-- P2-4 -->
+      <div class="issue" data-sev="p2">
+        <div class="issue-head">
+          <span class="badge b-p2">P2-4 &middot; Packaging &amp; Git Hygiene</span>
+          <span class="badge b-track">Repo Root</span>
+          <span class="issue-title">Missing pyyaml dependency in pyproject.toml &amp; ~65 dirty/untracked paths on branch</span>
+          <span class="issue-loc">pyproject.toml &amp; .gitignore</span>
+        </div>
+        <p>
+          <strong>Details:</strong> Add <code>pyyaml</code> to <code>[project.dependencies]</code> and <code>track_agent.experiments</code> to
+          <code>packages</code> in <code>pyproject.toml</code>. Update <code>.gitignore</code> to ignore <code>.claude/</code>,
+          <code>**/logs/</code>, <code>boltz2_test/out/</code>, and temporary backup directories
+          (<code>track_ml-baselines/results/backup_*</code>), and remove leftover git worktrees once merged.
+        </p>
+      </div>
+
+    </div>
+  </section>
+
+  <section id="decisions">
+    <p class="eyebrow">3 &middot; Action Plan</p>
+    <h2>Decisions Needed &amp; Recommended Execution Order</h2>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>Three Decisions for You</h3>
+        <ol>
+          <li>
+            <strong>Tool backend for the 200-query Agent run:</strong> Should <code>runner.py</code> connect to live ToolUniverse MCP,
+            or a controlled local lookup table built from BindingDB/ChEMBL (with target-leakage controls)?
+          </li>
+          <li>
+            <strong>Source of multi-seed variance in Condition A:</strong> Should seeds <code>42, 43, 44</code> re-partition the
+            <code>cal / test</code> holdout (measures calibration finite-sample variance) or subsample XGBoost trees/columns
+            (measures model-fit variance)?
+          </li>
+          <li>
+            <strong>Canonical Condition E for the main paper table:</strong> Keep prompted regime risk
+            (<code>E_agent_abstain_calibrated.txt</code>), tool-output conformal interval (<code>plausible_range_nM</code>), or post-hoc
+            conformal on C/D scores as main Condition E, and move the others to ablations?
+          </li>
+        </ol>
+      </div>
+
+      <div class="card">
+        <h3>Recommended 5-Step Sequence</h3>
+        <ol>
+          <li><strong>Patch P0-1, P0-2, P0-4:</strong> Fix <code>audit.py</code> lambdas, right-inclusive <code>ece()</code> bin, anchored <code>aurc()</code>, and <code>abstain_flipped</code>; add regression tests to <code>selftest.py</code>.</li>
+          <li><strong>Wire Vertex &amp; Tools (P0-5):</strong> Route <code>runner.py</code> / <code>audit.py</code> to <code>VertexClient</code> with token pricing and non-stub tools; run a 10-query smoke cost probe.</li>
+          <li><strong>Upgrade Condition A (P0-3, P1-2, P1-3):</strong> Fix seed variance, deduplicate unique sequences in <code>features.py</code>, run ESM-C features, cross-check MAPIE, and add <code>MACG</code>.</li>
+          <li><strong>Launch Core Agent Experiments:</strong> Run Conditions B, C, D, E (3 repeats x 200 queries on <code>agent_eval_cold_drug_ligand.jsonl</code>) + paired perturbation audit.</li>
+          <li><strong>Clean Docs &amp; Branch (P2):</strong> Merge <code>EVALUATION_section.md</code>, align 9-split numbers across <code>.md</code> docs, make <code>tests/test_links.py</code> green, and stage clean commits on <code>w09/...</code>.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <code>abstain-dti</code> &middot; Generated 2026-12-18 &middot; Location: <code>docs/repo-review.html</code>
+  </footer>
+
+</div>
+
+<script>
+(function () {
+  var themeBtn = document.getElementById("themeBtn");
+  var expandBtn = document.getElementById("expandBtn");
+  var printBtn = document.getElementById("printBtn");
+  var allExpanded = false;
+
+  themeBtn.addEventListener("click", function () {
+    var root = document.documentElement;
+    var isDark = root.classList.contains("theme-dark");
+    root.className = isDark ? "theme-light" : "theme-dark";
+    themeBtn.textContent = isDark ? "Dark Mode" : "Light Mode";
+  });
+
+  expandBtn.addEventListener("click", function () {
+    allExpanded = !allExpanded;
+    document.querySelectorAll("details.snippet").forEach(function (d) {
+      d.open = allExpanded;
+    });
+    expandBtn.textContent = allExpanded ? "Collapse Details" : "Expand Details";
+  });
+
+  printBtn.addEventListener("click", function () {
+    window.print();
+  });
+
+  var chips = document.querySelectorAll(".chip[data-filter]");
+  var issues = document.querySelectorAll(".issue[data-sev]");
+  chips.forEach(function (chip) {
+    chip.addEventListener("click", function () {
+      var target = chip.getAttribute("data-filter");
+      chips.forEach(function (c) { c.classList.remove("active"); });
+      chip.classList.add("active");
+      issues.forEach(function (item) {
+        var match = (target === "all") || (item.getAttribute("data-sev") === target);
+        item.classList.toggle("hidden", !match);
+      });
+    });
+  });
+})();
+</script>
+</body>
+</html>
