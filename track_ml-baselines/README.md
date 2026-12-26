@@ -1,5 +1,7 @@
 # Track: ML Baselines (조건 A)
 
+**BindingDB 9개 분할** · [실험 및 CP 파일 복원](experiments/bundle_ab/README.md) · [발표 원고](experiments/bundle_ab/talk.md) · [결과표](experiments/bundle_ab/summary.csv)
+
 조건 A는 **보정된 지도학습 베이스라인**입니다. LLM 조건(B·C·D)과 같은 평가 평면 위에서,
 "신뢰도가 정보를 담고 있을 때 risk-coverage 곡선이 어떻게 생겼는가"의 기준선을 제공합니다.
 
