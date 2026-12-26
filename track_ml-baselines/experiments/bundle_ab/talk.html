@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DTI · 결합 예측 실험</title>
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DTI ML Baseline 및 실험 메타데이터 영향 분석</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f5f5ed;color:#102e37;font-family:Pretendard,'Noto Sans KR',sans-serif;word-break:keep-all;letter-spacing:-.025em}
 section{display:none;padding:8vh 8vw 12vh;min-height:100vh;flex-direction:column;justify-content:center}section.active{display:flex}
@@ -15,23 +15,31 @@ nav{position:fixed;bottom:2vh;right:4vw;display:flex;align-items:center;gap:1em;
 button{background:none;color:white;font-size:23px;cursor:pointer;border:0}progress{position:fixed;bottom:0;width:100%;height:5px;accent-color:#00a38e;border:0}
 @media(max-width:760px){section{padding:6vh 5vw 14vh}table{display:block;overflow:auto;white-space:nowrap;font-size:15px}}
 @media print{nav,progress{display:none}section{display:flex;break-after:page;print-color-adjust:exact}@page{size:landscape;margin:0}}
-</style><main><section class="active"><header>DTI &nbsp; / &nbsp; ML BASELINES &nbsp; · &nbsp; 01</header><h1>약물과 단백질의 결합을 예측할 때, 모델은 무엇을 볼까?</h1>
-<p>BindingDB 실험 · ML 트랙</p>
-<p><strong>458,965쌍</strong>을 9가지 조건으로 나눠 실험했다. 약물과 단백질 정보에 측정 환경을 더하면 예측이 좋아지는지, 모델이 실제로 어떤 정보에 의존하는지 살펴봤다.</p>
-</section><section class=""><header>DTI &nbsp; / &nbsp; ML BASELINES &nbsp; · &nbsp; 02</header><h2>한 쌍에 하나의 질문을 던졌다</h2>
-<p><strong>DTI</strong>는 약물과 표적 단백질 사이의 상호작용이다. 이번 과제는 주어진 두 물질이 정해진 기준보다 강하게 결합하는지 예측하는 이진 분류다.</p>
+
+h1{font-size:clamp(36px,4.7vw,108px);max-width:none}
+h2{font-size:clamp(26px,3.15vw,74px)}
+section{padding:6vh 7vw 10vh}
+ul{list-style:none;padding:0}
+li{border-left:3px solid #3fbaa2;padding-left:1em;margin:1.5vh 0}
+section:first-child li{font-size:clamp(16px,1.55vw,38px)}
+section:nth-child(7) tbody tr:nth-child(5){background:#fee6d6;color:#863500}
+section:nth-child(7) tbody tr:nth-child(5) td:last-child{font-weight:800}
+section:nth-child(7) p{font-size:clamp(14px,1.3vw,30px)}
+section:nth-child(10) :is(table,li){font-size:clamp(15px,min(1.65vw,2.65vh),38px)}
+@media(max-width:760px){section{padding:6vh 5vw 14vh}}
+</style><main><section class="active"><header>DTI &nbsp; / &nbsp; ML BASELINES &nbsp; · &nbsp; 01</header><h1>DTI ML Baseline 및<br>실험 메타데이터 영향 분석</h1>
+<p><strong>약물–단백질 결합 예측</strong> · BindingDB 458,965쌍 · 9개 분할 · 모델 27개</p>
 <ul>
-<li>약물은 분자 구조를 문자로 적은 <strong>SMILES</strong>로 표현했다.</li>
-<li>단백질은 아미노산이 이어진 순서인 <strong>서열</strong>로 표현했다.</li>
-<li>모델은 결합 확률을 0~1로 출력한다. 0.5 이상이면 결합으로 분류했다.</li>
+<li><strong>Baseline</strong> · 약물 구조와 단백질 서열로 결합 확률 예측</li>
+<li><strong>메타데이터 효과</strong> · 9개 분할 중 8개에서 AUROC 상승, 시간순 분할에서 하락</li>
+<li><strong>입력 의존도</strong> · 무작위 분할에서는 단백질, 약물·단백질이 모두 낯선 그룹에서는 메타데이터의 영향이 가장 큼</li>
 </ul>
-<p>결합 예측만으로 약의 치료 효과까지 알 수는 없다.</p>
-</section><section class=""><header>DTI &nbsp; / &nbsp; ML BASELINES &nbsp; · &nbsp; 03</header><h2>어떤 데이터를 학습했나?</h2>
-<p>BindingDB는 분자와 단백질 사이의 결합 세기 측정값을 모은 데이터베이스다. 번들 11개 파일의 무결성을 확인하고, 팀이 확정한 쌍별 정답을 사용했다.</p>
+</section><section class=""><header>DTI &nbsp; / &nbsp; ML BASELINES &nbsp; · &nbsp; 02</header><h2>01. 데이터와 분류 기준</h2>
+<p><strong>DTI</strong>는 약물과 표적 단백질의 상호작용. 이번 과제는 각 쌍의 결합 여부를 두 가지로 분류</p>
 <table>
 <thead>
 <tr>
-<th>구분</th>
+<th>BindingDB 정답</th>
 <th>결합 세기 기준</th>
 <th style="text-align:right">쌍 수</th>
 </tr>
@@ -47,63 +55,155 @@ button{background:none;color:white;font-size:23px;cursor:pointer;border:0}progre
 <td>pAffinity ≤ 5</td>
 <td style="text-align:right">98,566</td>
 </tr>
+<tr>
+<td>합계</td>
+<td></td>
+<td style="text-align:right"><strong>458,965</strong></td>
+</tr>
 </tbody>
 </table>
-<p><strong>pAffinity</strong>는 결합 세기를 로그 눈금으로 표현한 값이다. 클수록 강한 결합을 뜻한다. 확정된 쌍의 대표값에 5와 6 사이 사례가 없어 이진 분류만 평가했다.</p>
-</section><section class=""><header>DTI &nbsp; / &nbsp; ML BASELINES &nbsp; · &nbsp; 04</header><h2>처음 보는 데이터의 의미를 바꿨다</h2>
-<p><strong>분할</strong>은 같은 쌍들을 용도에 따라 배정하는 규칙이다. train으로 학습하고 test에서 성능을 쟀다. cal은 후속 보정용으로 따로 보관했다.</p>
 <ul>
-<li><strong>Random</strong>은 쌍을 무작위로 나눈다. 같은 약물이나 단백질이 다시 등장할 수 있다.</li>
-<li><strong>Cold</strong>는 약물, 단백질 또는 둘 다 학습에서 보지 못하게 한다.</li>
-<li><strong>Cluster</strong>는 비슷한 것까지 묶어서 나눈다. <strong>Scaffold</strong>는 분자의 중심 뼈대를 기준으로 나눈다.</li>
-<li><strong>Temporal</strong>은 문헌 발행일을 기준으로 과거와 이후 자료를 나눈다.</li>
+<li><strong>pAffinity</strong> · 결합 세기를 로그로 표현한 값. 클수록 강한 결합</li>
+<li><strong>이진 분류 선택 이유</strong> · 확정된 쌍의 대표값 중 5 초과 6 미만이 0건</li>
 </ul>
-<p>조건마다 어려운 이유가 달라 9개 결과를 따로 비교했다.</p>
-</section><section class=""><header>DTI &nbsp; / &nbsp; ML BASELINES &nbsp; · &nbsp; 05</header><h2>입력을 바꿔 세 모델을 비교했다</h2>
-<p>약물의 부분 구조를 표시하는 <strong>ECFP4 지문</strong>과 단백질 서열을 숫자로 요약하는 <strong>ESM-C 600M</strong>을 사용했다. 분류기인 <strong>XGBoost</strong>는 여러 결정 트리의 판단을 합쳐 결합 확률을 계산한다.</p>
+</section><section class=""><header>DTI &nbsp; / &nbsp; ML BASELINES &nbsp; · &nbsp; 03</header><h2>02. Baseline 모델 구성</h2>
 <table>
 <thead>
 <tr>
-<th>모델</th>
-<th>약물과 단백질</th>
-<th>실험 메타데이터</th>
+<th>입력</th>
+<th>변환 방법</th>
+<th>모델에 넣은 정보</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>기준 모델</td>
-<td>사용</td>
-<td>제외</td>
+<td>약물 구조 문자열(SMILES)</td>
+<td>ECFP4 지문</td>
+<td>부분 구조의 유무</td>
 </tr>
 <tr>
-<td>메타데이터 단독</td>
-<td>제외</td>
-<td>사용</td>
-</tr>
-<tr>
-<td>결합 모델</td>
-<td>사용</td>
-<td>사용</td>
+<td>단백질 아미노산 서열</td>
+<td>ESM-C 600M</td>
+<td>서열의 특징을 요약한 숫자 벡터</td>
 </tr>
 </tbody>
 </table>
-<p><strong>메타데이터</strong>는 측정 종류, 생물종, 데이터 출처, pH, 온도다. 9개 분할마다 세 모델을 한 번씩 학습했다. 총 27개다.</p>
-</section><section class=""><header>DTI &nbsp; / &nbsp; ML BASELINES &nbsp; · &nbsp; 06</header><h2>성능표는 어떻게 읽을까?</h2>
-<p>모든 쌍을 결합으로 찍어도 약 78.5%를 맞힌다. 그래서 정답 비율 외에 <strong>순위와 확률 오차</strong>도 측정했다.</p>
+<p><strong>두 입력 결합 → XGBoost → 결합 확률</strong></p>
 <ul>
-<li><strong>AUROC</strong>는 결합 쌍과 비결합 쌍을 하나씩 골랐을 때 결합 쌍에 더 높은 점수를 줄 확률이다. 동점은 절반으로 센다. 무작위 순위는 0.5, 완벽한 순위는 1이다.</li>
-<li><strong>Brier 점수</strong>는 결합 확률과 실제 정답인 0 또는 1의 차이를 제곱해 평균낸 값이다. 낮을수록 좋다.</li>
+<li><strong>XGBoost</strong> · 여러 결정 트리의 예측을 합치는 분류기</li>
+<li><strong>판정 기준</strong> · 결합 확률 0.5 이상이면 결합, 미만이면 비결합</li>
 </ul>
-<p>AUROC 0.96은 100개 중 96개를 맞혔다는 뜻이 아니다.</p>
-</section><section class=""><header>DTI &nbsp; / &nbsp; ML BASELINES &nbsp; · &nbsp; 07</header><h2>9개 조건 중 8개에서 메타데이터가 도움이 됐다</h2>
-<p>AUROC 비교 · 각 행에서 가장 높은 값을 굵게 표시했다.</p>
+</section><section class=""><header>DTI &nbsp; / &nbsp; ML BASELINES &nbsp; · &nbsp; 04</header><h2>03. 평가 조건 구성</h2>
+<p><strong>Train</strong> 모델 학습 · <strong>Cal</strong> 후속 보정용으로 보관 · <strong>Test</strong> 성능 평가</p>
+<table>
+<thead>
+<tr>
+<th>분할 방식</th>
+<th>시험 데이터의 특징</th>
+<th style="text-align:right">분할 수</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Random</td>
+<td>무작위로 뽑은 쌍</td>
+<td style="text-align:right">1</td>
+</tr>
+<tr>
+<td>Cold</td>
+<td>처음 보는 약물, 단백질 또는 둘 다</td>
+<td style="text-align:right">3</td>
+</tr>
+<tr>
+<td>Cold Cluster</td>
+<td>유사한 약물·단백질까지 그룹 단위로 분리</td>
+<td style="text-align:right">3</td>
+</tr>
+<tr>
+<td>Cold Scaffold</td>
+<td>처음 보는 분자 중심 뼈대</td>
+<td style="text-align:right">1</td>
+</tr>
+<tr>
+<td>Temporal</td>
+<td>학습 자료보다 나중에 발표된 자료</td>
+<td style="text-align:right">1</td>
+</tr>
+</tbody>
+</table>
+<p><strong>총 9개 분할</strong> · 조건별 난이도가 달라 각각 비교</p>
+</section><section class=""><header>DTI &nbsp; / &nbsp; ML BASELINES &nbsp; · &nbsp; 05</header><h2>04. 실험 A — 메타데이터 추가 효과</h2>
+<p><strong>실험 메타데이터</strong> · 측정 종류, 생물종, 데이터 출처, pH, 온도</p>
+<table>
+<thead>
+<tr>
+<th>모델</th>
+<th style="text-align:center">약물 + 단백질</th>
+<th style="text-align:center">메타데이터</th>
+<th>비교 목적</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Baseline</td>
+<td style="text-align:center">O</td>
+<td style="text-align:center">–</td>
+<td>기본 예측 성능</td>
+</tr>
+<tr>
+<td>Meta Only</td>
+<td style="text-align:center">–</td>
+<td style="text-align:center">O</td>
+<td>실험 정보만의 예측력</td>
+</tr>
+<tr>
+<td>Combined</td>
+<td style="text-align:center">O</td>
+<td style="text-align:center">O</td>
+<td>추가 정보의 효과</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>학습 규모</strong> · 9개 분할 × 3개 모델 = 27회, 학습 시드 42로 고정</li>
+<li><strong>지표 선택</strong> · 전부 결합으로 답해도 정확도 78.5% → 순위와 확률 오차도 평가</li>
+</ul>
+</section><section class=""><header>DTI &nbsp; / &nbsp; ML BASELINES &nbsp; · &nbsp; 06</header><h2>05. 평가 지표 해석</h2>
+<table>
+<thead>
+<tr>
+<th>지표</th>
+<th>측정 대상</th>
+<th>좋은 값</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AUROC ↑</td>
+<td>결합 쌍을 비결합 쌍보다 높게 평가하는 능력</td>
+<td>1에 가까울수록 좋음</td>
+</tr>
+<tr>
+<td>Brier 점수 ↓</td>
+<td>예측 확률과 실제 정답(0 또는 1)의 평균 제곱 오차</td>
+<td>0에 가까울수록 좋음</td>
+</tr>
+</tbody>
+</table>
+<p><strong>예시</strong> · 실제 결합 쌍에 부여한 확률이 0.9와 0.6인 두 모델</p>
+<ul>
+<li>두 모델 모두 0.5 이상이므로 분류 정답</li>
+<li>이 쌍의 제곱 오차는 각각 <strong>0.01</strong>과 <strong>0.16</strong> → 확률 품질에 차이</li>
+</ul>
+</section><section class=""><header>DTI &nbsp; / &nbsp; ML BASELINES &nbsp; · &nbsp; 07</header><h2>06. AUROC 비교 — 9개 중 8개 분할에서 상승</h2>
 <table>
 <thead>
 <tr>
 <th>분할</th>
-<th style="text-align:right">기준</th>
-<th style="text-align:right">메타 단독</th>
-<th style="text-align:right">결합 모델</th>
+<th style="text-align:right">Baseline</th>
+<th style="text-align:right">Meta Only</th>
+<th style="text-align:right">Combined</th>
+<th style="text-align:right">변화량</th>
 </tr>
 </thead>
 <tbody>
@@ -112,65 +212,76 @@ button{background:none;color:white;font-size:23px;cursor:pointer;border:0}progre
 <td style="text-align:right">0.9581</td>
 <td style="text-align:right">0.7422</td>
 <td style="text-align:right"><strong>0.9608</strong></td>
+<td style="text-align:right">+0.0026</td>
 </tr>
 <tr>
 <td>Cold Drug</td>
 <td style="text-align:right">0.9426</td>
 <td style="text-align:right">0.7424</td>
 <td style="text-align:right"><strong>0.9525</strong></td>
+<td style="text-align:right">+0.0099</td>
 </tr>
 <tr>
 <td>Cold Target</td>
 <td style="text-align:right">0.8426</td>
 <td style="text-align:right">0.7332</td>
 <td style="text-align:right"><strong>0.8656</strong></td>
+<td style="text-align:right">+0.0230</td>
 </tr>
 <tr>
 <td>Cold Both</td>
 <td style="text-align:right">0.8208</td>
 <td style="text-align:right">0.7132</td>
 <td style="text-align:right"><strong>0.8446</strong></td>
+<td style="text-align:right">+0.0238</td>
 </tr>
 <tr>
 <td>Temporal</td>
 <td style="text-align:right"><strong>0.7740</strong></td>
 <td style="text-align:right">0.7234</td>
 <td style="text-align:right">0.7512</td>
+<td style="text-align:right">-0.0228</td>
 </tr>
 <tr>
 <td>Cold Drug Cluster</td>
 <td style="text-align:right">0.9061</td>
 <td style="text-align:right">0.7382</td>
 <td style="text-align:right"><strong>0.9255</strong></td>
+<td style="text-align:right">+0.0194</td>
 </tr>
 <tr>
 <td>Cold Scaffold</td>
 <td style="text-align:right">0.9222</td>
 <td style="text-align:right">0.7223</td>
 <td style="text-align:right"><strong>0.9308</strong></td>
+<td style="text-align:right">+0.0086</td>
 </tr>
 <tr>
 <td>Cold Target Cluster</td>
 <td style="text-align:right">0.7524</td>
 <td style="text-align:right">0.7033</td>
 <td style="text-align:right"><strong>0.7538</strong></td>
+<td style="text-align:right">+0.0014</td>
 </tr>
 <tr>
 <td>Cold Both Cluster</td>
 <td style="text-align:right">0.7390</td>
 <td style="text-align:right">0.7305</td>
 <td style="text-align:right"><strong>0.7799</strong></td>
+<td style="text-align:right">+0.0409</td>
 </tr>
 </tbody>
 </table>
-</section><section class=""><header>DTI &nbsp; / &nbsp; ML BASELINES &nbsp; · &nbsp; 08</header><h2>이후 시점의 자료에서는 결과가 달랐다</h2>
-<p><strong>Temporal</strong>에서 메타데이터를 추가하자 순위와 확률 오차가 모두 악화했다.</p>
+<p>변화량 = Combined − Baseline · 반올림 전 수치로 계산</p>
+</section><section class=""><header>DTI &nbsp; / &nbsp; ML BASELINES &nbsp; · &nbsp; 08</header><h2>07. 예외 조건 — 시간순 분할</h2>
+<p><strong>Temporal</strong> · 과거 자료로 학습한 뒤 이후 시점의 자료로 평가</p>
 <table>
 <thead>
 <tr>
 <th>지표</th>
-<th style="text-align:right">기준 모델</th>
-<th style="text-align:right">결합 모델</th>
+<th style="text-align:right">Baseline</th>
+<th style="text-align:right">Combined</th>
+<th>결과</th>
 </tr>
 </thead>
 <tbody>
@@ -178,95 +289,110 @@ button{background:none;color:white;font-size:23px;cursor:pointer;border:0}progre
 <td>AUROC ↑</td>
 <td style="text-align:right">0.7740</td>
 <td style="text-align:right">0.7512</td>
+<td>순위 성능 하락</td>
 </tr>
 <tr>
 <td>Brier ↓</td>
 <td style="text-align:right">0.1187</td>
 <td style="text-align:right">0.1376</td>
+<td>확률 오차 증가</td>
 </tr>
 </tbody>
 </table>
-<p>pH는 전체의 약 6.9%, 온도는 약 5.8%에만 연결됐다. 출처나 기록 누락 패턴을 모델이 이용했을 가능성이 있다. 이번 비교로 하락 원인을 특정할 수는 없다.</p>
-</section><section class=""><header>DTI &nbsp; / &nbsp; ML BASELINES &nbsp; · &nbsp; 09</header><h2>모델이 정말 단백질 정보를 사용할까?</h2>
-<p><strong>입력 순열 실험</strong>에서는 학습한 모델을 고정하고 시험 데이터의 특정 입력만 다른 행과 섞었다. 아래는 단백질만 섞는 절차를 보여주는 예시다.</p>
+<ul>
+<li><strong>데이터 제약</strong> · pH 기록 6.9%, 온도 기록 5.8%</li>
+<li><strong>해석 한계</strong> · 출처나 누락 패턴에 의존했을 가능성은 있으나 하락 원인은 미확인</li>
+</ul>
+</section><section class=""><header>DTI &nbsp; / &nbsp; ML BASELINES &nbsp; · &nbsp; 09</header><h2>08. 실험 B — 입력별 의존도 분석</h2>
+<p><strong>입력 순열 실험</strong> · 학습한 모델을 고정하고 시험 데이터에서 한 종류의 입력만 섞은 뒤 AUROC 재측정</p>
 <table>
 <thead>
 <tr>
+<th>예시</th>
 <th>약물</th>
-<th>원래 단백질</th>
-<th>섞은 단백질</th>
-<th>실험 정보</th>
+<th>단백질</th>
+<th>메타데이터</th>
+<th>정답</th>
 </tr>
 </thead>
 <tbody>
 <tr>
+<td>원본</td>
 <td>A</td>
 <td>P1</td>
-<td>P3</td>
-<td>M1 유지</td>
+<td>M1</td>
+<td>결합</td>
 </tr>
 <tr>
-<td>B</td>
-<td>P2</td>
-<td>P1</td>
-<td>M2 유지</td>
-</tr>
-<tr>
-<td>C</td>
-<td>P3</td>
-<td>P2</td>
-<td>M3 유지</td>
+<td>단백질만 섞은 뒤</td>
+<td>A</td>
+<td><strong>P3</strong></td>
+<td>M1</td>
+<td>결합</td>
 </tr>
 </tbody>
 </table>
-<p>원래 정답과 비교해 AUROC가 얼마나 떨어지는지 계산했다. 입력별로 세 번씩 섞어 총 189회 평가했다.</p>
-</section><section class=""><header>DTI &nbsp; / &nbsp; ML BASELINES &nbsp; · &nbsp; 10</header><h2>가장 크게 영향을 준 입력이 달라졌다</h2>
-<p>결합 모델의 AUROC · 섞은 뒤 값은 3회 평균이다. <strong>굵은 값</strong>은 성능이 가장 많이 떨어진 경우다.</p>
+<ul>
+<li><strong>해석</strong> · AUROC가 많이 떨어질수록 해당 입력 변화에 민감</li>
+<li><strong>반복</strong> · 조건별 3회 평균. 전체 입력을 섞는 대조 실험까지 총 189회 평가</li>
+</ul>
+</section><section class=""><header>DTI &nbsp; / &nbsp; ML BASELINES &nbsp; · &nbsp; 10</header><h2>09. 분할에 따라 가장 민감한 입력이 달라짐</h2>
+<p><strong>Combined의 AUROC 하락폭</strong> · 원본 점수에서 입력을 섞은 뒤의 평균 점수를 뺀 값</p>
 <table>
 <thead>
 <tr>
 <th>분할</th>
-<th style="text-align:right">원본</th>
 <th style="text-align:right">약물 섞기</th>
 <th style="text-align:right">단백질 섞기</th>
-<th style="text-align:right">메타 섞기</th>
+<th style="text-align:right">메타데이터 섞기</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Random</td>
-<td style="text-align:right">0.961</td>
-<td style="text-align:right">0.782</td>
-<td style="text-align:right"><strong>0.758</strong></td>
-<td style="text-align:right">0.927</td>
+<td style="text-align:right">0.1784</td>
+<td style="text-align:right"><strong>0.2025</strong></td>
+<td style="text-align:right">0.0342</td>
+</tr>
+<tr>
+<td>Cold Drug</td>
+<td style="text-align:right">0.1735</td>
+<td style="text-align:right"><strong>0.2357</strong></td>
+<td style="text-align:right">0.0548</td>
+</tr>
+<tr>
+<td>Cold Target</td>
+<td style="text-align:right"><strong>0.1446</strong></td>
+<td style="text-align:right">0.1049</td>
+<td style="text-align:right">0.0642</td>
+</tr>
+<tr>
+<td>Cold Both</td>
+<td style="text-align:right"><strong>0.1240</strong></td>
+<td style="text-align:right">0.1207</td>
+<td style="text-align:right">0.0928</td>
 </tr>
 <tr>
 <td>Cold Both Cluster</td>
-<td style="text-align:right">0.780</td>
-<td style="text-align:right">0.687</td>
-<td style="text-align:right">0.709</td>
-<td style="text-align:right"><strong>0.657</strong></td>
+<td style="text-align:right">0.0931</td>
+<td style="text-align:right">0.0713</td>
+<td style="text-align:right"><strong>0.1234</strong></td>
 </tr>
 </tbody>
 </table>
-<p>무작위 분할에서는 단백질에 가장 민감했다. 약물과 단백질 모두 낯선 그룹에서는 메타데이터에 가장 민감했다.</p>
-<p>이 실험은 모델의 입력 의존도를 보여준다. 각 정보가 실제 결합을 일으키는 원인인지는 판단할 수 없다.</p>
-</section><section class=""><header>DTI &nbsp; / &nbsp; ML BASELINES &nbsp; · &nbsp; 11</header><h2>후속 보정에 필요한 예측값을 준비했다</h2>
-<p>**CP(Conformal Prediction)**는 별도로 남겨 둔 데이터에서 예측 오차를 측정해, 새 입력에 대해 가능한 정답의 집합을 구성하는 방법이다.</p>
 <ul>
-<li>9개 분할 × 3개 모델 × 보정용·시험용 2종으로 <strong>예측표 54개</strong>를 만들었다.</li>
-<li>각 행의 정답, 약물과 단백질 대응, 예측 확률을 검증했다.</li>
-<li>팀이 원본 번들로 전달 ZIP을 복원할 수 있도록 예측값과 스크립트를 준비했다.</li>
+<li><strong>Random</strong> · 단백질을 섞을 때 가장 큰 하락</li>
+<li><strong>Cold Both Cluster</strong> · 약물과 단백질 모두 처음 보는 그룹에서는 메타데이터를 섞을 때 가장 큰 하락</li>
+<li><strong>해석 범위</strong> · 모델의 입력 의존도만 측정. 실제 결합의 인과관계는 판단 불가</li>
 </ul>
-<p>이번 작업은 확률 전달까지다. CP 보정과 기권 성능은 평가하지 않았다.</p>
-</section><section class=""><header>DTI &nbsp; / &nbsp; ML BASELINES &nbsp; · &nbsp; 12</header><h2>결론</h2>
-<p><strong>메타데이터의 효과와 모델이 의존하는 입력은 평가 조건에 따라 달랐다.</strong></p>
+</section><section class=""><header>DTI &nbsp; / &nbsp; ML BASELINES &nbsp; · &nbsp; 11</header><h2>10. 실험 결론 및 CP 전달 결과</h2>
+<p><strong>메타데이터의 효과와 모델이 의존하는 입력은 평가 조건에 따라 달라짐</strong></p>
 <ul>
-<li>9개 중 8개 조건에서 결합 모델의 AUROC가 높았다.</li>
-<li>시점이 달라지면 메타데이터 추가로 확률 오차가 커졌다.</li>
-<li>두 대상이 모두 낯선 그룹에서는 메타데이터를 섞을 때 성능이 가장 많이 떨어졌다.</li>
+<li><strong>성능</strong> · 9개 중 8개 분할에서 AUROC 상승. 시간순 분할에서는 순위와 확률 오차 모두 악화</li>
+<li><strong>검증 범위</strong> · 모델별 학습 1회. 3회 반복은 입력 순열 실험에만 적용</li>
+<li><strong>CP 전달 자료</strong> · 9개 분할 × 3개 모델 × Cal·Test = 예측표 54개 생성 및 검증</li>
 </ul>
-<p>모델별 학습은 한 번씩 진행했다. 세 번 반복한 것은 입력 섞기이며, 다른 초기값에서도 같은 차이가 날지는 확인하지 않았다.</p>
+<p><strong>CP(Conformal Prediction)</strong> · 보정용 데이터로 가능한 정답의 집합을 구성하는 방법. 이번 범위는 예측 확률 준비까지이며 CP 보정과 기권 평가는 제외.</p>
 </section></main><nav><button aria-label="이전" onclick="go(i-1)">←</button><span id="count"></span><button aria-label="다음" onclick="go(i+1)">→</button></nav><progress></progress>
 <script>
 const slides=[...document.querySelectorAll('section')], bar=document.querySelector('progress');let i=0;
